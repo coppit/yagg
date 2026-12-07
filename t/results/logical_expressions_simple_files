@@ -47,5 +47,4 @@ util
 util/colors
 util/compute_coverage.pl
 util/ensure_progress
-util/makedependgcc
 util/mkdirhier.pl

@@ -77,7 +77,6 @@ DIFF        = diff
 MKDIRHIER   = $(PERL) $(UTILSDIR)/mkdirhier.pl
 DATE        = date
 PERL        = perl
-MAKEDEPEND  = $(PERL) $(UTILSDIR)/makedependgcc
 COLORS      = $(PERL) $(UTILSDIR)/colors
 DIRNAME     = dirname
 EXPR        = expr
@@ -148,7 +147,7 @@ LDFLAGS         := -L$(LIBDIR) $(LDFLAGS)
 
 PROGRAMS    = $(CP) $(RM) $(MV) $(FIND) $(GREP) $(CXX) $(LD) $(FC) \
               $(AR) $(LEX) $(UNIX2DOS) $(YACC) $(MKDIR) $(TAR) $(GZIP) \
-              $(ZIP) $(DIFF) $(MKDIRHIER) $(DATE) $(PERL) $(MAKEDEPEND) \
+              $(ZIP) $(DIFF) $(MKDIRHIER) $(DATE) $(PERL) \
               $(CHMOD) $(BASH) $(LN) $(DIRNAME) $(EXPR)
 
 # -----------------------------------------------------------------------------
@@ -439,25 +438,26 @@ check_colors:
 %.c : %.$(YACCFILEEXT)
 %.c : %.$(LEXFILEEXT)
 
-# Dependency generation for object files
+# Dependency generation for object files. The compiler writes the
+# dependencies: -MT names the targets (the object file and the .d file
+# itself), and -MP adds a dummy rule for each header, so that make doesn't
+# fail when a header is removed.
 
 # Rule to make .o.d files from .$(CCFILEEXT) files
 $(BUILDDIR)/%.o.d : $(SRCDIR)/%.$(CCFILEEXT)
 	$(call make_directory,$(shell $(DIRNAME) $@))
 	@$(call sub_step_msg,Making dependencies file $@)
 	@set -e; rm -f $@; \
-	 $(MAKEDEPEND) -- $(CXX) -MM $(CFLAGS) $< -o $(call compute_ofile,$<) > $@.$$$$; \
-	 sed 's,\($(call compute_ofile,$<)\)[ :]*,\1 $@: ,g' < $@.$$$$ > $@; \
-	 rm -f $@.$$$$
+	 $(CXX) -MM -MP $(CFLAGS) -MT $(call compute_ofile,$<) -MT $@ $< > $@.$$$$; \
+	 mv $@.$$$$ $@
 
 # Rule to make .o.d files from .$(CFILEEXT) files
 $(BUILDDIR)/%.o.d : $(SRCDIR)/%.$(CFILEEXT)
 	$(call make_directory,$(shell $(DIRNAME) $@))
 	@$(call sub_step_msg,Making dependencies file $@)
 	@set -e; rm -f $@; \
-	 $(MAKEDEPEND) -- $(CC) -MM $(CFLAGS) $< -o $(call compute_ofile,$<) > $@.$$$$; \
-	 sed 's,\($(call compute_ofile,$<)\)[ :]*,\1 $@: ,g' < $@.$$$$ > $@; \
-	 rm -f $@.$$$$
+	 $(CC) -MM -MP $(CFLAGS) -MT $(call compute_ofile,$<) -MT $@ $< > $@.$$$$; \
+	 mv $@.$$$$ $@
 
 # Rule to make .o.d files from generated .$(CCFILEEXT) files
 # This is pretty yucky. We pass -MG to tell the GNU compiler to treat missing
@@ -467,10 +467,7 @@ $(BUILDDIR)/%.o.d : $(BUILDDIR)/%.$(CCFILEEXT)
 	$(call make_directory,$(shell $(DIRNAME) $@))
 	@$(call sub_step_msg,Making dependencies file $@)
 	@set -e; rm -f $@; \
-	 $(MAKEDEPEND) -- $(CXX) -MM -MG $(CFLAGS) $< -o $(call compute_ofile,$<) > $@.$$$$; \
-	 sed 's,\($(call compute_ofile,$<)\)[ :]*,\1 $@: ,g' < $@.$$$$ > $@; \
-	 rm -f $@.$$$$; \
-	 mv $@ $@.$$$$; \
+	 $(CXX) -MM -MG -MP $(CFLAGS) -MT $(call compute_ofile,$<) -MT $@ $< > $@.$$$$; \
 	 sed 's, \($(shell $(DIRNAME) $*)\), $(BUILDDIR)/\1,g' < $@.$$$$ > $@; \
 	 rm -f $@.$$$$
 

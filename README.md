@@ -85,7 +85,7 @@ along with any output files that the failing test names.
 
 ## Copyright
 
-Copyright (c) 2004-2015 David Coppit. All rights reserved, save those granted
+Copyright (c) 2004-2026 David Coppit. All rights reserved, save those granted
 by the license. See the file LICENSE for licensing terms.
 
 ## Author

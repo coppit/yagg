@@ -8,6 +8,8 @@ share/GNUmakefile
 share/doc/design.txt
 share/src/generator/allocations/allocations_cache.cc
 share/src/generator/allocations/allocations_cache.h
+share/src/generator/checkpoint/checkpoint.cc
+share/src/generator/checkpoint/checkpoint.h
 share/src/generator/rule/nonterminal_rule.cc
 share/src/generator/rule/nonterminal_rule.h
 share/src/generator/rule/rule.cc
@@ -82,6 +84,8 @@ t/grammars/equivalence_reset.lg
 t/grammars/equivalence_reset.yg
 t/grammars/infinite_loop.yg
 t/grammars/left_recursion.yg
+t/grammars/pure.yg
+t/grammars/side_effects.yg
 t/grammars/skip_after_success.lg
 t/grammars/skip_after_success.yg
 t/grammars/skipped_unaction.yg
@@ -94,6 +98,8 @@ t/results/infinite_loop
 t/results/left_recursion
 t/results/left_recursion_limited
 t/results/none
+t/results/pure
+t/results/side_effects
 t/results/skip_after_success
 t/results/skipped_unaction
 

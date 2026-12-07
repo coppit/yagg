@@ -120,6 +120,30 @@ EOF
     }
 
     # -----------------------------------------------------------
+    # Checkpointing with fork() for actions with side effects
+
+    if ($productions[$i-1]{'needs fork'})
+    {
+      $OUT .=<<EOF;
+
+  const bool Needs_Fork() const
+  {
+    return true;
+  }
+
+  const unsigned int Production_Index() const
+  {
+    return $productions[$i-1]{'production index'};
+  }
+
+  const char* Production_Description() const
+  {
+    return "$productions[$i-1]{'description'}";
+  }
+EOF
+    }
+
+    # -----------------------------------------------------------
     # Get_Value
 
     if (defined $return_type)

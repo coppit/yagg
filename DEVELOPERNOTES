@@ -6,32 +6,46 @@ $ git clone https://github.com/coppit/yagg.git
 
 Check for any open issues and recent test failures:
 - https://github.com/coppit/yagg/issues
+- https://github.com/coppit/yagg/actions
+- https://www.cpantesters.org/distro/Y/yagg.html
 - Older tickets: https://rt.cpan.org/Public/Dist/Display.html?Name=yagg
-- http://www.cpantesters.org/distro/y/yagg.html
+
+Install the dependencies once. The tests also need GNU make, a C++ compiler,
+cpp and rsync.
+  cpanm Parse::Yapp
+  cpanm --with-develop --with-recommends --installdeps .
 
 Checklist for a release:
 - Be sure to add new test cases for new features
-- Make sure version number increases.
-- Add version changes to Changes
-- Add new module dependencies to Makefile.PL, and update README
-- Make sure there are no uncommitted changes:
-  git status
+- Update $VERSION in yagg:
+  - A release with new features adds 0.01 and resets the last two digits
+    to 00 (e.g. 1.4013 -> 1.4100)
+  - A bug-fix-only release adds 0.0001 (e.g. 1.4013 -> 1.4014)
+- Add 0.0001 to the $VERSION of each module in lib that changed since the
+  last release
+- Add the changes to Changes. Replace "Not Released" with today's date
+  (YYYY-MM-DD) when you release.
+- If this is the first release of the year, update the end year of the
+  copyright in README.md.
+- Add new module dependencies to Makefile.PL, and update README.md
 - Clean and test:
   make realclean
   perl Makefile.PL
-  make test TEST_AUTHOR=1
+  make test
+  prove -lr xt   # Author tests: POD, Perl::Critic, Changes
   make distcheck # Update MANIFEST and MANIFEST.SKIP if necessary.
   make disttest
-- Make the dist:
-  make dist
-- Install the distribution file elsewhere to test it.
-- Upload to CPAN:
-    http://pause.perl.org/pause/authenquery
-  or
-    cpan-upload yagg-X.XX.tar.gz
-- Tag the release for easy retrieval later
-  git tag -a v1.4011 -m 'Version 1.4011'
-- Push changes to github:
+- Commit, push, and make sure CI is green:
   git push
-- Make a backup in old
-  rm -rf old; rsync -r --cvs-exclude --exclude=.git * old
+- Tag the release and push the tag:
+  git tag -a vX.XXXX -m 'Version X.XXXX'
+  git push origin vX.XXXX
+- The Release workflow checks that the tag, $VERSION, the Changes date and
+  the copyright year agree, runs the tests and builds the tarball. Approve
+  its "Upload to CPAN" job on GitHub (Actions > the Release run > Review
+  deployments). After the upload it creates a GitHub release with the
+  tarball and the Changes entry.
+
+If the workflow can't be used, release by hand:
+  make dist
+  cpan-upload yagg-X.XXXX.tar.gz

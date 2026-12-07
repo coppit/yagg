@@ -89,7 +89,6 @@ WriteMakefile(
         requires => {
           'Test::Perl::Critic'  => 0,
           'Test::Pod'           => '1.41',
-          'Test::Pod::Coverage' => '1.08',
         },
       },
     },

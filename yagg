@@ -2003,8 +2003,22 @@ sub Build_Code
   {
     my $cwd = getcwd;
     chdir $opts{'o'}{'path'};
-    system("$yagg::Config{'programs'}{'make'} $opts{'M'} 1>make.stdout") == 0
-      or report_and_exit "Compilation failed\n";
+
+    # When yagg runs under another make, such as a Perl module's "make
+    # disttest", that make passes its variables (LD=cc, for example) to
+    # child makes through the environment. Keep them out of this build.
+    my %make_environment;
+    foreach my $variable (qw( MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES ))
+    {
+      $make_environment{$variable} = delete $ENV{$variable}
+        if exists $ENV{$variable};
+    }
+
+    my $status = system("$yagg::Config{'programs'}{'make'} $opts{'M'} 1>make.stdout");
+
+    @ENV{keys %make_environment} = values %make_environment;
+
+    $status == 0 or report_and_exit "Compilation failed\n";
     chdir $cwd;
   }
 }

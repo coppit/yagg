@@ -15,6 +15,10 @@ use Cwd qw( getcwd );
 
 plan tests => 3;
 
+# Like yagg, keep the variables of a make running these tests (such as LD=cc
+# from "make disttest") out of the C++ build
+delete @ENV{qw( MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES )};
+
 # Build a copy of the sample code, so that the build doesn't write into t/
 my $build_dir = catdir($TEMPDIR, 'logical_expressions_simple');
 Copy_Tree(catdir('t', 'logical_expressions_simple'), $build_dir);

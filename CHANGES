@@ -6,6 +6,8 @@ Version 1.4013:
   YAGG_CXX and so on to use other programs.
 - On a BSD find, such as macOS's, adapt the generated makefile at run time
 - Report bugs on GitHub Issues instead of RT
+- The generated code's utilities no longer need File::Slurper, which was never
+  a prerequisite (RT 130526). Also fix a syntax error in compute_coverage.pl.
 
 Version 1.4012:
 - Fix Makefile.PL warning

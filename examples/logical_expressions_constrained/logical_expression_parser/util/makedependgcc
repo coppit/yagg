@@ -8,7 +8,6 @@
 
 use strict;
 use Getopt::Std;
-use File::Slurper qw(read_text write_text);
 
 my $VERSION = 0.20;
 
@@ -28,14 +27,14 @@ unless ($opts{'f'})
 
 my $makefile_name = Get_Makefile_Name();
 
-my $makefile_text = read_text($makefile_name, undef, 1);
+my $makefile_text = read_text($makefile_name);
 
 $makefile_text = Remove_Old_Dependencies($makefile_text)
   unless $opts{'a'};
 
 if ($opts{'r'})
 {
-  write_text($makefile_name, $makefile_text, undef, 1);
+  write_text($makefile_name, $makefile_text);
   exit;
 }
 
@@ -43,7 +42,7 @@ Back_Up_Makefile($makefile_name) unless $opts{'B'};
 
 $makefile_text = Add_Dependencies($makefile_text, $dependencies);
 
-write_text($makefile_name, $makefile_text, undef, 1);
+write_text($makefile_name, $makefile_text);
 
 exit;
 
@@ -83,7 +82,7 @@ sub Get_Dependencies
   {
     my ($output_filename) = "@commands" =~ /-o (\S+)/;
 
-    my $dependencies = read_text($output_filename, undef, 1);
+    my $dependencies = read_text($output_filename);
 
     unlink $output_filename;
 
@@ -167,4 +166,33 @@ sub Add_Dependencies
   $makefile_text .= "\n$dependencies";
 
   return $makefile_text;
+}
+
+# ----------------------------------------------------------------------------
+
+# Core-only stand-ins for File::Slurper's functions, which this script used
+# without File::Slurper being a prerequisite
+
+sub read_text
+{
+  my $filename = shift;
+
+  open my $fh, '<', $filename or die "Can't read $filename: $!\n";
+  local $/;
+  my $text = <$fh>;
+  close $fh;
+
+  $text = '' unless defined $text;
+  $text =~ s/\r\n/\n/g;
+
+  return $text;
+}
+
+sub write_text
+{
+  my ($filename, $text) = @_;
+
+  open my $fh, '>', $filename or die "Can't write $filename: $!\n";
+  print $fh $text;
+  close $fh or die "Can't write $filename: $!\n";
 }

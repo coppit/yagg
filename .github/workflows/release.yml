@@ -25,10 +25,11 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends rsync
-      # Makefile.PL needs Parse::Yapp to write the parsers
+      # Makefile.PL needs Parse::Yapp to write the parsers and
+      # File::ShareDir::Install to install share/
       - name: Install dependencies
         run: |
-          cpanm --notest Parse::Yapp
+          cpanm --notest Parse::Yapp File::ShareDir::Install
           cpanm --notest --with-develop --with-recommends --installdeps .
       - name: Configure
         run: perl Makefile.PL

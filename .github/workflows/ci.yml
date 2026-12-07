@@ -40,11 +40,11 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends rsync
-      # Makefile.PL needs Parse::Yapp to write the parsers, so install it
-      # before asking Makefile.PL for the other dependencies.
+      # Makefile.PL needs Parse::Yapp to write the parsers and
+      # File::ShareDir::Install to install share/, so install them before asking Makefile.PL for the other dependencies.
       - name: Install dependencies
         run: |
-          cpanm --notest Parse::Yapp
+          cpanm --notest Parse::Yapp File::ShareDir::Install
           cpanm --notest --with-recommends --installdeps .
       - name: Build and test
         run: |
@@ -62,7 +62,7 @@ jobs:
           perl-version: latest
       - name: Install dependencies
         run: |
-          cpanm --notest Parse::Yapp
+          cpanm --notest Parse::Yapp File::ShareDir::Install
           cpanm --notest --with-recommends --installdeps .
       - name: Build and test
         run: |
@@ -97,7 +97,7 @@ jobs:
           echo "MAKEFLAGS=FIND=gfind" >> "$GITHUB_ENV"
       - name: Install dependencies
         run: |
-          cpanm --notest Parse::Yapp
+          cpanm --notest Parse::Yapp File::ShareDir::Install
           cpanm --notest --with-recommends --installdeps .
       - name: Build yagg
         run: |
@@ -129,7 +129,7 @@ jobs:
           apt-get install -y --no-install-recommends rsync
       - name: Install dependencies
         run: |
-          cpanm --notest Parse::Yapp
+          cpanm --notest Parse::Yapp File::ShareDir::Install
           cpanm --notest --with-develop --with-recommends --installdeps .
       - name: Author tests
         run: prove -lr xt

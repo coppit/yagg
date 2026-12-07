@@ -46,6 +46,8 @@ Revision history for yagg
   - The generated code's makefile uses mkdir -p and printf instead of the
     mkdirhier.pl and colors scripts
   - On Windows, recommend WSL instead of Cygwin
+  - Install the C++ code, makefile framework and templates as the dist's
+    shared files (share/, found with File::ShareDir) instead of under lib/
   - Write the temporary copy of the generated code in the system's temporary
     directory instead of the current directory
 

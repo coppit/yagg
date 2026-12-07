@@ -34,6 +34,7 @@ tutorial.
 
 To use yagg, you need perl 5.8.1 or newer and these modules:
 
+- File::ShareDir
 - Parse::Yapp
 - Text::Template
 - URI

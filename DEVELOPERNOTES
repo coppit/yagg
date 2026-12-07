@@ -12,7 +12,7 @@ Check for any open issues and recent test failures:
 
 Install the dependencies once. The tests also need GNU make, a C++ compiler,
 cpp and rsync.
-  cpanm Parse::Yapp
+  cpanm Parse::Yapp File::ShareDir::Install
   cpanm --with-develop --with-recommends --installdeps .
 
 Checklist for a release:

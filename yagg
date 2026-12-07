@@ -871,8 +871,8 @@ sub Write_Cpp_Generator_code
   my $grammar_filename = shift;
   my $terminal_filename = shift;
 
-  my $tempdir = File::Temp::tempdir( 'tempdir-XXXXX', CLEANUP => 1,
-    DIR => getcwd);
+  my $tempdir = File::Temp::tempdir( 'yagg-XXXXX', TMPDIR => 1,
+    CLEANUP => 1);
 
   print "Copying generator files...\n";
 

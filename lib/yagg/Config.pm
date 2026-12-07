@@ -6,6 +6,9 @@ use warnings;
 use yagg::Grammar;
 use IPC::Cmd ();
 use File::Spec;
+use File::Basename ();
+use Cwd ();
+use File::ShareDir ();
 
 our $VERSION = '0.0101';
 
@@ -69,11 +72,24 @@ my @find = $^O =~ /bsd$/ ? qw(gfind find) : qw(find);
 @yagg::Config::BUILD_PROGRAMS =
   qw( ar cp cpp chmod dirname find grep c++ make mkdir rm mv perl );
 
-# Same directory as yagg::Grammar.
-$yagg::Config{'template_path'} =
-  $INC{'yagg/Grammar.pm'};
-$yagg::Config{'template_path'} =~ s/\/Grammar.pm//;
-$yagg::Config{'template_path'} .= '/input_generator_code';
+# The C++ code, makefile framework and templates that yagg copies into its
+# output are installed as the dist's shared files. When yagg runs from a
+# checkout that hasn't been built, they are in its share directory.
+$yagg::Config{'template_path'} = _template_path();
+
+sub _template_path
+{
+  # Absolute, because yagg changes directories
+  my $path = eval { File::ShareDir::dist_dir('yagg') };
+  return File::Spec->rel2abs($path) if defined $path;
+
+  my $checkout = File::Spec->catdir(
+    File::Basename::dirname($INC{'yagg/Config.pm'}), File::Spec->updir,
+    File::Spec->updir, 'share');
+  return Cwd::abs_path($checkout) if -e "$checkout/GNUmakefile";
+
+  die "Can't find yagg's shared files: $@";
+}
 
 # --------------------------------------------------------------------------
 
@@ -133,6 +149,10 @@ rsync and some standard Unix tools) in the PATH when it is loaded. To use a
 particular program, set YAGG_<NAME> to its path, for example YAGG_MAKE,
 YAGG_CXX, YAGG_CPP, YAGG_FIND or YAGG_RSYNC. An empty value marks the program
 as unavailable.
+
+$yagg::Config{'template_path'} is the directory of the C++ code, makefile
+framework and templates that yagg copies into its output. They are installed
+as the dist's shared files (see L<File::ShareDir>).
 
 =head1 FUNCTIONS
 

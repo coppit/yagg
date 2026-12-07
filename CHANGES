@@ -11,6 +11,9 @@ Version 1.4013:
 - t/compile.t builds a copy of its sample code in a temporary directory
 - Add author tests (POD, Perl::Critic) in xt/author and GitHub Actions CI on
   Linux and macOS
+- Code tidy: require perl 5.8.1, use warnings everywhere, lexical file
+  handles and 3-argument open, no indirect object syntax
+- Fix the debug output's check for Text::Template's version
 
 Version 1.4012:
 - Fix Makefile.PL warning

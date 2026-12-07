@@ -1,13 +1,15 @@
 package yagg::Config;
 
+use 5.008001;
 use strict;
+use warnings;
 use yagg::Grammar;
 use IPC::Cmd ();
 use File::Spec;
 
-use vars qw( $VERSION %Config );
+our $VERSION = '0.0101';
 
-$VERSION = 0.0101;
+our %Config;
 
 # Find a program in the PATH when yagg is loaded. YAGG_<NAME> (for example
 # YAGG_MAKE or YAGG_CXX) overrides the search with a path of your choice; an

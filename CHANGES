@@ -14,6 +14,7 @@ Version 1.4013:
 - Code tidy: require perl 5.8.1, use warnings everywhere, lexical file
   handles and 3-argument open, no indirect object syntax
 - Fix the debug output's check for Text::Template's version
+- Tests no longer need File::Slurper, and compare empty output correctly
 
 Version 1.4012:
 - Fix Makefile.PL warning

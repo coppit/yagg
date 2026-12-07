@@ -73,8 +73,9 @@ WriteMakefile(
   },
 
   TEST_REQUIRES => {
+    'Exporter'              => '5.57',
+    'File::Copy'            => 0,
     'File::Find'            => 0,
-    'File::Slurper'         => 0,
     'File::Spec::Functions' => 0,
     'Test::More'            => 0,
   },

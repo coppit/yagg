@@ -1,6 +1,7 @@
 #!/usr/bin/perl
 
 use strict;
+use warnings;
 
 use Test::More;
 use lib 't';
@@ -8,7 +9,6 @@ use Test::Utils;
 use File::Find;
 use File::Path;
 use File::Spec::Functions qw( :ALL );
-use File::Slurper qw(read_text);
 
 my %tests = (
   "yagg -r 2 -o $TEMPDIR/output t/grammars/infinite_loop.yg" =>
@@ -84,8 +84,8 @@ sub TestIt
 
   if ($? && !defined $error_expected)
   {
-    my $stdout = read_text($test_stdout, undef, 1);
-    my $stderr = read_text($test_stderr, undef, 1);
+    my $stdout = read_text($test_stdout);
+    my $stderr = read_text($test_stderr);
 
     ok(0, "Encountered an error executing the test when one was not expected.\n" .
       "STDOUT:\n$stdout\nSTDERR:\n$stderr\n");
@@ -98,7 +98,7 @@ sub TestIt
   my $real_stdout = catfile('t','results',$stdout_file);
   my $real_stderr = catfile('t','results',$stderr_file);
 
-  Do_Diff($test_stdout,$real_stdout,$TEMPDIR);
+  Do_Diff($test_stdout,$real_stdout,quotemeta($TEMPDIR));
   Do_Diff($test_stderr,$real_stderr,".*ranlib.*has no symbols\n");
 }
 

@@ -36,6 +36,8 @@ Revision history for yagg
     yagg's grammar parser rejected them or turned them into empty
     productions, which made the logical_expressions_constrained example
     generate strings without atomic propositions.
+  - Fix the ab example's README and test_generator_and_parser.pl, which named
+    grammar files that don't exist
   - On Windows, recommend WSL instead of Cygwin
 
 1.4012  2018-07-12

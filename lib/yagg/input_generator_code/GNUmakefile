@@ -668,4 +668,6 @@ $(BUILDDIR)/%.$(CCFILEEXT) $(BUILDDIR)/%.h : $(SRCDIR)/%.$(YACCFILEEXT)
 	  $(MV) $(basename $@).$(CCFILEEXT).h $(basename $@).h; \
 	else if test -e $(basename $@).hpp ; then \
 	  $(MV) $(basename $@).hpp $(basename $@).h; \
-	fi; fi
+	else if test -e $(basename $@).hh ; then \
+	  $(CP) $(basename $@).hh $(basename $@).h; \
+	fi; fi; fi

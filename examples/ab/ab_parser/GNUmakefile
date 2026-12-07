@@ -52,34 +52,34 @@ COVERAGE_DIRECTORIES = -d $(PROJECTNAME) $(SRCDIR) $(BUILDDIR) .
 # -----------------------------------------------------------------------------
 
 # Programs
-LN          = '/usr/local/opt/coreutils/libexec/gnubin/ln'
-CP          = '/usr/local/opt/coreutils/libexec/gnubin/cp'
-RM          = '/usr/local/opt/coreutils/libexec/gnubin/rm'
-MV          = '/usr/local/opt/coreutils/libexec/gnubin/mv'
+LN          = ln
+CP          = cp
+RM          = rm
+MV          = mv
 BASH        = bash
-FIND        = '/usr/local/bin/find'
-GREP        = '/usr/bin/grep'
-CHMOD	    = '/usr/local/opt/coreutils/libexec/gnubin/chmod'
+FIND        = find
+GREP        = grep
+CHMOD	    = chmod
 CC          = gcc
-CXX         = '/usr/bin/c++'
+CXX         = c++
 FC          = g77
-LD          = '/usr/bin/c++'
-AR          = '/usr/bin/ar'
+LD          = c++
+AR          = ar
 LEX         = flex
 UNIX2DOS    = unix2dos
 YACC        = yacc
-MKDIR       = '/usr/local/opt/coreutils/libexec/gnubin/mkdir'
+MKDIR       = mkdir
 TAR         = tar
 GZIP        = gzip
 ZIP         = zip
 DIFF        = diff
 MKDIRHIER   = $(PERL) $(UTILSDIR)/mkdirhier.pl
-DATE        = '/usr/local/opt/coreutils/libexec/gnubin/date'
-PERL        = '/Users/coppit/perl5/perlbrew/perls/perl-5.8.8/bin/perl'
+DATE        = date
+PERL        = perl
 MAKEDEPEND  = $(PERL) $(UTILSDIR)/makedependgcc
 COLORS      = $(PERL) $(UTILSDIR)/colors
-DIRNAME     = '/usr/local/opt/coreutils/libexec/gnubin/dirname'
-EXPR        = '/usr/local/opt/coreutils/libexec/gnubin/expr'
+DIRNAME     = dirname
+EXPR        = expr
 
 # -----------------------------------------------------------------------------
 

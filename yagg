@@ -282,6 +282,36 @@ sub Initialize
   $opts{'m'} = 1 if defined $opts{'r'};
 
   $opts{'o'} = Parse_Output_Flag($opts{'o'});
+
+  Check_Programs();
+}
+
+# --------------------------------------------------------------------------
+
+# Stop before doing any work if a program that this run needs is missing
+sub Check_Programs
+{
+  my @needed = @yagg::Config::GENERATION_PROGRAMS;
+
+  if ($opts{'o'}{'scheme'} ne 'file')
+  {
+    push @needed, 'ssh' unless defined $ENV{'RSYNC_RSH'};
+  }
+  elsif ($opts{'m'})
+  {
+    push @needed, @yagg::Config::BUILD_PROGRAMS;
+  }
+
+  my %seen;
+  my @missing = grep { !$seen{$_}++ } yagg::Config::Missing_Programs(@needed);
+
+  return unless @missing;
+
+  my $message = "yagg can't find these programs in your PATH: @missing\n" .
+    "Install them, or set the YAGG_<NAME> environment variable (for example\n" .
+    "YAGG_MAKE or YAGG_CXX) to the program's path. yagg needs GNU make.\n";
+
+  report_and_exit $message;
 }
 
 # --------------------------------------------------------------------------
@@ -1017,6 +1047,11 @@ sub Update_Makefile_Programs
         length( $symbol_lookup{$symbol} );
     }
   }
+
+  # The makefile is written for GNU find. Adapt it to the local find when
+  # building here. (We can't tell what find a remote host has.)
+  $code = yagg::Config::Adapt_Makefile_For_Find($code)
+    if $opts{'o'}{'scheme'} eq 'file';
 
   Write_File($filename, $code);
 }
@@ -2338,6 +2373,20 @@ compile.
 See the TODO file.
 
 =back
+
+Please report bugs and suggestions at
+L<https://github.com/coppit/yagg/issues>.
+
+=head1 ENVIRONMENT
+
+yagg finds the external programs it uses (GNU make, a C++ compiler, cpp,
+rsync and some standard Unix tools) in the PATH when it starts, and stops
+with a message if one that the run needs is missing. To use a particular
+program, set YAGG_<NAME> to its path, for example YAGG_MAKE, YAGG_CXX,
+YAGG_CPP, YAGG_FIND or YAGG_RSYNC. An empty value marks the program as
+unavailable.
+
+RSYNC_RSH sets the remote shell used with a remote B<-o> output location.
 
 =head1 LICENSE
 

@@ -1,5 +1,11 @@
 Version 1.4013:
 - Fix minimum perl version
+- Switch the build from Module::Install to plain ExtUtils::MakeMaker. The
+  build no longer asks for program locations: yagg finds them in the PATH
+  when it starts and stops if one it needs is missing. Set YAGG_MAKE,
+  YAGG_CXX and so on to use other programs.
+- On a BSD find, such as macOS's, adapt the generated makefile at run time
+- Report bugs on GitHub Issues instead of RT
 
 Version 1.4012:
 - Fix Makefile.PL warning

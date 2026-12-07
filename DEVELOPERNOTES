@@ -5,7 +5,8 @@ git checkout:
 $ git clone https://github.com/coppit/yagg.git
 
 Check for any open issues and recent test failures:
-- http://rt.cpan.org/Public/Dist/Display.html?Name=yagg
+- https://github.com/coppit/yagg/issues
+- Older tickets: https://rt.cpan.org/Public/Dist/Display.html?Name=yagg
 - http://www.cpantesters.org/distro/y/yagg.html
 
 Checklist for a release:

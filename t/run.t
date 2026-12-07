@@ -13,6 +13,8 @@ my %tests = (
     ['infinite_loop','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/left_recursion.yg" =>
     ['left_recursion','none'],
+  "yagg -r 2 -o $TEMPDIR/output t/grammars/error_rule.yg" =>
+    ['error_rule','none'],
 );
 
 my %expected_errors = (

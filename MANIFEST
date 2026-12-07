@@ -214,3 +214,5 @@ xt/author/changes.t
 xt/author/critic.t
 xt/author/pod.t
 t/results/logical_expressions_simple_files
+t/grammars/error_rule.yg
+t/results/error_rule

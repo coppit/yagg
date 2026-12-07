@@ -25,6 +25,7 @@ Revision history for yagg
   - Keep the variables of a make that runs yagg, such as a Perl module's
     "make disttest", out of the generated code's build
   - Update the copyright year
+  - The tests build freshly generated code instead of a copy of it in t/
 
 1.4012  2018-07-12
   - Fix Makefile.PL warning

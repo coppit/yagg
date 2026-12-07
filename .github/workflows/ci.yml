@@ -70,6 +70,52 @@ jobs:
           make
           make test
 
+  # Build the example parsers and check that bison can parse the strings
+  # yagg generates. macOS's bison is 2.3, so this also covers old bison.
+  examples:
+    name: Example parsers on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: latest
+      - name: Install bison and flex
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bison flex rsync
+      # The example parsers' makefile framework uses GNU find
+      - name: Install GNU find
+        if: runner.os == 'macOS'
+        run: |
+          brew install findutils
+          echo "MAKEFLAGS=FIND=gfind" >> "$GITHUB_ENV"
+      - name: Install dependencies
+        run: |
+          cpanm --notest Parse::Yapp
+          cpanm --notest --with-recommends --installdeps .
+      - name: Build yagg
+        run: |
+          perl Makefile.PL
+          make
+          echo "$PWD/blib/script" >> "$GITHUB_PATH"
+          echo "PERL5LIB=$PWD/blib/lib" >> "$GITHUB_ENV"
+      - name: Show tool versions
+        run: |
+          bison --version | head -1
+          flex --version
+      - name: Check the ab example
+        working-directory: examples/ab
+        run: perl test_generator_and_parser.pl
+      - name: Check the logical_expressions_constrained example
+        working-directory: examples/logical_expressions_constrained
+        run: perl test_generator_and_parser.pl
+
   author:
     name: Author tests and distribution check
     runs-on: ubuntu-latest

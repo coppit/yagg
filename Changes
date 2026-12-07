@@ -30,6 +30,7 @@ Revision history for yagg
     util/ scripts instead of carrying copies
   - Fix the example parsers' build with current bison, and update the
     logical_expressions_constrained example's generate.cc to the current API
+  - On Windows, recommend WSL instead of Cygwin
 
 1.4012  2018-07-12
   - Fix Makefile.PL warning

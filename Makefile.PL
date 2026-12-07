@@ -9,7 +9,8 @@ use ExtUtils::MakeMaker 6.64;
 # yagg generates C++ code and builds it with GNU make and a Unix toolchain
 if ($^O eq 'MSWin32')
 {
-  print "OS unsupported: yagg needs a Unix-like system, such as Cygwin\n";
+  print "OS unsupported: yagg needs a Unix-like system. On Windows, use WSL\n" .
+    "(Windows Subsystem for Linux).\n";
   exit 0;
 }
 

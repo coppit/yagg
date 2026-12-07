@@ -20,6 +20,13 @@ Revision history for yagg
   - The generator program takes -n <count> to stop after that many strings,
     for when one example of a length is enough, and yagg passes -n to it
     with -r. (Suggested by Nicholas Mainardi.)
+  - Action blocks with side effects no longer need unaction blocks: the
+    generator forks before running such an action, and undoes it by ending
+    the child process. Mark actions that change nothing but $$ with %pure to
+    skip the fork. When forking takes much of the run time, the generator
+    says at exit which productions forked most. YAGG_FORK_REPORT=1 always
+    shows that report, and YAGG_FORK_REPORT=0 never does.
+  - Remove the TODO item about checkpointing with fork()
 
 1.4100  2026-12-07
   - Fix minimum perl version

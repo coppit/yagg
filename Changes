@@ -9,7 +9,8 @@ Revision history for yagg
   - On a BSD find, such as macOS's, adapt the generated makefile at run time
   - Report bugs on GitHub Issues instead of RT
   - The generated code's utilities no longer need File::Slurper, which was never
-    a prerequisite (RT 130526). Also fix a syntax error in compute_coverage.pl.
+    a prerequisite. Also fix a syntax error in compute_coverage.pl.
+    https://rt.cpan.org/Ticket/Display.html?id=130526
   - t/compile.t builds a copy of its sample code in a temporary directory
   - Add author tests (POD, Perl::Critic) in xt/author and GitHub Actions CI on
     Linux and macOS

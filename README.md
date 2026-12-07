@@ -41,7 +41,7 @@ To use yagg, you need perl 5.8.1 or newer and these modules:
 yagg also runs these programs, which it finds in your PATH: cpp, rsync, and
 to build the generated code, GNU make, a C++ compiler and standard Unix tools
 such as ar and find. Set YAGG_MAKE, YAGG_CXX and so on to use other programs;
-see the ENVIRONMENT section of `perldoc yagg`. yagg doesn't support Windows.
+see the ENVIRONMENT section of `perldoc yagg`. On Windows, use WSL.
 
 ## Installation
 

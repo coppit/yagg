@@ -25,6 +25,26 @@ Revision history for yagg
   - Keep the variables of a make that runs yagg, such as a Perl module's
     "make disttest", out of the generated code's build
   - Update the copyright year
+  - The tests build freshly generated code instead of a copy of it in t/
+  - The example parsers use yagg's installed makefile framework and
+    util/ scripts instead of carrying copies
+  - Fix the example parsers' build with current bison, and update the
+    logical_expressions_constrained example's generate.cc to the current API
+  - The generated code's makefile uses the compiler's own dependency
+    output (-MM -MT -MP) instead of the makedependgcc script
+  - Drop grammar productions that use bison's error token, as intended.
+    yagg's grammar parser rejected them or turned them into empty
+    productions, which made the logical_expressions_constrained example
+    generate strings without atomic propositions.
+  - Fix the ab example's README and test_generator_and_parser.pl, which named
+    grammar files that don't exist
+  - CI builds the example parsers and checks that they parse the strings yagg
+    generates, with current bison on Linux and bison 2.3 on macOS
+  - The generated code's "make test" limits compiled tests with plain shell
+    (a timer and ulimit -f) instead of the ensure_progress script
+  - The generated code's makefile uses mkdir -p and printf instead of the
+    mkdirhier.pl and colors scripts
+  - On Windows, recommend WSL instead of Cygwin
 
 1.4012  2018-07-12
   - Fix Makefile.PL warning

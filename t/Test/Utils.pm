@@ -9,7 +9,7 @@ use Exporter 'import';
 use File::Temp ();
 use Test::More;
 
-our @EXPORT = qw( Do_Diff read_text $TEMPDIR );
+our @EXPORT = qw( Do_Diff read_text Yagg_Command $TEMPDIR );
 
 our $TEMPDIR = File::Temp::tempdir(CLEANUP => 1);
 
@@ -49,6 +49,23 @@ sub Do_Diff
   my $expected = read_text($expected_filename);
 
   is($got, $expected, "$filename compared to $expected_filename");
+}
+
+# ---------------------------------------------------------------------------
+
+# The command that runs the yagg in blib with the same perl and library
+# directories as the test, for example "/usr/bin/perl -I'lib' blib/script/yagg"
+sub Yagg_Command
+{
+  my @standard_inc = split /###/, `$^X -e '\$" = "###";print "\@INC"'`;
+
+  my @extra_inc;
+  foreach my $inc (@INC)
+  {
+    push @extra_inc, "-I'$inc'" unless grep { $_ eq $inc } @standard_inc;
+  }
+
+  return join ' ', $^X, @extra_inc, 'blib/script/yagg';
 }
 
 # ---------------------------------------------------------------------------

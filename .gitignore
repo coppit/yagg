@@ -1,13 +1,10 @@
 /blib/
-inc/
 /Makefile
-/LICENSE
 /MYMETA.*
-/META.*
 /pm_to_blib
-/yagg-*.tar.gz
+/yagg-*
+/Makefile.old
 /old/
 **/*.swp
-t/000_standard__*
 /lib/yagg/NonterminalParser.pm
 /lib/yagg/TerminalParser.pm

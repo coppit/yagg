@@ -8,6 +8,7 @@ Version 1.4013:
 - Report bugs on GitHub Issues instead of RT
 - The generated code's utilities no longer need File::Slurper, which was never
   a prerequisite (RT 130526). Also fix a syntax error in compute_coverage.pl.
+- t/compile.t builds a copy of its sample code in a temporary directory
 
 Version 1.4012:
 - Fix Makefile.PL warning

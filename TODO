@@ -1,6 +1,4 @@
 General TODOs:
-- In t/compile.t, copy t/logical_expressions_simple to a tempdir, chdir there,
-  then compile.
 
 -----------------------------------------------------------------------------
 

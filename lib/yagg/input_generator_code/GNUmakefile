@@ -74,10 +74,8 @@ TAR         = tar
 GZIP        = gzip
 ZIP         = zip
 DIFF        = diff
-MKDIRHIER   = $(PERL) $(UTILSDIR)/mkdirhier.pl
 DATE        = date
 PERL        = perl
-COLORS      = $(PERL) $(UTILSDIR)/colors
 DIRNAME     = dirname
 EXPR        = expr
 
@@ -148,7 +146,7 @@ LDFLAGS         := -L$(LIBDIR) $(LDFLAGS)
 
 PROGRAMS    = $(CP) $(RM) $(MV) $(FIND) $(GREP) $(CXX) $(LD) $(FC) \
               $(AR) $(LEX) $(UNIX2DOS) $(YACC) $(MKDIR) $(TAR) $(GZIP) \
-              $(ZIP) $(DIFF) $(MKDIRHIER) $(DATE) $(PERL) \
+              $(ZIP) $(DIFF) $(DATE) $(PERL) \
               $(CHMOD) $(BASH) $(LN) $(DIRNAME) $(EXPR)
 
 # -----------------------------------------------------------------------------
@@ -353,8 +351,8 @@ make_directory = @ \
 	if test ! -d $(1); then \
 	  if test $(STORE_FILES_ELSEWHERE) = 'true'; then \
 	    echo '--' Creating directory $(STORAGE_DIRECTORY)/$(1)...; \
-	    echo $(MKDIRHIER) $(STORAGE_DIRECTORY)/$(1); \
-	    $(MKDIRHIER) $(STORAGE_DIRECTORY)/$(1); \
+	    echo $(MKDIR) -p $(STORAGE_DIRECTORY)/$(1); \
+	    $(MKDIR) -p $(STORAGE_DIRECTORY)/$(1); \
 	    if test ! -e `$(DIRNAME) $(1)`; then \
 	      echo '--' Making symbolic link from $(STORAGE_DIRECTORY)/`$(DIRNAME) $(1)` to `$(DIRNAME) $(1)`...; \
 	      echo $(LN) -s $(STORAGE_DIRECTORY)/`$(DIRNAME) $(1)` `$(DIRNAME) $(1)`; \
@@ -362,49 +360,61 @@ make_directory = @ \
 	    fi; \
 	  else \
 	    echo '--' Creating directory $(1)...; \
-	    echo $(MKDIRHIER) $(1); \
-	    $(MKDIRHIER) $(1); \
+	    echo $(MKDIR) -p $(1); \
+	    $(MKDIR) -p $(1); \
 	  fi; \
 	fi
+
+# A subroutine to set the terminal's foreground and background colors, given
+# their names (black, red, green, yellow, blue, magenta, cyan or white)
+color_code_black = 0
+color_code_red = 1
+color_code_green = 2
+color_code_yellow = 3
+color_code_blue = 4
+color_code_magenta = 5
+color_code_cyan = 6
+color_code_white = 7
+set_colors = printf '\033[3%s;4%sm' $(color_code_$(1)) $(color_code_$(2))
 
 # Subroutines to issue colored alerts
 main_step_msg = \
   if test $(DISABLE_COLORS) = 'false'; then \
-    $(COLORS) $(MAIN_STEP_FOREGROUND) $(MAIN_STEP_BACKGROUND); \
+    $(call set_colors,$(MAIN_STEP_FOREGROUND),$(MAIN_STEP_BACKGROUND)); \
   fi; \
   echo -n '===> $(1)'; \
   if test $(DISABLE_COLORS) = 'false'; then \
-    $(COLORS) $(DEFAULT_FOREGROUND) $(DEFAULT_BACKGROUND); \
+    $(call set_colors,$(DEFAULT_FOREGROUND),$(DEFAULT_BACKGROUND)); \
   fi; \
   echo
 
 sub_step_msg = \
   if test $(DISABLE_COLORS) = 'false'; then \
-    $(COLORS) $(SUB_STEP_FOREGROUND) $(SUB_STEP_BACKGROUND); \
+    $(call set_colors,$(SUB_STEP_FOREGROUND),$(SUB_STEP_BACKGROUND)); \
   fi; \
   echo -n '> $(1)'; \
   if test $(DISABLE_COLORS) = 'false'; then \
-    $(COLORS) $(DEFAULT_FOREGROUND) $(DEFAULT_BACKGROUND); \
+    $(call set_colors,$(DEFAULT_FOREGROUND),$(DEFAULT_BACKGROUND)); \
   fi; \
   echo
 
 warning_msg = \
   if test $(DISABLE_COLORS) = 'false'; then \
-    $(COLORS) $(WARNING_FOREGROUND) $(WARNING_BACKGROUND); \
+    $(call set_colors,$(WARNING_FOREGROUND),$(WARNING_BACKGROUND)); \
   fi; \
   echo -n '> $(1)'; \
   if test $(DISABLE_COLORS) = 'false'; then \
-    $(COLORS) $(DEFAULT_FOREGROUND) $(DEFAULT_BACKGROUND); \
+    $(call set_colors,$(DEFAULT_FOREGROUND),$(DEFAULT_BACKGROUND)); \
   fi; \
   echo
 
 error_msg = \
   if test $(DISABLE_COLORS) = 'false'; then \
-    $(COLORS) $(ERROR_FOREGROUND) $(ERROR_BACKGROUND); \
+    $(call set_colors,$(ERROR_FOREGROUND),$(ERROR_BACKGROUND)); \
   fi; \
   echo -n '\#\#\#> $(1)'; \
   if test $(DISABLE_COLORS) = 'false'; then \
-    $(COLORS) $(DEFAULT_FOREGROUND) $(DEFAULT_BACKGROUND); \
+    $(call set_colors,$(DEFAULT_FOREGROUND),$(DEFAULT_BACKGROUND)); \
   fi; \
   echo
 
@@ -543,7 +553,7 @@ run_compiled_tests : compiled_tests
 	@export COMPILED_TESTS_PASS="0"; \
 	 export COMPILED_TESTS_FAIL="0"; \
 	 for test in $(COMPILED_TESTS); do \
-	   echo -n $(BACKGROUND); echo -n $(FOREGROUND); echo -n $(CYAN)'> Running test '"$$test... "$(TEXTCOLOR); \
+	   echo -n '> Running test '"$$test... "; \
 	   if ( if [ $(COMPILED_TESTS_BYTE_LIMIT) -gt 0 ]; then \
 	          ulimit -f `$(EXPR) \( $(COMPILED_TESTS_BYTE_LIMIT) + 511 \) / 512`; \
 	        fi; \
@@ -574,7 +584,7 @@ run_noncompiled_tests : noncompiled_tests
 	@export NONCOMPILED_TESTS_PASS="0"; \
 	 export NONCOMPILED_TESTS_FAIL="0"; \
 	 for test in $(NONCOMPILED_TESTS); do \
-	   echo -n $(BACKGROUND); echo -n $(FOREGROUND); echo -n $(CYAN)'> Running test '"$$test... "$(TEXTCOLOR); \
+	   echo -n '> Running test '"$$test... "; \
 	   if $$test 1>$$test.stdout 2>$$test.stderr ; then \
 	     NONCOMPILED_TESTS_PASS=`$(EXPR) $$NONCOMPILED_TESTS_PASS + 1`; \
 	     echo PASS; \

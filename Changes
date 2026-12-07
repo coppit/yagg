@@ -40,6 +40,8 @@ Revision history for yagg
     grammar files that don't exist
   - CI builds the example parsers and checks that they parse the strings yagg
     generates, with current bison on Linux and bison 2.3 on macOS
+  - The generated code's "make test" limits compiled tests with plain shell
+    (a timer and ulimit -f) instead of the ensure_progress script
   - On Windows, recommend WSL instead of Cygwin
 
 1.4012  2018-07-12

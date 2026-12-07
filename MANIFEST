@@ -68,7 +68,6 @@ lib/yagg/input_generator_code/src/tests/generator/terminal_rules/finite_terminal
 lib/yagg/input_generator_code/src/tests/generator/terminal_rules/independent_terminal.cc
 lib/yagg/input_generator_code/util/colors
 lib/yagg/input_generator_code/util/compute_coverage.pl
-lib/yagg/input_generator_code/util/ensure_progress
 lib/yagg/input_generator_code/util/mkdirhier.pl
 
 # The test module files

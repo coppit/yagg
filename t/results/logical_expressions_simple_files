@@ -46,5 +46,4 @@ src/model/utility/terminal_utility.h
 util
 util/colors
 util/compute_coverage.pl
-util/ensure_progress
 util/mkdirhier.pl

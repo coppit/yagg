@@ -101,8 +101,9 @@ ERROR_BACKGROUND = red
 # -----------------------------------------------------------------------------
 
 # Sometimes a compiled test will go into an infinite loop. Set these values to
-# limit the amount of time or output that a compiled test can generate before
-# it is killed. Use 0 for no limit.
+# limit the time (in seconds) that a compiled test can run, or the output (in
+# bytes, rounded up to 512-byte blocks) that it can write, before it is
+# killed. Use 0 for no limit.
 
 COMPILED_TESTS_TIME_LIMIT = 10
 COMPILED_TESTS_BYTE_LIMIT = 0
@@ -543,7 +544,18 @@ run_compiled_tests : compiled_tests
 	 export COMPILED_TESTS_FAIL="0"; \
 	 for test in $(COMPILED_TESTS); do \
 	   echo -n $(BACKGROUND); echo -n $(FOREGROUND); echo -n $(CYAN)'> Running test '"$$test... "$(TEXTCOLOR); \
-	   if $(PERL) $(UTILSDIR)/ensure_progress $(COMPILED_TESTS_TIME_LIMIT) $(COMPILED_TESTS_BYTE_LIMIT) $$test 1> $$test.stdout 2>$$test.stderr ; then \
+	   if ( if [ $(COMPILED_TESTS_BYTE_LIMIT) -gt 0 ]; then \
+	          ulimit -f `$(EXPR) \( $(COMPILED_TESTS_BYTE_LIMIT) + 511 \) / 512`; \
+	        fi; \
+	        $$test 1> $$test.stdout 2>$$test.stderr & test_pid=$$!; \
+	        watcher_pid=; \
+	        if [ $(COMPILED_TESTS_TIME_LIMIT) -gt 0 ]; then \
+	          ( sleep $(COMPILED_TESTS_TIME_LIMIT); kill $$test_pid ) >/dev/null 2>&1 & \
+	          watcher_pid=$$!; \
+	        fi; \
+	        wait $$test_pid; status=$$?; \
+	        if [ -n "$$watcher_pid" ]; then kill $$watcher_pid 2>/dev/null; fi; \
+	        exit $$status ) ; then \
 	     COMPILED_TESTS_PASS=`$(EXPR) $$COMPILED_TESTS_PASS + 1`; \
 	     echo PASS; \
 	     $(RM) $$test.stdout $$test.stderr; \

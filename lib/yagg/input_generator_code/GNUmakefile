@@ -1,15 +1,16 @@
-PROJECTNAME = generate_dfts
+# Set with ?= so that a project can set these, then include this makefile
+PROJECTNAME ?= generate_dfts
 
 VERSION = 0.20
 
 # Installation prefix
 PREFIX = /usr
 
-LIBRARY_NAME = generator
+LIBRARY_NAME ?= generator
 
 # Any other files you want to distribute when the tarball is created with
 # "make dist"
-EXTRA_DIST_FILES = CHANGES todo.txt
+EXTRA_DIST_FILES ?= CHANGES todo.txt
 
 # The extensions for C++ code, C code, YACC grammars, and LEX scanners
 CCFILEEXT = cc
@@ -136,7 +137,7 @@ PROGDIR = progs
 BUILDDIR = build
 LIBDIR = lib
 ETCDIR = etc
-UTILSDIR = util
+UTILSDIR ?= util
 DOCUMENTDIR = doc
 
 # Add $(BUILDDIR) because there may be generated .h files from yacc.
@@ -545,7 +546,7 @@ run_compiled_tests : compiled_tests
 	 export COMPILED_TESTS_FAIL="0"; \
 	 for test in $(COMPILED_TESTS); do \
 	   echo -n $(BACKGROUND); echo -n $(FOREGROUND); echo -n $(CYAN)'> Running test '"$$test... "$(TEXTCOLOR); \
-	   if ./util/ensure_progress $(COMPILED_TESTS_TIME_LIMIT) $(COMPILED_TESTS_BYTE_LIMIT) $$test 1> $$test.stdout 2>$$test.stderr ; then \
+	   if $(PERL) $(UTILSDIR)/ensure_progress $(COMPILED_TESTS_TIME_LIMIT) $(COMPILED_TESTS_BYTE_LIMIT) $$test 1> $$test.stdout 2>$$test.stderr ; then \
 	     COMPILED_TESTS_PASS=`$(EXPR) $$COMPILED_TESTS_PASS + 1`; \
 	     echo PASS; \
 	     $(RM) $$test.stdout $$test.stderr; \
@@ -632,17 +633,17 @@ $(TESTDIR)/%.$(SCRIPTFILEEXT) : $(PROGS) $(SRCDIR)/$(TESTDIR)/%.$(SCRIPTFILEEXT)
 
 # Rule to run all coverage tests
 $(COVERAGEDIR)/all : $(TESTS)
-	@$(PERL) util/compute_coverage.pl -C $(COVERAGE_DIRECTORIES) -o $@ $(TESTS)
+	@$(PERL) $(UTILSDIR)/compute_coverage.pl -C $(COVERAGE_DIRECTORIES) -o $@ $(TESTS)
 
 # Rule to run manual coverage tests
 $(COVERAGEDIR)/manual :
-	@$(PERL) util/compute_coverage.pl -C $(COVERAGE_DIRECTORIES) -o $@
+	@$(PERL) $(UTILSDIR)/compute_coverage.pl -C $(COVERAGE_DIRECTORIES) -o $@
 
 # Rule to run individual coverage tests. Really this should depend on
 # $(subst #,/,%) but make doesn't allow functions in the dependency list.
 # Instead I depend on all $(TESTS)
 $(COVERAGEDIR)/individual/% : $(TESTS)
-	@$(PERL) util/compute_coverage.pl -C $(COVERAGE_DIRECTORIES) -o $@ $(subst #,/,$(subst $(COVERAGEDIR)/individual/,,$@))
+	@$(PERL) $(UTILSDIR)/compute_coverage.pl -C $(COVERAGE_DIRECTORIES) -o $@ $(subst #,/,$(subst $(COVERAGEDIR)/individual/,,$@))
 
 # Rule to compile non-test binaries
 $(PROGDIR)/% : $(LIBDIR)/lib$(LIBRARY_NAME).a $(BUILDDIR)/progs/%.o

@@ -26,6 +26,8 @@ Revision history for yagg
     "make disttest", out of the generated code's build
   - Update the copyright year
   - The tests build freshly generated code instead of a copy of it in t/
+  - The example parsers use yagg's installed makefile framework and
+    util/ scripts instead of carrying copies
 
 1.4012  2018-07-12
   - Fix Makefile.PL warning

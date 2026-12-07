@@ -7,6 +7,7 @@ use Test::More;
 use lib 't';
 use Test::Utils;
 use File::Spec::Functions qw( :ALL );
+use File::Path qw( rmtree );
 
 my %tests = (
   "yagg -r 2 -o $TEMPDIR/output t/grammars/infinite_loop.yg" =>
@@ -33,6 +34,11 @@ foreach my $test (sort keys %tests)
   SKIP:
   {
     skip("$skip{$test}",2) if exists $skip{$test};
+
+    # Start each test with an empty output directory. Otherwise make can
+    # keep objects built for the previous grammar when they share a
+    # timestamp second with the newly copied sources.
+    rmtree(catdir($TEMPDIR,'output'));
 
     TestIt($test, $tests{$test}, $expected_errors{$test});
   }

@@ -1,4 +1,4 @@
-CHANGES
+Changes
 LICENSE
 MANIFEST
 Makefile.PL
@@ -268,5 +268,6 @@ examples/reliability_block_diagrams/user_code/src/model/rbd/phys_to_log_map.h
 examples/reliability_block_diagrams/user_code/src/model/rbd/rbd.cc
 examples/reliability_block_diagrams/user_code/src/model/rbd/rbd.h
 examples/reliability_block_diagrams/user_code/src/model/rbd_textual_parser/rbd_textual_parser_includes.h
+xt/author/changes.t
 xt/author/critic.t
 xt/author/pod.t

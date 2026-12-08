@@ -48,6 +48,9 @@ public:
 
   virtual void Set_Allocations(const vector< unsigned int > &in_allocations);
 
+  // Undo this rule list's action and those of its rules, latest first
+  virtual void Undo_Live_Actions();
+
   friend ostream& operator<< (ostream& in_ostream, const Rule_List& in_rule_list);
   friend void Utility::yyerror();
 
@@ -74,6 +77,8 @@ protected:
   bool m_needs_reset;
   bool m_first_string;
   bool m_error_occurred;
+  // Whether this rule list's action has run and not been undone yet
+  bool m_action_live;
 
   list<const Rule*> m_terminals;
 

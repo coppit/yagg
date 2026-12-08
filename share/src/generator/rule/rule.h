@@ -31,6 +31,9 @@ public:
 
   virtual const Rule* operator[](const unsigned int in_index) const = 0;
 
+  // Undo the actions in effect in this rule's current string, latest first
+  virtual void Undo_Live_Actions();
+
   virtual const bool Get_Accessed() const;
   virtual void Set_Accessed(const bool accessed);
 

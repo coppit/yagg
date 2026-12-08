@@ -25,7 +25,7 @@ Allocations_Cache Rule_List::m_allocations_cache;
 
 // ---------------------------------------------------------------------------
 
-Rule_List::Rule_List()
+Rule_List::Rule_List() : m_action_live(false)
 {
 }
 
@@ -166,23 +166,25 @@ const bool Rule_List::Check_For_String()
     return false;
   }
 
-  if (!m_first_string)
+  if (m_action_live)
   {
 #ifdef ACTION_TRACE
     cerr << "ACT'N: " << Utility::indent << "Calling " <<
       Utility::readable_type_name(typeid(*this)) << "::Undo_Action\n";
 #endif // ACTION_TRACE
     Undo_Action();
+    m_action_live = false;
   }
 
   bool string_exists = false;
 
   if (size() == 0)
   {
+    // An empty production has one string, if its action allows it
     if (m_first_string)
     {
       m_first_string = false;
-      string_exists = true;
+      string_exists = Check_Action();
     }
   }
   else
@@ -303,9 +305,18 @@ failed = true;
       return false;
     }
 
+    // Every rule found a string, so this rule list's action failed
+    bool action_failed = (a_rule == end());
+
     a_rule--;
 
 #ifndef DISABLE_SKIP_TO_TOUCHED_VARIABLE_OPTIMIZATION
+    // Only a failed action can be fixed by skipping to the last rule whose
+    // value it looked at. When a rule simply ran out of strings, the rule
+    // before it is next, whatever the action looked at last time.
+    if (!action_failed)
+      continue;
+
     iterator original_rule = a_rule;
 
     while (a_rule != begin() && !(*a_rule)->Get_Accessed())
@@ -317,6 +328,11 @@ failed = true;
       a_rule = original_rule;
     } else {
       (*a_rule)->Set_Accessed(false);
+
+      // The rules skipped over will be reset without asking them for
+      // another string, so undo their actions now, latest first
+      for (iterator skipped = original_rule; skipped != a_rule; skipped--)
+        (*skipped)->Undo_Live_Actions();
     }
 //a_rule = original_rule;
 #endif // DISABLE_SKIP_TO_TOUCHED_VARIABLE_OPTIMIZATION
@@ -335,6 +351,11 @@ const bool Rule_List::Check_Action()
   m_error_occurred = false;
   CURRENTLY_ACTIVE_RULE_LIST = this;
 
+  // Record which rules this action looks at, for the
+  // skip-to-touched-variable optimization
+  for (iterator a_rule = begin(); a_rule != end(); a_rule++)
+    (*a_rule)->Set_Accessed(false);
+
 #ifdef ACTION_TRACE
   cerr << "ACT'N: " << Utility::indent << "Calling " <<
     Utility::readable_type_name(typeid(*this)) << "::Do_Action\n";
@@ -342,7 +363,10 @@ const bool Rule_List::Check_Action()
   Do_Action();
 
   if (!m_error_occurred)
+  {
+    m_action_live = true;
     return true;
+  }
 
 #ifdef ACTION_TRACE
   cerr << "ACT'N: " << Utility::indent <<  "Calling " <<
@@ -363,26 +387,25 @@ const bool Rule_List::Check_For_String_In_Current_Allocation()
   Utility::Indent();
 #endif // SHORT_RULE_TRACE
 
-  // Starting from the end, see if we can increment any rules
+  // Starting from the last rule, increment the rules like an odometer.
+  // Check_For_String_Without_Incrementing backtracks as far as the first
+  // rule, so when it fails, every combination has been tried. (Trying again
+  // from an earlier rule would ask rules that the skip-to-touched-variable
+  // optimization skipped over for more strings, although the rules before
+  // them are exhausted and their actions undone.)
   iterator end_rule = end();
-  do
-  {
-    end_rule--;
+  end_rule--;
 
-    // If we find a rule we can increment, reset the following rules and
-    // check that they have strings
-    if (Check_For_String_Without_Incrementing(end_rule))
-    {
+  if (Check_For_String_Without_Incrementing(end_rule))
+  {
 #ifdef SHORT_RULE_TRACE
-      cerr << "CHECK: " << Utility::indent << "Rules: " << *this << 
-        " -> Valid string exists in current allocations" << endl;
-      Utility::Unindent();
+    cerr << "CHECK: " << Utility::indent << "Rules: " << *this << 
+      " -> Valid string exists in current allocations" << endl;
+    Utility::Unindent();
 #endif // SHORT_RULE_TRACE
 
-      return true;
-    }
+    return true;
   }
-  while (end_rule != begin());
 
 #ifdef SHORT_RULE_TRACE
   cerr << "CHECK: " << Utility::indent << "Rules: " << *this << 
@@ -518,6 +541,25 @@ void Rule_List::Do_Action()
 
 void Rule_List::Undo_Action()
 {
+}
+
+// ---------------------------------------------------------------------------
+
+void Rule_List::Undo_Live_Actions()
+{
+  if (m_action_live)
+  {
+#ifdef ACTION_TRACE
+    cerr << "ACT'N: " << Utility::indent << "Calling " <<
+      Utility::readable_type_name(typeid(*this)) <<
+      "::Undo_Action for a skipped rule\n";
+#endif // ACTION_TRACE
+    Undo_Action();
+    m_action_live = false;
+  }
+
+  for (reverse_iterator a_rule = rbegin(); a_rule != rend(); a_rule++)
+    (*a_rule)->Undo_Live_Actions();
 }
 
 // ---------------------------------------------------------------------------

@@ -1,9 +1,22 @@
 #include "model/terminal_rules/[[[$terminal]]].h"
 #include <sstream>
 #include <list>
+#include <deque>
 #include <map>
 
 using namespace std;
+
+// ---------------------------------------------------------------------------
+
+// The strings of this terminal's values, shared by its instances. A deque,
+// so that adding one doesn't move the others. A local static, so that it
+// exists before any instance does.
+deque<string>& [[[$terminal]]]::Tokens()
+{
+  static deque<string> tokens;
+
+  return tokens;
+}
 
 // ---------------------------------------------------------------------------
 
@@ -56,18 +69,20 @@ const bool [[[$terminal]]]::Check_For_String()
 
 [[[
 my ($prefix,$suffix) = $strings[0] =~ /^['"](.*(?<!\\))#(.*)["']$/;
-$OUT .= "  stringstream temp_stream;\n\n";
-$OUT .= "  temp_stream";
+$OUT .= "  if (Tokens().size() < m_string_count)\n";
+$OUT .= "  {\n";
+$OUT .= "    stringstream temp_stream;\n";
+$OUT .= "    temp_stream";
 $OUT .= " << \"$prefix\"" if $prefix ne '';
 $OUT .= " << m_string_count";
 $OUT .= " << \"$suffix\"" if $suffix ne '';
 $OUT .= ";\n";
-
-$OUT .= "  return_value = temp_stream.str();";
+$OUT .= "    Tokens().push_back(temp_stream.str());\n";
+$OUT .= "  }";
 ]]]
 
-
-  Set_Token(return_value);
+  m_token = &Tokens()[m_string_count - 1];
+  return_value = *m_token;
 
   return true;
 }

@@ -32,17 +32,10 @@ private:
 protected:
   unsigned int m_string_count;
 
-  // Set the terminal's current string. The list keeps its one element, so
-  // that changing the string allocates nothing for short strings.
-  void Set_Token(const string &in_token)
-  {
-    if (m_token.empty())
-      m_token.push_back(in_token);
-    else
-      m_token.front() = in_token;
-  }
-
-  list<string> m_token;
+  // The terminal's current string: one of the strings its class keeps for
+  // its values, so that changing value copies and allocates nothing. NULL
+  // in a terminal written by hand that only overrides Get_String.
+  const string *m_token;
 
   list<const Rule*> m_terminals;
 };

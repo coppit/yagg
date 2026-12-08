@@ -2,6 +2,8 @@
 #define [[[$terminal]]]_h
 
 #include "generator/rule/terminal_rule.h"
+#include <deque>
+#include <string>
 #include "model/utility/terminal_utility.h"
 
 #include <map>
@@ -25,6 +27,7 @@ else
 ]]]
 
 protected:
+  static std::deque<std::string>& Tokens();
   void Release_Claim();
 
   // How many instances of this terminal currently hold each value. A value

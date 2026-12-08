@@ -7,8 +7,21 @@ if ($return_type ne 'string' ||
 }
 ]]]
 #include <list>
+#include <deque>
 
 using namespace std;
+
+// ---------------------------------------------------------------------------
+
+// The strings of this terminal's values, shared by its instances. A deque,
+// so that adding one doesn't move the others. A local static, so that it
+// exists before any instance does.
+deque<string>& [[[$terminal]]]::Tokens()
+{
+  static deque<string> tokens;
+
+  return tokens;
+}
 
 // ---------------------------------------------------------------------------
 
@@ -16,22 +29,28 @@ using namespace std;
 {
   return_value = [[[ $strings[0] ]]];
 
-
 [[[
 if ($return_type ne 'string' ||
     defined $nonpointer_return_type && $nonpointer_return_type ne 'string')
 {
   $OUT .= <<EOF;
-  stringstream temp_stream;
-  temp_stream << return_value;
+  if (Tokens().empty())
+  {
+    stringstream temp_stream;
+    temp_stream << return_value;
+    Tokens().push_back(temp_stream.str());
+  }
 
-  Set_Token(temp_stream.str());
+  m_token = &Tokens()[0];
 EOF
 }
 else
 {
   $OUT .= <<EOF;
-  Set_Token(return_value);
+  if (Tokens().empty())
+    Tokens().push_back(return_value);
+
+  m_token = &Tokens()[0];
 EOF
 }
 

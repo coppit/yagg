@@ -35,14 +35,18 @@ if (defined $return_type)
   virtual const bool Check_For_String();
   virtual const list<string>& Get_String() const;
   virtual void Append_String(string &out_string, bool &io_need_space) const;
+  virtual void Append_Tokens(string &out_packed) const;
 
 protected:
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-  // Caching implementation
-  static map<const unsigned int, list< list< string> > > m_generated_cache;
-  static map<const unsigned int, list< list< string> > > m_intermediate_cache;
+  // Caching implementation. Each string is kept packed, as Append_Tokens
+  // writes it.
+  static map<const unsigned int, list< string > > m_generated_cache;
+  static map<const unsigned int, list< string > > m_intermediate_cache;
   static map<const unsigned int, searchable_list< [[[$nonterminal]]]* > > m_active_terminals;
-  list< list< string > >::const_iterator m_current_string_list;
+  list< string >::const_iterator m_current_string_list;
+  // The current cached string's tokens, for Get_String
+  mutable list< string > m_unpacked_string;
   bool m_first_cache_string;
   bool m_using_cache;
 #endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION

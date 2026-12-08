@@ -20,14 +20,14 @@ using namespace std;
 
 Rule_List* Rule_List::CURRENTLY_ACTIVE_RULE_LIST;
 
-#ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
-Allocations_Cache Rule_List::m_allocations_cache;
-#endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
 
 // ---------------------------------------------------------------------------
 
 Rule_List::Rule_List() : m_action_live(false), m_skip_disabled(false)
 {
+#ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
+  m_cache_entry = NULL;
+#endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
 }
 
 // ---------------------------------------------------------------------------
@@ -84,17 +84,17 @@ void Rule_List::Reset_String()
   // First initialize to first allocation
   {
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
-    m_current_allocations =
-      m_allocations_cache.Get_Allocations_Iterator(*this);
+    m_cache_entry = &Allocations_Cache::Get_Entry(*this);
+    m_current_allocations = m_cache_entry->allocations.begin();
 
-    if (m_current_allocations == m_allocations_cache.End(*this) &&
-        m_allocations_cache.Is_Finalized(*this))
+    if (m_current_allocations == m_cache_entry->allocations.end() &&
+        m_cache_entry->finalized)
     {
       Invalidate();
       return;
     }
 
-    if (m_current_allocations != m_allocations_cache.End(*this))
+    if (m_current_allocations != m_cache_entry->allocations.end())
       Set_Allocations(*m_current_allocations);
     else
 #endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
@@ -111,7 +111,7 @@ void Rule_List::Reset_String()
   if (Allocation_Is_Valid())
   {
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
-    m_allocations_cache.Store_Allocations(*this);
+    Allocations_Cache::Store_Allocations(*m_cache_entry, *this);
 #endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
 
     return;
@@ -508,7 +508,7 @@ const bool Rule_List::Find_Next_Valid_Allocation()
       if (!Increment_Allocation())
       {
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
-        m_allocations_cache.Finalize(*this);
+        Allocations_Cache::Finalize(*m_cache_entry, *this);
 #endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
 
         return false;
@@ -518,7 +518,7 @@ const bool Rule_List::Find_Next_Valid_Allocation()
     if (Allocation_Is_Valid())
     {
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
-      m_allocations_cache.Store_Allocations(*this);
+      Allocations_Cache::Store_Allocations(*m_cache_entry, *this);
 #endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
 
       return true;
@@ -717,6 +717,20 @@ void Rule_List::Append_String(string &out_string, bool &io_need_space)
   const_iterator a_rule;
   for(a_rule = begin(); a_rule != end(); a_rule++)
     (*a_rule)->Append_String(out_string, io_need_space);
+}
+
+// ---------------------------------------------------------------------------
+
+void Rule_List::Append_Tokens(string &out_packed)
+{
+  if (size() == 0)
+    return;
+
+  assert(Is_Valid());
+
+  const_iterator a_rule;
+  for(a_rule = begin(); a_rule != end(); a_rule++)
+    (*a_rule)->Append_Tokens(out_packed);
 }
 
 // ---------------------------------------------------------------------------

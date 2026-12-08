@@ -41,6 +41,7 @@ public:
   virtual const bool Check_For_String();
   virtual const list<string>& Get_String();
   virtual void Append_String(string &out_string, bool &io_need_space);
+  virtual void Append_Tokens(string &out_packed);
 
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
   virtual const unsigned int Get_Allowed_Length() const;
@@ -103,7 +104,8 @@ protected:
   list<string> strings;
 
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
-  static Allocations_Cache m_allocations_cache;
+  // This rule list's cache entry, for its type and current length
+  Allocations_Cache::Entry *m_cache_entry;
   list< vector< unsigned int > >::const_iterator m_current_allocations;
 #endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
 

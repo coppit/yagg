@@ -53,6 +53,40 @@ void Rule::Append_Token(const string &in_token, string &out_string,
 
 // ---------------------------------------------------------------------------
 
+void Rule::Append_Tokens(string &out_packed) const
+{
+  const list<string>& tokens = Get_String();
+
+  list<string>::const_iterator a_token;
+  for (a_token = tokens.begin(); a_token != tokens.end(); a_token++)
+  {
+    out_packed += *a_token;
+    out_packed += '\0';
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+void Rule::Append_Packed(const string &in_packed, string &out_string,
+  bool &io_need_space)
+{
+  string::size_type start = 0;
+  string::size_type end;
+  while ((end = in_packed.find('\0', start)) != string::npos)
+  {
+    if (io_need_space)
+      out_string += ' ';
+
+    out_string.append(in_packed, start, end - start);
+
+    io_need_space = end == start || in_packed[end-1] != '\n';
+
+    start = end + 1;
+  }
+}
+
+// ---------------------------------------------------------------------------
+
 const unsigned int Rule::Get_Allowed_Length() const
 {
   return m_allowed_length;

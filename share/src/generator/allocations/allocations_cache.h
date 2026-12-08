@@ -13,24 +13,29 @@ using namespace std;
 
 class Rule_List;
 
+// The valid allocations found so far for each type of rule list and length.
+// A rule list looks up its entry once per reset and keeps a pointer to it,
+// since the lookup was a large part of the search's time.
 class Allocations_Cache
 {
 public:
-  void Store_Allocations(const Rule_List &in_rule_list);
+  struct Entry
+  {
+    Entry() : finalized(false) {}
 
-  const bool Is_Finalized(const Rule_List &in_rule_list) const;
-  void Finalize(const Rule_List &in_rule_list);
+    searchable_list< vector< unsigned int > > allocations;
+    // Whether all of the valid allocations are in the list
+    bool finalized;
+  };
 
-  list< vector< unsigned int > >::const_iterator
-      Get_Allocations_Iterator(const Rule_List &in_rule_list) const;
-  list< vector< unsigned int > >::const_iterator
-    End(const Rule_List &in_rule_list) const;
+  static Entry& Get_Entry(const Rule_List &in_rule_list);
+
+  // Store the rule list's current allocation, unless it is already stored
+  static void Store_Allocations(Entry &io_entry, const Rule_List &in_rule_list);
+  static void Finalize(Entry &io_entry, const Rule_List &in_rule_list);
 
 protected:
-  static map< const char*, map< unsigned int, searchable_list< vector< unsigned int > > > >
-    m_cache;
-  static map< const char*, map< unsigned int, bool > >
-    m_finalized;
+  static map< const char*, map< unsigned int, Entry > > m_entries;
 };
 
 #endif // ALLOCATIONS_CACHE_H

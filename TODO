@@ -4,13 +4,14 @@ The generator TODOs are roughly in order of value for the effort.
 
 Generator TODOs:
 
-- Cut memory allocation in the search. With the output fixes in 1.4200, the
-  search is most of the generator's own run time, and much of that is malloc
-  and free: allocation vectors returned by value, lookups in the allocations
-  cache, and resetting rule lists twice. (1) The generator calls reset a lot,
-  then calls reset again while checking for strings. Sometimes this is
-  necessary, but always? (2) Can we modify the code so that you don't have to
-  call reset before calling check for strings?
+- Cut the remaining memory allocation in the search: rule lists still
+  return allocation vectors by value for the cache, and the search resets
+  rule lists more than it might need to. (1) The generator calls reset a
+  lot, then calls reset again while checking for strings. Sometimes this is
+  necessary, but always? (2) Can we modify the code so that you don't have
+  to call reset before calling check for strings? An arena allocator was
+  considered in December 2026 and judged not worth it: after the 1.4200
+  fixes, malloc and free are about 10% of a string-heavy run.
 - Warn about ambiguous grammars, which generate the same string more than
   once. Full detection is undecidable, but when bison is installed, yagg could
   run it on the grammar and pass on its conflict report.

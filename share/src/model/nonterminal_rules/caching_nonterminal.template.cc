@@ -38,8 +38,8 @@ using namespace std;
 // ---------------------------------------------------------------------------
 
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-map<const unsigned int, list< list< string> > > [[[$nonterminal]]]::m_generated_cache;
-map<const unsigned int, list< list< string> > > [[[$nonterminal]]]::m_intermediate_cache;
+map<const unsigned int, list< string > > [[[$nonterminal]]]::m_generated_cache;
+map<const unsigned int, list< string > > [[[$nonterminal]]]::m_intermediate_cache;
 map<const unsigned int, searchable_list< [[[$nonterminal]]]* > > [[[$nonterminal]]]::m_active_terminals;
 #endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
 [[[
@@ -325,8 +325,9 @@ const bool [[[$nonterminal]]]::Check_For_String()
 
     if (more_strings)
     {
-      m_intermediate_cache[m_allowed_length].push_back(
-        Nonterminal_Rule::Get_String());
+      m_intermediate_cache[m_allowed_length].push_back(string());
+      Nonterminal_Rule::Append_Tokens(
+        m_intermediate_cache[m_allowed_length].back());
     }
     else
     {
@@ -335,10 +336,10 @@ const bool [[[$nonterminal]]]::Check_For_String()
         "--> NONTERMINAL NOT VALID [Caching generated strings]" << endl;
 #endif // SHORT_RULE_TRACE
 
-      m_generated_cache[m_allowed_length] =
-        m_intermediate_cache[m_allowed_length];
-
-      m_intermediate_cache[m_allowed_length].clear();
+      // Swap rather than copy: the cache can hold millions of strings
+      m_generated_cache[m_allowed_length].swap(
+        m_intermediate_cache[m_allowed_length]);
+      m_intermediate_cache.erase(m_allowed_length);
       m_active_terminals.erase(m_allowed_length);
     }
 
@@ -358,7 +359,20 @@ const list<string>& [[[$nonterminal]]]::Get_String() const
   // generating when a later one finished generating and cached its results.
   if (m_generated_cache.find(m_allowed_length) != m_generated_cache.end() &&
       m_using_cache)
-    return *m_current_string_list;
+  {
+    m_unpacked_string.clear();
+
+    const string &packed = *m_current_string_list;
+    string::size_type start = 0;
+    string::size_type end;
+    while ((end = packed.find('\0', start)) != string::npos)
+    {
+      m_unpacked_string.push_back(packed.substr(start, end - start));
+      start = end + 1;
+    }
+
+    return m_unpacked_string;
+  }
 #endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
 
   return Nonterminal_Rule::Get_String();
@@ -370,14 +384,29 @@ void [[[$nonterminal]]]::Append_String(string &out_string,
   bool &io_need_space) const
 {
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-  // Cached strings are kept as token lists
   if (m_generated_cache.find(m_allowed_length) != m_generated_cache.end() &&
       m_using_cache)
   {
-    Rule::Append_String(out_string, io_need_space);
+    Rule::Append_Packed(*m_current_string_list, out_string, io_need_space);
     return;
   }
 #endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
 
   Nonterminal_Rule::Append_String(out_string, io_need_space);
+}
+
+// ---------------------------------------------------------------------------
+
+void [[[$nonterminal]]]::Append_Tokens(string &out_packed) const
+{
+#ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
+  if (m_generated_cache.find(m_allowed_length) != m_generated_cache.end() &&
+      m_using_cache)
+  {
+    out_packed += *m_current_string_list;
+    return;
+  }
+#endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
+
+  Nonterminal_Rule::Append_Tokens(out_packed);
 }

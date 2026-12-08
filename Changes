@@ -14,6 +14,13 @@ Revision history for yagg
     or copies each level's tokens to build it. Output to a file or pipe is now
     buffered, so stopping the generator with Ctrl-C can lose the last few
     strings it found; use -n instead.
+  - The generator's search is up to 25% faster, and grammars with a caching
+    nonterminal that has many strings run 3 to 4 times faster in a tenth of
+    the memory (hexadecimal at length 6: 26 s and 13.6 GB before, 6.8 s and
+    1.1 GB now). The check for recursive resets no longer allocates, the
+    allocations cache is looked up once per reset, and cached strings are
+    kept as one packed string each instead of a list of tokens, swapped
+    into place instead of copied.
   - Fix equivalence terminals (such as ["id_#"]) keeping the value they held
     when reset, which let later strings use values out of order and generated
     many strings that differ only by renaming
@@ -61,6 +68,9 @@ Revision history for yagg
     (yagg -M for make arguments) or not worth doing (a yyerror call graph,
     FOO_# terminals, a length modulus, make dist for generated code, parsing
     the C++ in %{ %})
+  - Generated code is compiled as C++11 (-std=c++11, in the new CXXFLAGS of
+    the generated GNUmakefile), so code in the grammar's actions must be
+    valid C++11. Apple clang still defaults to C++98.
 
 1.4100  2026-12-07
   - Fix minimum perl version

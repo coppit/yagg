@@ -3,6 +3,9 @@
 
 #include <string>
 #include <list>
+#include <vector>
+#include <typeindex>
+#include <utility>
 
 using namespace std;
 
@@ -19,6 +22,7 @@ public:
   virtual const bool Check_For_String();
   virtual const list<string>& Get_String() const;
   virtual void Append_String(string &out_string, bool &io_need_space) const;
+  virtual void Append_Tokens(string &out_packed) const;
 
   virtual const Rule* operator[](const unsigned int in_index) const;
 
@@ -34,7 +38,8 @@ protected:
   list<Rule_List*> m_rule_lists;
   list<Rule_List*>::iterator m_current_rule_list;
 
-  static set< pair<string,unsigned int> > m_previous_reset_rules;
+  // The type and length of each nonterminal being reset, innermost last
+  static vector< pair<type_index,unsigned int> > m_previous_reset_rules;
 };
 
 #endif // NONTERMINAL_RULE_H

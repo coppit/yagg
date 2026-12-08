@@ -3,12 +3,12 @@ Revision history for yagg
 1.4200  Not Released
   - Action blocks with side effects no longer need unaction blocks: the
     generator forks before running such an action, and undoes it by ending
-    the child process. Mark actions that change nothing but $$ with %pure to
-    skip the fork. When forking takes much of the run time, the generator
-    says at exit which productions forked most. YAGG_FORK_REPORT=1 always
-    shows that report, and YAGG_FORK_REPORT=0 never does. yagg -F forks
-    for every action, ignoring %pure and unaction blocks, to check them and
-    measure what they save. (Suggested by Mark Morgan.)
+    the child process. (Suggested by Mark Morgan.) Mark actions that change
+    nothing but $$ with %pure to skip the fork. When forking takes much of
+    the run time, the generator says at exit which productions forked most.
+    YAGG_FORK_REPORT=1 always shows that report, and YAGG_FORK_REPORT=0
+    never does. yagg -F forks for every action, ignoring %pure and unaction
+    blocks, to check them and measure what they save.
   - Install the C++ code, makefile framework and templates as the dist's
     shared files (share/, found with File::ShareDir) instead of under lib/
   - Write the temporary copy of the generated code in the system's temporary

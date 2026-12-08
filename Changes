@@ -1,5 +1,11 @@
 Revision history for yagg
 
+1.4201  Not Released
+  - Fix the generated makefile's messages starting with "-n" on systems whose
+    /bin/sh echo doesn't take -n, such as macOS, and its dependency files for
+    lex and yacc sources starting with "-e" where echo doesn't take -e (Debian
+    and Ubuntu's dash too). It uses printf instead.
+
 1.4200  2026-12-08
   - Action blocks with side effects no longer need unaction blocks: the
     generator forks before running such an action, and undoes it by ending

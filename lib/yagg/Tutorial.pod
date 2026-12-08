@@ -295,6 +295,8 @@ Mark each rule whose action changes nothing but C<$$> with C<%pure>, after its
 action block. Its action then runs without forking. Be careful: nothing
 undoes the side effects of a C<%pure> action, so if it has any, the generated
 strings will be wrong. Calling functions that have side effects counts.
+To check your marks, run B<yagg> with B<-F>, which ignores them (and
+unaction blocks too), and make sure that you get the same strings.
 
 =item (9)
 

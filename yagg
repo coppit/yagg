@@ -1051,6 +1051,9 @@ sub Copy_File
   my $from = shift;
   my $to = shift;
 
+  # The source's permissions, less the umask, and always readable and
+  # writable by the user (the installed templates are read-only)
+  ## no critic (Bitwise ProhibitLeadingZeros)
   my $mode = ((stat $from)[2] & 07777 & ~umask) | 0600;
 
   if (-f $to && Same_Contents($from, $to))
@@ -1058,6 +1061,7 @@ sub Copy_File
     chmod $mode, $to if ((stat $to)[2] & 07777) != $mode;
     return;
   }
+  ## use critic
 
   unlink $to if -e $to && !-w $to;
 

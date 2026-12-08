@@ -38,8 +38,8 @@ using namespace std;
 // ---------------------------------------------------------------------------
 
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-map<const unsigned int, list< string > > [[[$nonterminal]]]::m_generated_cache;
-map<const unsigned int, list< string > > [[[$nonterminal]]]::m_intermediate_cache;
+map<const unsigned int, [[[$nonterminal]]]::Cached_Strings> [[[$nonterminal]]]::m_generated_cache;
+map<const unsigned int, [[[$nonterminal]]]::Cached_Strings> [[[$nonterminal]]]::m_intermediate_cache;
 map<const unsigned int, searchable_list< [[[$nonterminal]]]* > > [[[$nonterminal]]]::m_active_terminals;
 #endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
 [[[
@@ -160,7 +160,11 @@ EOF
   {
     $OUT .= "  m_$i = NULL;\n";
   }
-]]]}
+]]]
+#ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
+  m_using_cache = false;
+#endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
+}
 
 // ---------------------------------------------------------------------------
 
@@ -256,10 +260,15 @@ void [[[$nonterminal]]]::Reset_String()
       "(" << m_allowed_length << ") [Resetting cache pointer]" << endl;
 #endif // SHORT_RULE_TRACE
 
-    m_current_string_list = m_generated_cache[m_allowed_length].begin();
+    // A pointer into the map stays valid
+    m_cache = &m_generated_cache[m_allowed_length];
+    m_current_string = 0;
 
     m_using_cache = true;
     m_first_cache_string = true;
+
+    // Its string starts over
+    Mark_Changed();
 
     return;
   }
@@ -292,13 +301,14 @@ const bool [[[$nonterminal]]]::Check_For_String()
       ") [Checking cache]" << endl;
 #endif // SHORT_RULE_TRACE
 
-    if (!m_first_cache_string &&
-        m_current_string_list != m_generated_cache[m_allowed_length].end())
-      m_current_string_list++;
+    Mark_Changed();
+
+    if (!m_first_cache_string && m_current_string < m_cache->ends.size())
+      m_current_string++;
 
     m_first_cache_string = false;
 
-    if (m_current_string_list != m_generated_cache[m_allowed_length].end())
+    if (m_current_string < m_cache->ends.size())
     {
 #ifdef SHORT_RULE_TRACE
       cerr << "CHECK: " << Utility::indent <<
@@ -325,9 +335,9 @@ const bool [[[$nonterminal]]]::Check_For_String()
 
     if (more_strings)
     {
-      m_intermediate_cache[m_allowed_length].push_back(string());
-      Nonterminal_Rule::Append_Tokens(
-        m_intermediate_cache[m_allowed_length].back());
+      Cached_Strings &cache = m_intermediate_cache[m_allowed_length];
+      Nonterminal_Rule::Append_Tokens(cache.tokens);
+      cache.ends.push_back(cache.tokens.size());
     }
     else
     {
@@ -352,61 +362,28 @@ const bool [[[$nonterminal]]]::Check_For_String()
 
 // ---------------------------------------------------------------------------
 
-const list<string>& [[[$nonterminal]]]::Get_String() const
+void [[[$nonterminal]]]::Append_Tokens(string &out_string) const
 {
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-  // We check m_using_cache in case this terminal was in the middle of
-  // generating when a later one finished generating and cached its results.
-  if (m_generated_cache.find(m_allowed_length) != m_generated_cache.end() &&
-      m_using_cache)
+  // Not just whether the cache is there, in case this nonterminal was in the
+  // middle of generating when a later one finished generating and cached its
+  // results. Reset_String only sets m_using_cache when the cache is there,
+  // and a cache is never removed.
+  if (m_using_cache)
   {
-    m_unpacked_string.clear();
+    const string::size_type start =
+      m_current_string == 0 ? 0 : m_cache->ends[m_current_string - 1];
+    const string::size_type end = m_cache->ends[m_current_string];
 
-    const string &packed = *m_current_string_list;
-    string::size_type start = 0;
-    string::size_type end;
-    while ((end = packed.find('\0', start)) != string::npos)
+    if (end > start)
     {
-      m_unpacked_string.push_back(packed.substr(start, end - start));
-      start = end + 1;
+      Begin_Write(out_string);
+      out_string.append(m_cache->tokens, start, end - start);
     }
 
-    return m_unpacked_string;
-  }
-#endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-
-  return Nonterminal_Rule::Get_String();
-}
-
-// ---------------------------------------------------------------------------
-
-void [[[$nonterminal]]]::Append_String(string &out_string,
-  bool &io_need_space) const
-{
-#ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-  if (m_generated_cache.find(m_allowed_length) != m_generated_cache.end() &&
-      m_using_cache)
-  {
-    Rule::Append_Packed(*m_current_string_list, out_string, io_need_space);
     return;
   }
 #endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
 
-  Nonterminal_Rule::Append_String(out_string, io_need_space);
-}
-
-// ---------------------------------------------------------------------------
-
-void [[[$nonterminal]]]::Append_Tokens(string &out_packed) const
-{
-#ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-  if (m_generated_cache.find(m_allowed_length) != m_generated_cache.end() &&
-      m_using_cache)
-  {
-    out_packed += *m_current_string_list;
-    return;
-  }
-#endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-
-  Nonterminal_Rule::Append_Tokens(out_packed);
+  Nonterminal_Rule::Append_Tokens(out_string);
 }

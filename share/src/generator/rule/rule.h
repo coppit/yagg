@@ -25,23 +25,31 @@ public:
   virtual const bool Needs_Reset() const;
 
   virtual const bool Check_For_String();
-  virtual const list<string>& Get_String() const = 0;
+  // The rule's current tokens. Builds the list from Append_Tokens, so it is
+  // only valid until the next call. The generator itself doesn't use it.
+  virtual const list<string>& Get_String() const;
 
-  // Append this rule's current string to out_string, a space before each
-  // token except at the start and after a token that ends in a newline. This
-  // builds the output without copying the token lists of every level of the
-  // parse tree, as Get_String does.
-  virtual void Append_String(string &out_string, bool &io_need_space) const;
-  static void Append_Token(const string &in_token, string &out_string,
-    bool &io_need_space);
+  // Append this rule's current tokens to out_string, each followed by a NUL
+  // character. The generator builds the whole string this way, and the
+  // caching nonterminals store their strings this way.
+  virtual void Append_Tokens(string &out_string) const;
+  static void Append_Token(const string &in_token, string &out_string);
 
-  // Append this rule's current tokens to out_packed, each followed by a NUL
-  // character. The caching nonterminals store their strings this way: one
-  // string each, instead of a list of token strings.
-  virtual void Append_Tokens(string &out_packed) const;
-  // Append_String for tokens packed by Append_Tokens
-  static void Append_Packed(const string &in_packed, string &out_string,
-    bool &io_need_space);
+  // Append this rule's current tokens to out_string like Append_Tokens, but
+  // reuse the part of the previous string that hasn't changed. Rules record
+  // where their tokens went in out_string, and Mark_Changed lowers the mark
+  // below which the previous string is still valid. out_string must hold the
+  // previous string, and is only truncated where the first changed token
+  // starts. Call Begin_Output first and End_Output after the root rule.
+  void Render(string &out_string) const;
+  static void Begin_Output();
+  static void End_Output(string &out_string);
+  // Whether Render is running, so Rule_List renders its rules too
+  static bool Rendering() { return s_output_rendering; }
+
+  // Where the last Render started writing: the tokens before it are as they
+  // were in the previous string
+  static string::size_type First_Changed() { return s_output_first_write; }
 
   virtual const Rule* Get_Previous_Rule() const;
 
@@ -49,6 +57,14 @@ public:
 
   // Undo the actions in effect in this rule's current string, latest first
   virtual void Undo_Live_Actions();
+
+  // Note that this rule's text may change, so that the next Render doesn't
+  // reuse it from the previous output
+  void Mark_Changed() const
+  {
+    if (m_output_start < s_output_unchanged)
+      s_output_unchanged = m_output_start;
+  }
 
   virtual const bool Get_Accessed() const;
   virtual void Set_Accessed(const bool accessed);
@@ -65,6 +81,32 @@ protected:
   bool m_is_valid;
   bool m_needs_reset;
   bool m_accessed;
+  // Set by Terminal_Rule, so that Rule_List can mark a terminal changed
+  // before asking it for its next string, whatever class implements it
+  bool m_is_terminal;
+
+  // Where this rule's tokens were in the output when last rendered
+  mutable string::size_type m_output_start;
+  mutable string::size_type m_output_end;
+
+  // The previous output is valid before this offset
+  static string::size_type s_output_unchanged;
+  // While reusing the previous output: where the text rendered so far ends
+  static string::size_type s_output_position;
+  static bool s_output_reusing;
+  static bool s_output_rendering;
+  static string::size_type s_output_first_write;
+
+  // Stop reusing the previous output: truncate it where the new text starts
+  static void Begin_Write(string &out_string)
+  {
+    if (s_output_reusing)
+    {
+      s_output_first_write = s_output_position;
+      out_string.resize(s_output_position);
+      s_output_reusing = false;
+    }
+  }
 };
 
 ostream& operator<< (ostream& in_ostream,

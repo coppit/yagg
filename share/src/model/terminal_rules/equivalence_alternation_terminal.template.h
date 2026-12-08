@@ -2,6 +2,8 @@
 #define [[[$terminal]]]_h
 
 #include "generator/rule/terminal_rule.h"
+#include <deque>
+#include <string>
 #include "model/utility/terminal_utility.h"
 
 #include <map>
@@ -13,7 +15,6 @@ public:
 
   virtual void Reset_String();
   virtual const bool Check_For_String();
-  virtual const list<string>& Get_String() const;
 [[[
 if (defined $nonpointer_return_type)
 {
@@ -26,6 +27,7 @@ else
 ]]]
 
 protected:
+  static std::deque<std::string>& Tokens();
   void Release_Claim();
 
   // How many instances of this terminal currently hold each value. A value
@@ -36,7 +38,6 @@ protected:
   // The value this instance holds in counts, or 0 if none
   unsigned int m_claimed;
 
-  list<string> strings;
 [[[
 if (defined $nonpointer_return_type)
 {

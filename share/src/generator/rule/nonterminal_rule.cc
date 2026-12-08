@@ -187,6 +187,7 @@ const bool Nonterminal_Rule::Check_For_String()
 #endif // SHORT_RULE_TRACE
 
     m_current_rule_list++;
+    Mark_Changed();
 
     if(m_current_rule_list == m_rule_lists.end())
       break;
@@ -231,30 +232,11 @@ const bool Nonterminal_Rule::Check_For_String()
 
 // ---------------------------------------------------------------------------
 
-const list<string>& Nonterminal_Rule::Get_String() const
+void Nonterminal_Rule::Append_Tokens(string &out_string) const
 {
   assert(m_current_rule_list != m_rule_lists.end());
 
-  return (*m_current_rule_list)->Get_String();
-}
-
-// ---------------------------------------------------------------------------
-
-void Nonterminal_Rule::Append_String(string &out_string,
-  bool &io_need_space) const
-{
-  assert(m_current_rule_list != m_rule_lists.end());
-
-  (*m_current_rule_list)->Append_String(out_string, io_need_space);
-}
-
-// ---------------------------------------------------------------------------
-
-void Nonterminal_Rule::Append_Tokens(string &out_packed) const
-{
-  assert(m_current_rule_list != m_rule_lists.end());
-
-  (*m_current_rule_list)->Append_Tokens(out_packed);
+  (*m_current_rule_list)->Append_Tokens(out_string);
 }
 
 // ---------------------------------------------------------------------------

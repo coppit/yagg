@@ -2,13 +2,14 @@
 #define [[[$terminal]]]_h
 
 #include "generator/rule/terminal_rule.h"
+#include <deque>
+#include <string>
 #include "model/utility/terminal_utility.h"
 
 class [[[$terminal]]] : public Terminal_Rule
 {
 public:
   virtual const bool Check_For_String();
-  virtual const list<string>& Get_String() const;
 [[[
 if (defined $nonpointer_return_type)
 {
@@ -21,7 +22,7 @@ else
 ]]]
 
 protected:
-  list<string> strings;
+  static std::deque<std::string>& Tokens();
 [[[
 if (defined $nonpointer_return_type)
 {

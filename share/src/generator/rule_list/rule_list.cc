@@ -252,6 +252,11 @@ const bool Rule_List::Check_For_String_Without_Incrementing(const iterator in_st
 //cerr << "Checking for string: " <<
 //Utility::readable_type_name(typeid(**a_rule)) << endl;
 
+    // A terminal's string changes when asked for the next one. (Nonterminals
+    // mark where their own text changes.)
+    if ((*a_rule)->m_is_terminal)
+      (*a_rule)->Mark_Changed();
+
     if ((*a_rule)->Check_For_String())
     {
       m_depth_after.resize(size());
@@ -688,18 +693,15 @@ void Rule_List::Undo_Action_With_Fork()
 
 const list<string>& Rule_List::Get_String()
 {
+  static list<string> strings;
+
   strings.clear();
-
-  if (size() == 0)
-    return strings;
-
-  assert(Is_Valid());
 
   const_iterator a_rule;
   for(a_rule = begin(); a_rule != end(); a_rule++)
   {
-    const list<string>& temp_strings = (*a_rule)->Get_String();
-    strings.insert( strings.end(), temp_strings.begin(), temp_strings.end() );
+    const list<string>& rule_strings = (*a_rule)->Get_String();
+    strings.insert(strings.end(), rule_strings.begin(), rule_strings.end());
   }
 
   return strings;
@@ -707,7 +709,7 @@ const list<string>& Rule_List::Get_String()
 
 // ---------------------------------------------------------------------------
 
-void Rule_List::Append_String(string &out_string, bool &io_need_space)
+void Rule_List::Append_Tokens(string &out_string)
 {
   if (size() == 0)
     return;
@@ -715,22 +717,16 @@ void Rule_List::Append_String(string &out_string, bool &io_need_space)
   assert(Is_Valid());
 
   const_iterator a_rule;
-  for(a_rule = begin(); a_rule != end(); a_rule++)
-    (*a_rule)->Append_String(out_string, io_need_space);
-}
-
-// ---------------------------------------------------------------------------
-
-void Rule_List::Append_Tokens(string &out_packed)
-{
-  if (size() == 0)
-    return;
-
-  assert(Is_Valid());
-
-  const_iterator a_rule;
-  for(a_rule = begin(); a_rule != end(); a_rule++)
-    (*a_rule)->Append_Tokens(out_packed);
+  if (Rule::Rendering())
+  {
+    for(a_rule = begin(); a_rule != end(); a_rule++)
+      (*a_rule)->Render(out_string);
+  }
+  else
+  {
+    for(a_rule = begin(); a_rule != end(); a_rule++)
+      (*a_rule)->Append_Tokens(out_string);
+  }
 }
 
 // ---------------------------------------------------------------------------

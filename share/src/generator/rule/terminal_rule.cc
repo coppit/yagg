@@ -13,6 +13,8 @@ using namespace std;
 Terminal_Rule::Terminal_Rule()
 {
   m_string_count = 0;
+  m_is_terminal = true;
+  m_token = NULL;
 
   m_terminals.push_back(this);
 }
@@ -134,3 +136,28 @@ const Rule* Terminal_Rule::operator[](const unsigned int in_index) const
   return this;
 }
 
+
+// ---------------------------------------------------------------------------
+
+const list<string>& Terminal_Rule::Get_String() const
+{
+  // Only valid until the next call. Callers copy the tokens they need.
+  static list<string> token_list;
+
+  token_list.clear();
+  if (m_token != NULL)
+    token_list.push_back(*m_token);
+
+  return token_list;
+}
+
+// ---------------------------------------------------------------------------
+
+void Terminal_Rule::Append_Tokens(string &out_string) const
+{
+  // A terminal written by hand may only override Get_String
+  if (m_token == NULL)
+    Rule::Append_Tokens(out_string);
+  else
+    Append_Token(*m_token, out_string);
+}

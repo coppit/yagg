@@ -39,9 +39,10 @@ public:
   virtual const bool Is_Valid();
 
   virtual const bool Check_For_String();
+  virtual void Append_Tokens(string &out_string);
+  // The tokens of the current string, only valid until the next call. The
+  // generator itself doesn't use it.
   virtual const list<string>& Get_String();
-  virtual void Append_String(string &out_string, bool &io_need_space);
-  virtual void Append_Tokens(string &out_packed);
 
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
   virtual const unsigned int Get_Allowed_Length() const;
@@ -100,8 +101,6 @@ protected:
   vector<unsigned int> m_depth_after;
 
   list<const Rule*> m_terminals;
-
-  list<string> strings;
 
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
   // This rule list's cache entry, for its type and current length

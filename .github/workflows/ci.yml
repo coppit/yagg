@@ -18,9 +18,9 @@ jobs:
           since-perl: '5.8'
           with-devel: true
 
-  # yagg writes C++ code and builds it with GNU make, a C++ compiler, cpp and
-  # rsync. The perl-tester images already have the compiler tools; rsync is
-  # installed here. yagg doesn't support Windows.
+  # yagg writes C++ code and builds it with GNU make, a C++ compiler and cpp,
+  # which the perl-tester images already have. rsync is left out, since yagg
+  # only needs it for a remote output directory. yagg doesn't support Windows.
   linux:
     name: Perl ${{ matrix.perl-version }} on Linux
     needs: perl-versions
@@ -36,10 +36,6 @@ jobs:
       image: perldocker/perl-tester:${{ matrix.perl-version }}
     steps:
       - uses: actions/checkout@v7
-      - name: Install build tools
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends rsync
       # Makefile.PL needs Parse::Yapp to write the parsers and
       # File::ShareDir::Install to install share/, so install them before asking Makefile.PL for the other dependencies.
       - name: Install dependencies
@@ -88,7 +84,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends bison flex rsync
+          sudo apt-get install -y --no-install-recommends bison flex
       # The example parsers' makefile framework uses GNU find
       - name: Install GNU find
         if: runner.os == 'macOS'
@@ -123,10 +119,6 @@ jobs:
       image: perldocker/perl-tester:latest
     steps:
       - uses: actions/checkout@v7
-      - name: Install build tools
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends rsync
       - name: Install dependencies
         run: |
           cpanm --notest Parse::Yapp File::ShareDir::Install

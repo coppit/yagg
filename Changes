@@ -32,6 +32,12 @@ Revision history for yagg
   - Mark the actions in the examples that only change $$ with %pure, and
     give the two fault tree actions that set global variables unaction
     blocks, so that no example forks
+  - yagg no longer needs rsync, except to write to a remote output directory
+  - yagg removes generated files left in the output directory's src/ by an
+    earlier run, such as those of a nonterminal the grammar no longer has,
+    and the build removes what was compiled from them, so switching grammars
+    or renaming a nonterminal no longer needs -f. -f now removes everything
+    that yagg didn't generate.
 
 1.4100  2026-12-07
   - Fix minimum perl version

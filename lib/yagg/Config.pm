@@ -67,8 +67,9 @@ my @find = $^O =~ /bsd$/ ? qw(gfind find) : qw(find);
   },
 );
 
-# Programs that yagg needs to write the generator code, and to build it
-@yagg::Config::GENERATION_PROGRAMS = qw( chmod cpp perl rsync );
+# Programs that yagg needs to write the generator code, and to build it.
+# rsync is only needed to write to a remote output directory.
+@yagg::Config::GENERATION_PROGRAMS = qw( cpp perl );
 @yagg::Config::BUILD_PROGRAMS =
   qw( ar cp cpp chmod dirname find grep c++ make mkdir rm mv perl );
 
@@ -145,10 +146,10 @@ yagg::Config - An internal configuration class
 =head1 DESCRIPTION
 
 yagg finds the external programs it uses (GNU make, a C++ compiler, cpp,
-rsync and some standard Unix tools) in the PATH when it is loaded. To use a
-particular program, set YAGG_<NAME> to its path, for example YAGG_MAKE,
-YAGG_CXX, YAGG_CPP, YAGG_FIND or YAGG_RSYNC. An empty value marks the program
-as unavailable.
+some standard Unix tools, and rsync for a remote output directory) in the
+PATH when it is loaded. To use a particular program, set YAGG_<NAME> to its
+path, for example YAGG_MAKE, YAGG_CXX, YAGG_CPP, YAGG_FIND or YAGG_RSYNC. An
+empty value marks the program as unavailable.
 
 $yagg::Config{'template_path'} is the directory of the C++ code, makefile
 framework and templates that yagg copies into its output. They are installed

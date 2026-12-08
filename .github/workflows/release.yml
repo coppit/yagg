@@ -19,12 +19,6 @@ jobs:
       version: ${{ steps.check.outputs.version }}
     steps:
       - uses: actions/checkout@v7
-      # yagg's tests build C++ code, which needs rsync as well as the
-      # compiler tools that the image already has
-      - name: Install build tools
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends rsync
       # Makefile.PL needs Parse::Yapp to write the parsers and
       # File::ShareDir::Install to install share/
       - name: Install dependencies

@@ -38,8 +38,8 @@ using namespace std;
 // ---------------------------------------------------------------------------
 
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-map<const unsigned int, list< string > > [[[$nonterminal]]]::m_generated_cache;
-map<const unsigned int, list< string > > [[[$nonterminal]]]::m_intermediate_cache;
+map<const unsigned int, [[[$nonterminal]]]::Cached_Strings> [[[$nonterminal]]]::m_generated_cache;
+map<const unsigned int, [[[$nonterminal]]]::Cached_Strings> [[[$nonterminal]]]::m_intermediate_cache;
 map<const unsigned int, searchable_list< [[[$nonterminal]]]* > > [[[$nonterminal]]]::m_active_terminals;
 #endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
 [[[
@@ -260,7 +260,9 @@ void [[[$nonterminal]]]::Reset_String()
       "(" << m_allowed_length << ") [Resetting cache pointer]" << endl;
 #endif // SHORT_RULE_TRACE
 
-    m_current_string_list = m_generated_cache[m_allowed_length].begin();
+    // A pointer into the map stays valid
+    m_cache = &m_generated_cache[m_allowed_length];
+    m_current_string = 0;
 
     m_using_cache = true;
     m_first_cache_string = true;
@@ -301,13 +303,12 @@ const bool [[[$nonterminal]]]::Check_For_String()
 
     Mark_Changed();
 
-    if (!m_first_cache_string &&
-        m_current_string_list != m_generated_cache[m_allowed_length].end())
-      m_current_string_list++;
+    if (!m_first_cache_string && m_current_string < m_cache->ends.size())
+      m_current_string++;
 
     m_first_cache_string = false;
 
-    if (m_current_string_list != m_generated_cache[m_allowed_length].end())
+    if (m_current_string < m_cache->ends.size())
     {
 #ifdef SHORT_RULE_TRACE
       cerr << "CHECK: " << Utility::indent <<
@@ -334,9 +335,9 @@ const bool [[[$nonterminal]]]::Check_For_String()
 
     if (more_strings)
     {
-      m_intermediate_cache[m_allowed_length].push_back(string());
-      Nonterminal_Rule::Append_Tokens(
-        m_intermediate_cache[m_allowed_length].back());
+      Cached_Strings &cache = m_intermediate_cache[m_allowed_length];
+      Nonterminal_Rule::Append_Tokens(cache.tokens);
+      cache.ends.push_back(cache.tokens.size());
     }
     else
     {
@@ -370,12 +371,14 @@ void [[[$nonterminal]]]::Append_Tokens(string &out_string) const
   // and a cache is never removed.
   if (m_using_cache)
   {
-    const string &tokens = *m_current_string_list;
+    const string::size_type start =
+      m_current_string == 0 ? 0 : m_cache->ends[m_current_string - 1];
+    const string::size_type end = m_cache->ends[m_current_string];
 
-    if (!tokens.empty())
+    if (end > start)
     {
       Begin_Write(out_string);
-      out_string += tokens;
+      out_string.append(m_cache->tokens, start, end - start);
     }
 
     return;

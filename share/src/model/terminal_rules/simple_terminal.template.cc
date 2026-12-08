@@ -16,7 +16,6 @@ using namespace std;
 {
   return_value = [[[ $strings[0] ]]];
 
-  strings.clear();
 
 [[[
 if ($return_type ne 'string' ||
@@ -26,13 +25,13 @@ if ($return_type ne 'string' ||
   stringstream temp_stream;
   temp_stream << return_value;
 
-  strings.push_back(temp_stream.str());
+  Set_Token(temp_stream.str());
 EOF
 }
 else
 {
   $OUT .= <<EOF;
-  strings.push_back(return_value);
+  Set_Token(return_value);
 EOF
 }
 
@@ -53,13 +52,6 @@ const bool [[[$terminal]]]::Check_For_String()
     return false;
 
   return true;
-}
-
-// ---------------------------------------------------------------------------
-
-const list<string>& [[[$terminal]]]::Get_String() const
-{
-  return strings;
 }
 
 // ---------------------------------------------------------------------------

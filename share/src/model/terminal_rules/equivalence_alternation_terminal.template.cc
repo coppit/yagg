@@ -77,7 +77,6 @@ EOF
 ]]]
   }
 
-  strings.clear();
 
 [[[
 if ($return_type ne 'string' ||
@@ -87,26 +86,17 @@ if ($return_type ne 'string' ||
   stringstream temp_stream;
   temp_stream << return_value;
 
-  strings.push_back(temp_stream.str());
+  Set_Token(temp_stream.str());
 EOF
 }
 else
 {
   $OUT .= <<EOF;
-  strings.push_back(return_value);
+  Set_Token(return_value);
 EOF
 }
 ]]]
   return true;
-}
-
-// ---------------------------------------------------------------------------
-
-const list<string>& [[[$terminal]]]::Get_String() const
-{
-  assert(m_string_count <= [[[$size]]]);
-
-  return strings;
 }
 
 // ---------------------------------------------------------------------------

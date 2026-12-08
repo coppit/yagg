@@ -66,18 +66,10 @@ $OUT .= ";\n";
 $OUT .= "  return_value = temp_stream.str();";
 ]]]
 
-  strings.clear();
 
-  strings.push_back(return_value);
+  Set_Token(return_value);
 
   return true;
-}
-
-// ---------------------------------------------------------------------------
-
-const list<string>& [[[$terminal]]]::Get_String() const
-{
-  return strings;
 }
 
 // ---------------------------------------------------------------------------

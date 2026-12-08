@@ -13,7 +13,6 @@ public:
 
   virtual void Reset_String();
   virtual const bool Check_For_String();
-  virtual const list<string>& Get_String() const;
 [[[
 if (defined $nonpointer_return_type)
 {
@@ -36,7 +35,6 @@ protected:
   // The value this instance holds in counts, or 0 if none
   unsigned int m_claimed;
 
-  list<string> strings;
 [[[
 if (defined $nonpointer_return_type)
 {

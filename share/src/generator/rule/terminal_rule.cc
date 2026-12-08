@@ -135,3 +135,36 @@ const Rule* Terminal_Rule::operator[](const unsigned int in_index) const
   return this;
 }
 
+
+// ---------------------------------------------------------------------------
+
+const list<string>& Terminal_Rule::Get_String() const
+{
+  return m_token;
+}
+
+// ---------------------------------------------------------------------------
+
+void Terminal_Rule::Append_String(string &out_string, bool &io_need_space)
+  const
+{
+  // A terminal written by hand may only override Get_String
+  if (m_token.empty())
+    Rule::Append_String(out_string, io_need_space);
+  else
+    Append_Token(m_token.front(), out_string, io_need_space);
+}
+
+// ---------------------------------------------------------------------------
+
+void Terminal_Rule::Append_Tokens(string &out_packed) const
+{
+  if (m_token.empty())
+  {
+    Rule::Append_Tokens(out_packed);
+    return;
+  }
+
+  out_packed += m_token.front();
+  out_packed += '\0';
+}

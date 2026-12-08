@@ -10,7 +10,6 @@ public:
   [[[$terminal]]]();
 
   virtual const bool Check_For_String();
-  virtual const list<string>& Get_String() const;
 [[[
 if (defined $nonpointer_return_type)
 {
@@ -23,7 +22,6 @@ else
 ]]]
 
 protected:
-  list<string> strings;
 [[[
 if (defined $nonpointer_return_type)
 {

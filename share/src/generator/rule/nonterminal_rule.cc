@@ -247,3 +247,13 @@ const Rule* Nonterminal_Rule::operator[](const unsigned int in_index) const
 }
 
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+
+void Nonterminal_Rule::Undo_Live_Actions()
+{
+  list<Rule_List*>::iterator a_rule_list;
+  for (a_rule_list = m_rule_lists.begin(); a_rule_list != m_rule_lists.end();
+       a_rule_list++)
+    (*a_rule_list)->Undo_Live_Actions();
+}

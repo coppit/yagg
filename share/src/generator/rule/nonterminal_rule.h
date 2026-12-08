@@ -21,6 +21,8 @@ public:
 
   virtual const Rule* operator[](const unsigned int in_index) const;
 
+  virtual void Undo_Live_Actions();
+
 protected:
   Nonterminal_Rule();
 

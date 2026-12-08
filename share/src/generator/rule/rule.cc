@@ -88,6 +88,12 @@ const bool Rule::Needs_Reset() const
 
 // ---------------------------------------------------------------------------
 
+void Rule::Undo_Live_Actions()
+{
+}
+
+// ---------------------------------------------------------------------------
+
 const bool Rule::Get_Accessed() const
 {
   return m_accessed;

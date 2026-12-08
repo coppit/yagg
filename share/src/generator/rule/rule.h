@@ -27,6 +27,14 @@ public:
   virtual const bool Check_For_String();
   virtual const list<string>& Get_String() const = 0;
 
+  // Append this rule's current string to out_string, a space before each
+  // token except at the start and after a token that ends in a newline. This
+  // builds the output without copying the token lists of every level of the
+  // parse tree, as Get_String does.
+  virtual void Append_String(string &out_string, bool &io_need_space) const;
+  static void Append_Token(const string &in_token, string &out_string,
+    bool &io_need_space);
+
   virtual const Rule* Get_Previous_Rule() const;
 
   virtual const Rule* operator[](const unsigned int in_index) const = 0;

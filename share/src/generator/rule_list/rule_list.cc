@@ -698,11 +698,25 @@ const list<string>& Rule_List::Get_String()
   const_iterator a_rule;
   for(a_rule = begin(); a_rule != end(); a_rule++)
   {
-    list<string> temp_strings = (*a_rule)->Get_String();
+    const list<string>& temp_strings = (*a_rule)->Get_String();
     strings.insert( strings.end(), temp_strings.begin(), temp_strings.end() );
   }
 
   return strings;
+}
+
+// ---------------------------------------------------------------------------
+
+void Rule_List::Append_String(string &out_string, bool &io_need_space)
+{
+  if (size() == 0)
+    return;
+
+  assert(Is_Valid());
+
+  const_iterator a_rule;
+  for(a_rule = begin(); a_rule != end(); a_rule++)
+    (*a_rule)->Append_String(out_string, io_need_space);
 }
 
 // ---------------------------------------------------------------------------

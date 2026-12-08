@@ -28,6 +28,31 @@ void Rule::Initialize(const unsigned int in_allowed_length, const Rule *in_previ
 
 // ---------------------------------------------------------------------------
 
+void Rule::Append_String(string &out_string, bool &io_need_space) const
+{
+  const list<string>& tokens = Get_String();
+
+  list<string>::const_iterator a_token;
+  for (a_token = tokens.begin(); a_token != tokens.end(); a_token++)
+    Append_Token(*a_token, out_string, io_need_space);
+}
+
+// ---------------------------------------------------------------------------
+
+void Rule::Append_Token(const string &in_token, string &out_string,
+  bool &io_need_space)
+{
+  if (io_need_space)
+    out_string += ' ';
+
+  out_string += in_token;
+
+  io_need_space =
+    in_token.empty() || in_token[in_token.size()-1] != '\n';
+}
+
+// ---------------------------------------------------------------------------
+
 const unsigned int Rule::Get_Allowed_Length() const
 {
   return m_allowed_length;

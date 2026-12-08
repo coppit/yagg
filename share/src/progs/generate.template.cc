@@ -25,28 +25,17 @@ map<string, Rule*> name_to_rule;
 
 void Print_Strings(ostream &in_stream, Rule* in_rule)
 {
-  const list<string> start_string_list = in_rule->Get_String();
+  // Reused, so that its memory is allocated only once
+  static string output;
   bool need_space = false;
 
-  in_stream << "--" << endl;
+  output = "--\n";
+  in_rule->Append_String(output, need_space);
+  output += '\n';
 
-  list<string>::const_iterator a_string;
-  for (a_string = start_string_list.begin();
-       a_string != start_string_list.end();
-       a_string++)
-  {
-    if(need_space)
-      in_stream << " ";
-    else
-      need_space = true;
-
-    in_stream << *a_string;
-
-    if (a_string->size() > 0 && a_string->substr(a_string->size()-1,1) == "\n")
-      need_space = false;
-  }
-
-  in_stream << endl;
+  // No endl: flushing after every string made writing the output most of the
+  // run time. Checkpoint flushes before each fork.
+  in_stream.write(output.data(), output.size());
 }
 
 // ---------------------------------------------------------------------------

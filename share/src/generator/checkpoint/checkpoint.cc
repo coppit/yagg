@@ -201,6 +201,15 @@ void Initialize()
 
 // ---------------------------------------------------------------------------
 
+void Flush_Output()
+{
+  cout.flush();
+  cerr.flush();
+  fflush(NULL);
+}
+
+// ---------------------------------------------------------------------------
+
 // Something went wrong. Report it here unless a child already did, then end
 // this process so that the whole chain ends.
 void Fail(const char *in_message, int in_status = EXIT_ERROR_REPORTED)
@@ -214,16 +223,9 @@ void Fail(const char *in_message, int in_status = EXIT_ERROR_REPORTED)
     exit(1);
   }
 
+  // Output is buffered, so keep the strings this process found
+  Flush_Output();
   _exit(in_status);
-}
-
-// ---------------------------------------------------------------------------
-
-void Flush_Output()
-{
-  cout.flush();
-  cerr.flush();
-  fflush(NULL);
 }
 
 }

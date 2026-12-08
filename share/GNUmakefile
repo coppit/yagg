@@ -493,16 +493,6 @@ $(BUILDDIR)/%.o.d : $(BUILDDIR)/%.$(CCFILEEXT)
 	 sed 's, \($(shell $(DIRNAME) $*)\), $(BUILDDIR)/\1,g' < $@.$$$$ > $@; \
 	 rm -f $@.$$$$
 
-# Dependency generation for library files
-
-format_files=$(subst $(SPACE),$(SPACE)\\\\\\n$(SPACE)$(SPACE),$1)
-
-$(BUILDDIR)/$(LIBDIR)/%.a.d :
-	$(call make_directory,$(shell $(DIRNAME) $@))
-	@$(call sub_step_msg,Making dependencies file $@)
-	@set -e; rm -f $@; \
-	 echo -e '$(LIBDIR)/$*.a: \\'"\\n  $(call format_files,$(call compute_ofiles,$(patsubst lib%,%,$*)))\\n" > $@
-
 # Dependency generation for generated files
 
 $(BUILDDIR)/%.$(CCFILEEXT).d : $(SRCDIR)/%.$(LEXFILEEXT)
@@ -525,7 +515,6 @@ $(BUILDDIR)/%.$(CCFILEEXT).d : $(SRCDIR)/%.$(YACCFILEEXT)
 
 ifneq ($(filter clean,$(MAKECMDGOALS)),clean)
 -include $(addsuffix .d,$(GENERATED_SRC_FILES)) \
-        $(BUILDDIR)/$(LIBDIR)/lib$(LIBRARY_NAME).a.d \
         $(addsuffix .d,$(OBJFILES))
 endif
 
@@ -681,10 +670,25 @@ $(PROGDIR)/% : $(LIBDIR)/lib$(LIBRARY_NAME).a $(BUILDDIR)/progs/%.o
 	@$(call sub_step_msg,Making program $@)
 	$(LD) $(LDFLAGS) $(CFLAGS) $(BUILDDIR)/progs/$*.o $(LIB_FLAGS) -o $@
 
-# Rule to create the library
-$(LIBDIR)/lib$(LIBRARY_NAME).a : $(call compute_ofiles,$(SRC_DIRS_PATTERN))
+# Object and dependency files whose source file is gone, such as those of a
+# nonterminal that the grammar no longer has
+STALE_BUILD_FILES = $(filter-out $(OBJFILES) $(addsuffix .d,$(OBJFILES)), \
+  $(shell test -d $(BUILDDIR) && \
+    $(FIND) -H $(BUILDDIR) -name '*.o' -o -name '*.o.d'))
+
+.PHONY: remove_stale_build_files
+remove_stale_build_files :
+	@if test '$(STALE_BUILD_FILES)' != ''; then \
+	   $(RM) -f $(STALE_BUILD_FILES); \
+	 fi
+
+# Rule to create the library. It's made afresh, so that it doesn't keep the
+# objects of source files that are gone.
+$(LIBDIR)/lib$(LIBRARY_NAME).a : $(call compute_ofiles,$(SRC_DIRS_PATTERN)) \
+    | remove_stale_build_files
 	@$(call sub_step_msg,Making library $@)
 	@$(call make_directory,$(shell $(DIRNAME) $@))
+	@$(RM) -f $@
 	@if test '$^' != ''; then \
 	   $(AR) rv $@ $^ 2>&1; \
 	   ranlib $@; \

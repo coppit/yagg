@@ -17,6 +17,7 @@ use Getopt::Std;
 use File::Temp;
 use File::Path;
 use File::Basename;
+use File::Copy ();
 
 our $VERSION = '1.4100';
 
@@ -302,6 +303,7 @@ sub Check_Programs
 
   if ($opts{'o'}{'scheme'} ne 'file')
   {
+    push @needed, 'rsync';
     push @needed, 'ssh' unless defined $ENV{'RSYNC_RSH'};
   }
   elsif ($opts{'m'})
@@ -933,14 +935,208 @@ sub Mirror_Directory
   my $in_dir = shift;
   my $out_dir = shift;
 
-  $in_dir =~ s/ /\\ /g;
-  $out_dir =~ s/ /\\ /g;
-
   my @exclusions;
   @exclusions = @{ shift @_ } if defined $_[0];
 
   my $delete_destination = shift;
   $delete_destination = 0 unless defined $delete_destination;
+
+  if ($out_dir eq $opts{'o'}{'unparsed'} && $opts{'o'}{'scheme'} ne 'file')
+  {
+    Rsync_Directory($in_dir, $out_dir, \@exclusions, $delete_destination);
+
+    # Remove generated files left over from an earlier grammar, so that they
+    # aren't compiled
+    Rsync_Directory("$in_dir/src", "$out_dir/src", \@exclusions, 1)
+      if !$delete_destination && -d "$in_dir/src";
+
+    # We chmod immediately in case the script exits early and File::Find
+    # tries to clean up the temporary directory. If there are read-only
+    # files,
+    Run_Chmod($out_dir);
+
+    return;
+  }
+
+  my $excluded = Exclusion_Regex(@exclusions);
+
+  my %copied = Copy_Tree($in_dir, $out_dir, $excluded);
+
+  # -f: remove everything that isn't part of the generated code. Otherwise
+  # just remove generated files left over from an earlier grammar, so that
+  # they aren't compiled, keeping compiled files for reuse.
+  if ($delete_destination)
+  {
+    Remove_Extra_Files($out_dir, '', \%copied, undef);
+  }
+  elsif ($out_dir eq $opts{'o'}{'unparsed'} && -d "$in_dir/src")
+  {
+    Remove_Extra_Files($out_dir, 'src', \%copied, $excluded);
+  }
+}
+
+# --------------------------------------------------------------------------
+
+sub Exclusion_Regex
+{
+  # Files that are never copied: version control and editor files, and
+  # compiled files. (The same as rsync's --cvs-exclude, more or less.)
+  my @patterns = ( qw( RCS SCCS CVS CVS.adm .svn .git .hg .bzr *~ ), '#*',
+    '.#*', qw( *.old *.bak *.BAK *.orig *.rej *.o *.obj *.a *.so *.exe core
+    .*swp ), @_ );
+
+  my @regexes;
+  foreach my $pattern (@patterns)
+  {
+    my $regex = quotemeta $pattern;
+    $regex =~ s/\\\*/.*/g;
+    $regex =~ s/\\\?/./g;
+    push @regexes, $regex;
+  }
+
+  local $" = '|';
+  return qr/^(?:@regexes)$/;
+}
+
+# --------------------------------------------------------------------------
+
+# Copy the files in $in_dir to $out_dir, leaving files whose contents are
+# already the same untouched, so that make doesn't rebuild them. Returns the
+# relative paths of the files and directories in $in_dir that were copied.
+
+sub Copy_Tree
+{
+  my $in_dir = shift;
+  my $out_dir = shift;
+  my $excluded = shift;
+  my $relative = shift;
+
+  my %copied;
+
+  my $from = defined $relative ? "$in_dir/$relative" : $in_dir;
+  my $to = defined $relative ? "$out_dir/$relative" : $out_dir;
+
+  unless (-d $to)
+  {
+    mkpath($to);
+    -d $to or report_and_exit "Couldn't create directory $to: $!\n";
+  }
+
+  opendir my $dir, $from or report_and_exit "Couldn't read directory $from: $!\n";
+  my @entries = sort grep { $_ ne '.' && $_ ne '..' && $_ !~ $excluded }
+    readdir $dir;
+  closedir $dir;
+
+  foreach my $entry (@entries)
+  {
+    my $path = defined $relative ? "$relative/$entry" : $entry;
+    $copied{$path} = 1;
+
+    if (-d "$from/$entry")
+    {
+      %copied = (%copied, Copy_Tree($in_dir, $out_dir, $excluded, $path));
+      next;
+    }
+
+    Copy_File("$from/$entry", "$to/$entry");
+  }
+
+  return %copied;
+}
+
+# --------------------------------------------------------------------------
+
+sub Copy_File
+{
+  my $from = shift;
+  my $to = shift;
+
+  # The source's permissions, less the umask, and always readable and
+  # writable by the user (the installed templates are read-only)
+  ## no critic (Bitwise ProhibitLeadingZeros)
+  my $mode = ((stat $from)[2] & 07777 & ~umask) | 0600;
+
+  if (-f $to && Same_Contents($from, $to))
+  {
+    chmod $mode, $to if ((stat $to)[2] & 07777) != $mode;
+    return;
+  }
+  ## use critic
+
+  unlink $to if -e $to && !-w $to;
+
+  File::Copy::copy($from, $to)
+    or report_and_exit "Couldn't copy $from to $to: $!\n";
+  chmod $mode, $to;
+}
+
+# --------------------------------------------------------------------------
+
+sub Same_Contents
+{
+  my $file1 = shift;
+  my $file2 = shift;
+
+  return 0 unless (-s $file1 || 0) == (-s $file2 || 0);
+
+  local $/;
+  open my $fh1, '<', $file1 or return 0;
+  open my $fh2, '<', $file2 or return 0;
+  binmode $fh1;
+  binmode $fh2;
+
+  return <$fh1> eq <$fh2>;
+}
+
+# --------------------------------------------------------------------------
+
+# Remove the files and directories under $out_dir/$relative that aren't in
+# %$copied, except those matching $excluded
+
+sub Remove_Extra_Files
+{
+  my $out_dir = shift;
+  my $relative = shift;
+  my $copied = shift;
+  my $excluded = shift;
+
+  my $dir_path = $relative eq '' ? $out_dir : "$out_dir/$relative";
+  return unless -d $dir_path;
+
+  opendir my $dir, $dir_path
+    or report_and_exit "Couldn't read directory $dir_path: $!\n";
+  my @entries = grep { $_ ne '.' && $_ ne '..' } readdir $dir;
+  closedir $dir;
+
+  foreach my $entry (@entries)
+  {
+    next if defined $excluded && $entry =~ $excluded;
+
+    my $path = $relative eq '' ? $entry : "$relative/$entry";
+
+    if (!exists $copied->{$path})
+    {
+      dprint "Removing $out_dir/$path";
+      rmtree("$out_dir/$path");
+    }
+    elsif (-d "$out_dir/$path" && !-l "$out_dir/$path")
+    {
+      Remove_Extra_Files($out_dir, $path, $copied, $excluded);
+    }
+  }
+}
+
+# --------------------------------------------------------------------------
+
+sub Rsync_Directory
+{
+  my $in_dir = shift;
+  my $out_dir = shift;
+  my @exclusions = @{ shift @_ };
+  my $delete_destination = shift;
+
+  $in_dir =~ s/ /\\ /g;
+  $out_dir =~ s/ /\\ /g;
 
   my $exclusions = '';
   map { $exclusions .= " --exclude '$_'" } @exclusions;
@@ -951,10 +1147,6 @@ sub Mirror_Directory
 
   system("$yagg::Config{'programs'}{'rsync'} --checksum --cvs-exclude --recursive$exclusions$deletions $in_dir/. $out_dir") == 0
     or report_and_exit "rsync failed\n";
-
-  # We chmod immediately in case the script exits early and File::Find tries
-  # to clean up the temporary directory. If there are read-only files,
-  Run_Chmod($out_dir);
 }
 
 # --------------------------------------------------------------------------
@@ -966,22 +1158,11 @@ sub Run_Chmod
   my $rsh = $yagg::Config{'programs'}{'ssh'};
   $rsh = $ENV{'RSYNC_RSH'} if defined $ENV{'RSYNC_RSH'};
 
-  if ($directory eq $opts{'o'}{'unparsed'} && $opts{'o'}{'scheme'} ne 'file')
-  {
-    dprint "Remote chmod command:";
-    dprint "  $rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && chmod -R u+rw *'";
+  dprint "Remote chmod command:";
+  dprint "  $rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && chmod -R u+rw *'";
 
-    system("$rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && chmod -R u+rw *'") == 0
-      or report_and_exit "chmod failed\n";
-  }
-  else
-  {
-    my $cwd = getcwd;
-    chdir $directory;
-    system("$yagg::Config{'programs'}{'chmod'} -R u+rw *") == 0
-      or report_and_exit "chmod failed\n";
-    chdir $cwd;
-  }
+  system("$rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && chmod -R u+rw *'") == 0
+    or report_and_exit "chmod failed\n";
 }
 
 # --------------------------------------------------------------------------
@@ -2184,10 +2365,12 @@ Output debugging information to STDERR.
 
 =item B<-f>
 
-Delete the contents of the output directory before generating. By default, new
-files overwrite old files if they are different. (Non-generated files that
-exist in the output directory are not removed, so that any compiler
-intermediate files can be reuse.)
+Delete everything in the output directory that yagg didn't generate, such as
+compiled files, so that the generated code is built from scratch. By default,
+generated files overwrite old files only if they are different, and compiled
+files are kept so that make can reuse them. Generated source files left in
+F<src/> from an earlier run, such as those for a nonterminal that the grammar
+no longer has, are always removed, along with what was compiled from them.
 
 =item B<-F>
 
@@ -2239,9 +2422,8 @@ build will use whatever program paths happen to be in your default path.
 
 =item B<-o directory>
 
-Specify the output directory. This is passed directly to rsync, so you can
-specify a remote directory using any of the formats it supports (assuming your
-remote maching has rsync).
+Specify the output directory. A remote directory, in any of the formats that
+rsync supports, is written with rsync (which the remote machine needs too).
 
   yagg -o userid@example.com:output foo.yg foo.lg
 
@@ -2535,6 +2717,15 @@ It's very recursive, so we can use memoization or other techniques to speed
 things up. There's probably plenty of opportunity to make the generated C++
 code faster. I'm hoping someone with optimization experience can help out.
 
+=item Precedence and associativity are ignored
+
+yagg ignores C<%left>, C<%right>, C<%nonassoc> and C<%prec>. Bison uses them
+to choose one parse of an ambiguous grammar, such as C<exp : exp "+" exp |
+exp "*" exp | NUMBER ;>, but yagg generates every parse. So for such a grammar
+it generates the same string more than once, and strings that a parser
+generated by Bison from the same grammar rejects, such as C<a == b == c> when
+C<==> is C<%nonassoc>.
+
 =item C<%{ ... %}> and code block parsing is error-prone
 
 Instead of doing real parsing of the user-provided C/C++ code, I try to parse
@@ -2555,8 +2746,9 @@ L<https://github.com/coppit/yagg/issues>.
 =head1 ENVIRONMENT
 
 yagg finds the external programs it uses (GNU make, a C++ compiler, cpp,
-rsync and some standard Unix tools) in the PATH when it starts, and stops
-with a message if one that the run needs is missing. To use a particular
+some standard Unix tools, and rsync for a remote output directory) in the
+PATH when it starts, and stops with a message if one that the run needs is
+missing. To use a particular
 program, set YAGG_<NAME> to its path, for example YAGG_MAKE, YAGG_CXX,
 YAGG_CPP, YAGG_FIND or YAGG_RSYNC. An empty value marks the program as
 unavailable.

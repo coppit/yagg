@@ -10,8 +10,8 @@ Check for any open issues and recent test failures:
 - https://www.cpantesters.org/distro/Y/yagg.html
 - Older tickets: https://rt.cpan.org/Public/Dist/Display.html?Name=yagg
 
-Install the dependencies once. The tests also need GNU make, a C++ compiler,
-cpp and rsync.
+Install the dependencies once. The tests also need GNU make, a C++ compiler
+and cpp.
   cpanm Parse::Yapp File::ShareDir::Install
   cpanm --with-develop --with-recommends --installdeps .
 

@@ -1236,11 +1236,6 @@ sub Update_Makefile_Programs
     }
   }
 
-  # The makefile is written for GNU find. Adapt it to the local find when
-  # building here. (We can't tell what find a remote host has.)
-  $code = yagg::Config::Adapt_Makefile_For_Find($code)
-    if $opts{'o'}{'scheme'} eq 'file';
-
   Write_File($filename, $code);
 }
 
@@ -1651,14 +1646,11 @@ sub Escape_Macros
   my $output = FileHandle->new;
   my $error = FileHandle->new;
 
-  eval { open3($input, $output, $error, 
+  my $pid = eval { open3($input, $output, $error,
     "$yagg::Config{'programs'}{'cpp'} -P -C -CC -w -undef$flags") };
 
   report_and_exit "Could not execute " .
     "$yagg::Config{'programs'}{'cpp'}: $@\n" if $@;
-
-  report_and_exit "Could not execute " .
-    "$yagg::Config{'programs'}{'cpp'}\n" if $?;
 
   my $escaped_code = $code;
   $escaped_code =~ s/#/awoeifunawefiwkmed/g;
@@ -1672,6 +1664,15 @@ sub Escape_Macros
 
   my $errors = <$error>;
   close $error;
+
+  # Check how cpp exited only now: $? before this was left over from some
+  # earlier command, which made this fail on macOS
+  waitpid($pid, 0);
+  if ($?)
+  {
+    $errors = '' unless defined $errors;
+    report_and_exit "$yagg::Config{'programs'}{'cpp'} failed:\n$errors";
+  }
 
   $code = $resulting_escaped_code;
   $code =~ s/#.*\n//g;
@@ -2229,6 +2230,11 @@ sub Build_Code
 
     system("$rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && make $opts{'M'} 1>make.stdout'") == 0
       or report_and_exit "Compilation failed\n";
+
+    # A makefile that finds no source files builds nothing and still
+    # succeeds
+    system("$rsh $opts{'o'}{'host'} 'test -x $opts{'o'}{'path'}/progs/generate'") == 0
+      or report_and_exit "make didn't build progs/generate. See make.stdout.\n";
   }
   else
   {
@@ -2250,6 +2256,12 @@ sub Build_Code
     @ENV{keys %make_environment} = values %make_environment;
 
     $status == 0 or report_and_exit "Compilation failed\n";
+
+    # A makefile that finds no source files builds nothing and still
+    # succeeds
+    -x 'progs/generate'
+      or report_and_exit "make didn't build progs/generate. See make.stdout.\n";
+
     chdir $cwd;
   }
 }

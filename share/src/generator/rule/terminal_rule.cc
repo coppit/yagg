@@ -13,6 +13,7 @@ using namespace std;
 Terminal_Rule::Terminal_Rule()
 {
   m_string_count = 0;
+  m_is_terminal = true;
 
   m_terminals.push_back(this);
 }

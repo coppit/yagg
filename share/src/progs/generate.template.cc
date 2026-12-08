@@ -25,17 +25,21 @@ map<string, Rule*> name_to_rule;
 
 void Print_Strings(ostream &in_stream, Rule* in_rule)
 {
-  // Reused, so that its memory is allocated only once
-  static string output;
+  // Holds the previous string, whose unchanged start is reused. Consecutive
+  // strings usually differ only near the end.
+  static string output("--\n");
   bool need_space = false;
 
-  output = "--\n";
-  in_rule->Append_String(output, need_space);
+  Rule::Begin_Output(3);
+  in_rule->Render(output, need_space);
+  Rule::End_Output(output);
   output += '\n';
 
   // No endl: flushing after every string made writing the output most of the
   // run time. Checkpoint flushes before each fork.
   in_stream.write(output.data(), output.size());
+
+  output.resize(output.size() - 1);
 }
 
 // ---------------------------------------------------------------------------

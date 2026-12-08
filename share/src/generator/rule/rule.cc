@@ -3,11 +3,24 @@
 
 // ---------------------------------------------------------------------------
 
+string::size_type Rule::s_output_unchanged = 0;
+string::size_type Rule::s_output_position = 0;
+bool Rule::s_output_reusing = false;
+
+// ---------------------------------------------------------------------------
+
 Rule::Rule()
 {
+  // Never rendered: there is nothing to reuse, and its changes don't matter
+  // until it's rendered, which its parent's change makes happen
+  m_output_start = string::npos;
+  m_output_end = string::npos;
+  m_output_need_space = false;
+
   m_is_valid = true;
   m_needs_reset = true;
   m_accessed = false;
+  m_is_terminal = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -24,6 +37,8 @@ void Rule::Initialize(const unsigned int in_allowed_length, const Rule *in_previ
   m_previous_rule = in_previous_rule;
   m_needs_reset = true;
   m_accessed = false;
+
+  Mark_Changed();
 }
 
 // ---------------------------------------------------------------------------
@@ -42,6 +57,8 @@ void Rule::Append_String(string &out_string, bool &io_need_space) const
 void Rule::Append_Token(const string &in_token, string &out_string,
   bool &io_need_space)
 {
+  Begin_Write(out_string);
+
   if (io_need_space)
     out_string += ' ';
 
@@ -67,9 +84,57 @@ void Rule::Append_Tokens(string &out_packed) const
 
 // ---------------------------------------------------------------------------
 
+void Rule::Render(string &out_string, bool &io_need_space) const
+{
+  // Unchanged since it was rendered where the output has got to, so its text
+  // is still there. (An empty rule is rendered instead, because the space
+  // needed after it depends on the rules before it.)
+  if (s_output_reusing && m_output_start == s_output_position &&
+      m_output_end <= s_output_unchanged && m_output_end > m_output_start)
+  {
+    s_output_position = m_output_end;
+    io_need_space = m_output_need_space;
+    return;
+  }
+
+  // Otherwise render it. Its rules may still reuse their text, until the
+  // first one that writes.
+  m_output_start = s_output_reusing ? s_output_position : out_string.size();
+
+  Append_String(out_string, io_need_space);
+
+  m_output_end = s_output_reusing ? s_output_position : out_string.size();
+  m_output_need_space = io_need_space;
+}
+
+// ---------------------------------------------------------------------------
+
+void Rule::Begin_Output(const string::size_type in_start)
+{
+  s_output_reusing = true;
+  s_output_position = in_start;
+}
+
+// ---------------------------------------------------------------------------
+
+void Rule::End_Output(string &out_string)
+{
+  // Drop the rest of the previous output, if nothing wrote
+  Begin_Write(out_string);
+
+  s_output_unchanged = string::npos;
+}
+
+// ---------------------------------------------------------------------------
+
 void Rule::Append_Packed(const string &in_packed, string &out_string,
   bool &io_need_space)
 {
+  if (in_packed.empty())
+    return;
+
+  Begin_Write(out_string);
+
   string::size_type start = 0;
   string::size_type end;
   while ((end = in_packed.find('\0', start)) != string::npos)
@@ -103,6 +168,8 @@ const Rule* Rule::Get_Previous_Rule() const
 
 void Rule::Reset_String()
 {
+  Mark_Changed();
+
   m_is_valid = true;
   m_needs_reset = false;
   m_accessed = false;

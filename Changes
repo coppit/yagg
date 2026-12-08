@@ -11,7 +11,9 @@ Revision history for yagg
     blocks, to check them and measure what they save.
   - The generator prints strings 2 to 23 times faster for grammars that
     produce many strings. It no longer flushes the output after every string
-    or copies each level's tokens to build it. Output to a file or pipe is now
+    or copies each level's tokens to build it, each string reuses the
+    unchanged start of the one before it, and terminals no longer allocate
+    memory when their value changes. Output to a file or pipe is now
     buffered, so stopping the generator with Ctrl-C can lose the last few
     strings it found; use -n instead.
   - The generator's search is up to 25% faster, and grammars with a caching

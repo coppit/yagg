@@ -252,6 +252,11 @@ const bool Rule_List::Check_For_String_Without_Incrementing(const iterator in_st
 //cerr << "Checking for string: " <<
 //Utility::readable_type_name(typeid(**a_rule)) << endl;
 
+    // A terminal's string changes when asked for the next one. (Nonterminals
+    // mark where their own text changes.)
+    if ((*a_rule)->m_is_terminal)
+      (*a_rule)->Mark_Changed();
+
     if ((*a_rule)->Check_For_String())
     {
       m_depth_after.resize(size());
@@ -716,7 +721,7 @@ void Rule_List::Append_String(string &out_string, bool &io_need_space)
 
   const_iterator a_rule;
   for(a_rule = begin(); a_rule != end(); a_rule++)
-    (*a_rule)->Append_String(out_string, io_need_space);
+    (*a_rule)->Render(out_string, io_need_space);
 }
 
 // ---------------------------------------------------------------------------

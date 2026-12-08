@@ -187,6 +187,7 @@ const bool Nonterminal_Rule::Check_For_String()
 #endif // SHORT_RULE_TRACE
 
     m_current_rule_list++;
+    Mark_Changed();
 
     if(m_current_rule_list == m_rule_lists.end())
       break;

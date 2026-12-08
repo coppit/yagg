@@ -39,6 +39,16 @@ public:
   // character. The caching nonterminals store their strings this way: one
   // string each, instead of a list of token strings.
   virtual void Append_Tokens(string &out_packed) const;
+
+  // Append this rule's current string to out_string like Append_String, but
+  // reuse the part of the previous output that hasn't changed. Rules record
+  // where their text went in out_string, and Mark_Changed lowers the mark
+  // below which the previous output is still valid. out_string must hold the
+  // previous output, and is only truncated where the first changed text
+  // starts. Call Begin_Output first and End_Output after the root rule.
+  void Render(string &out_string, bool &io_need_space) const;
+  static void Begin_Output(const string::size_type in_start);
+  static void End_Output(string &out_string);
   // Append_String for tokens packed by Append_Tokens
   static void Append_Packed(const string &in_packed, string &out_string,
     bool &io_need_space);
@@ -49,6 +59,14 @@ public:
 
   // Undo the actions in effect in this rule's current string, latest first
   virtual void Undo_Live_Actions();
+
+  // Note that this rule's text may change, so that the next Render doesn't
+  // reuse it from the previous output
+  void Mark_Changed() const
+  {
+    if (m_output_start < s_output_unchanged)
+      s_output_unchanged = m_output_start;
+  }
 
   virtual const bool Get_Accessed() const;
   virtual void Set_Accessed(const bool accessed);
@@ -65,6 +83,31 @@ protected:
   bool m_is_valid;
   bool m_needs_reset;
   bool m_accessed;
+  // Set by Terminal_Rule, so that Rule_List can mark a terminal changed
+  // before asking it for its next string, whatever class implements it
+  bool m_is_terminal;
+
+  // Where this rule's text was in the output when last rendered, and whether
+  // a space was needed after it
+  mutable string::size_type m_output_start;
+  mutable string::size_type m_output_end;
+  mutable bool m_output_need_space;
+
+  // The previous output is valid before this offset
+  static string::size_type s_output_unchanged;
+  // While reusing the previous output: where the text rendered so far ends
+  static string::size_type s_output_position;
+  static bool s_output_reusing;
+
+  // Stop reusing the previous output: truncate it where the new text starts
+  static void Begin_Write(string &out_string)
+  {
+    if (s_output_reusing)
+    {
+      out_string.resize(s_output_position);
+      s_output_reusing = false;
+    }
+  }
 };
 
 ostream& operator<< (ostream& in_ostream,

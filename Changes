@@ -1,6 +1,6 @@
 Revision history for yagg
 
-1.4200  Not Released
+1.4200  2026-12-08
   - Action blocks with side effects no longer need unaction blocks: the
     generator forks before running such an action, and undoes it by ending
     the child process. (Suggested by Mark Morgan.) Mark actions that change

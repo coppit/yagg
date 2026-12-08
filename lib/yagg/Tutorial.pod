@@ -366,6 +366,11 @@ generate.
 Specify any length for the generated strings you want. An error message will
 be displayed if you choose too small a number.
 
+If you only need a few strings, such as one example of each length, give a
+maximum number of strings with B<-n> before the length:
+
+  ./progs/generate -n 1 9
+
 =head2 More Information
 
 This example is in the F<examples/logical_expression_constrained/> directory

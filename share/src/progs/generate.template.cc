@@ -52,9 +52,25 @@ void Print_Strings(ostream &in_stream, Rule* in_rule)
 
 int main(int argc, char *argv[])
 {
+  // -n <count> stops after printing that many strings
+  unsigned long maximum_strings = 0;
+
+  if (argc >= 3 && string(argv[1]) == "-n")
+  {
+    istringstream count_string(argv[2]);
+    if (!(count_string >> maximum_strings) || maximum_strings == 0)
+    {
+      cerr << "The -n option needs a positive number of strings\n";
+      return 1;
+    }
+
+    argc -= 2;
+    argv += 2;
+  }
+
   if (argc != 2 && argc != 3)
   {
-    cerr << "Usage: generate [rule name] <length>\n";
+    cerr << "Usage: generate [-n count] [rule name] <length>\n";
     return 1;
   }
 
@@ -114,12 +130,16 @@ foreach my $rule (@{$grammar->{'TERMINALS'}})
 
   cout << "Generating strings..." << endl;
 
-  while(name_to_rule[chosen_rule]->Check_For_String())
+  unsigned long strings_printed = 0;
+
+  while((maximum_strings == 0 || strings_printed < maximum_strings) &&
+        name_to_rule[chosen_rule]->Check_For_String())
   {
 #ifdef SHORT_RULE_TRACE
     Print_Strings(cerr,name_to_rule[chosen_rule]);
 #endif // SHORT_RULE_TRACE
     Print_Strings(cout,name_to_rule[chosen_rule]);
+    strings_printed++;
   }
 
   map<string, Rule*>::iterator a_rule;

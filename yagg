@@ -68,7 +68,7 @@ sub report_and_exit;
   {
     if ($opts{'m'})
     {
-      print "==> Finished. You may now run \"$opts{'o'}{'path'}/progs/generate <number>\"";
+      print "==> Finished. You may now run \"$opts{'o'}{'path'}/progs/generate [-n count] <length>\"";
       print " on $opts{'o'}{'host'}" if $opts{'o'}{'scheme'} ne 'file';
       print ".\n";
     }
@@ -185,7 +185,7 @@ sub usage
 usage: $0 [--help|--version] [-X] [-dfm]
   [-o <output directory>] [-u <input user code directory>]
   [-C "<compiler flags>"] [-L "<linker flags>"]
-  [-M "<make arguments>"] [-r <length>]
+  [-M "<make arguments>"] [-r <length> [-n <count>]]
   <nonterminal .yg file> [terminal .lg file]
 
 -C Set compiler flags (default is "-Wall -pedantic -O3")
@@ -194,6 +194,7 @@ usage: $0 [--help|--version] [-X] [-dfm]
 -L Set linker flags (default is "")
 -m Run "make" in the output directory after code generation
 -M Provide extra arguments to "make"
+-n With -r, stop after generating this many strings
 -o Specify the output directory (default is "output")
 -r Automatically run the generator for the given length (implies -m)
 -u Specify the input user code directory
@@ -215,7 +216,7 @@ sub Get_Options_And_Arguments
   print usage() and exit(0) if grep { /^--help$/ } @ARGV;
   print "$VERSION\n" and exit(0) if grep { /^--version$/ } @ARGV;
 
-  my @valid_options = qw( C d f L m M o r u X );
+  my @valid_options = qw( C d f L m M n o r u X );
 
   # Initialize all options to zero.
   map { $opts{$_} = 0; } @valid_options;
@@ -225,10 +226,11 @@ sub Get_Options_And_Arguments
   $opts{'C'} = '-Wall -pedantic -O3';
   $opts{'L'} = '';
   $opts{'M'} = '';
+  $opts{'n'} = undef;
   $opts{'r'} = undef;
   $opts{'u'} = undef;
 
-  getopt('CLMuor', \%opts);
+  getopt('CLMnuor', \%opts);
 
   # Make sure no unknown flags were given
   foreach my $option (keys %opts)
@@ -238,6 +240,12 @@ sub Get_Options_And_Arguments
       report_and_exit("Invalid option \"$option\".\n\n" . usage());
     }
   }
+
+  report_and_exit("-n needs a positive number of strings.\n\n" . usage())
+    if defined $opts{'n'} && $opts{'n'} !~ /^[1-9][0-9]*$/;
+
+  report_and_exit("-n only makes sense with -r.\n\n" . usage())
+    if defined $opts{'n'} && !defined $opts{'r'};
 
   report_and_exit("Invalid arguments.\n\n" . usage())
     unless $#ARGV == 0 && $ARGV[0] =~ /\.yg$/i ||
@@ -2030,21 +2038,24 @@ sub Run_Generator
   my $rsh = 'ssh';
   $rsh = $ENV{'RSYNC_RSH'} if defined $ENV{'RSYNC_RSH'};
 
-  print "Running \"$opts{'o'}{'path'}/progs/generate $opts{'r'}\"";
+  my $arguments = $opts{'r'};
+  $arguments = "-n $opts{'n'} $arguments" if defined $opts{'n'};
+
+  print "Running \"$opts{'o'}{'path'}/progs/generate $arguments\"";
   print " on $opts{'o'}{'host'}" if $opts{'o'}{'scheme'} ne 'file';
   print "...\n";
 
   if ($opts{'o'}{'scheme'} ne 'file')
   {
     dprint "Remote build command:";
-    dprint "  $rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && ./progs/generate $opts{'r'}'";
+    dprint "  $rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && ./progs/generate $arguments'";
 
-    system("$rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && ./progs/generate $opts{'r'}'") == 0
+    system("$rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && ./progs/generate $arguments'") == 0
       or report_and_exit "Execution failed\n";
   }
   else
   {
-    system("$opts{'o'}{'path'}/progs/generate $opts{'r'}") == 0
+    system("$opts{'o'}{'path'}/progs/generate $arguments") == 0
       or report_and_exit "Generation failed\n";
   }
 }
@@ -2139,6 +2150,14 @@ B<ssh>, or whatever the I<RSYNC_RSH> environment variable is set to.
 Pass these additional arguments to "make". This is useful if you want to set a
 control what is built on the remote machine. For example, you can send
 "LD=g++" to set g++ as the linker, or send "test" to run the tests.
+
+=item B<-n <count>>
+
+With B<-r>, stop after generating the given number of strings. Use it when
+you only need an example or two of the given length. The generator program
+takes the same option:
+
+  ./output/progs/generate -n 1 40
 
 =item B<-r <length>>
 

@@ -92,6 +92,7 @@ t/results/empty_action
 t/results/equivalence_reset
 t/results/infinite_loop
 t/results/left_recursion
+t/results/left_recursion_limited
 t/results/none
 t/results/skip_after_success
 t/results/skipped_unaction

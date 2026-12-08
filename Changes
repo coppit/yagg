@@ -17,6 +17,9 @@ Revision history for yagg
   - Fix the ab_check_constrained example, which only worked because $$ kept
     values from earlier strings
   - Fix the fault tree examples so they build with current compilers
+  - The generator program takes -n <count> to stop after that many strings,
+    for when one example of a length is enough, and yagg passes -n to it
+    with -r. (Suggested by Nicholas Mainardi.)
 
 1.4100  2026-12-07
   - Fix minimum perl version

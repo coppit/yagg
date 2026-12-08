@@ -3,6 +3,8 @@
 
 #include <string>
 #include <list>
+#include <vector>
+#include <utility>
 
 using namespace std;
 
@@ -34,7 +36,8 @@ protected:
   list<Rule_List*> m_rule_lists;
   list<Rule_List*>::iterator m_current_rule_list;
 
-  static set< pair<string,unsigned int> > m_previous_reset_rules;
+  // The type and length of each nonterminal being reset, innermost last
+  static vector< pair<const char*,unsigned int> > m_previous_reset_rules;
 };
 
 #endif // NONTERMINAL_RULE_H

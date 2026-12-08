@@ -1,6 +1,6 @@
 #include "generator/rule/nonterminal_rule.h"
 #include <cxxabi.h>
-#include <set>
+#include <algorithm>
 #include <cassert>
 
 #ifdef SHORT_RULE_TRACE
@@ -12,7 +12,7 @@ using namespace Utility;
 
 using namespace std;
 
-set< pair<string,unsigned int> > Nonterminal_Rule::m_previous_reset_rules;
+vector< pair<const char*,unsigned int> > Nonterminal_Rule::m_previous_reset_rules;
 
 // ---------------------------------------------------------------------------
 
@@ -38,12 +38,13 @@ void Nonterminal_Rule::Reset_String()
   Utility::Indent();
 #endif // SHORT_RULE_TRACE
 
-  // First avoid recursion
-  pair<string, unsigned int> rule_info;
-  rule_info.first = (typeid(*this)).name();
-  rule_info.second = m_allowed_length;
+  // First avoid recursion. Resets nest, so the rules being reset form a
+  // stack, which is short and needs no allocation once it has grown.
+  const pair<const char*, unsigned int> rule_info((typeid(*this)).name(),
+    m_allowed_length);
 
-  if (m_previous_reset_rules.find(rule_info) != m_previous_reset_rules.end())
+  if (find(m_previous_reset_rules.begin(), m_previous_reset_rules.end(),
+        rule_info) != m_previous_reset_rules.end())
   {
 #ifdef SHORT_RULE_TRACE
     cerr << "RESET: " << Utility::indent <<
@@ -56,7 +57,7 @@ void Nonterminal_Rule::Reset_String()
     return;
   }
 
-  m_previous_reset_rules.insert(rule_info);
+  m_previous_reset_rules.push_back(rule_info);
 
 
   Rule::Reset_String();
@@ -73,7 +74,7 @@ void Nonterminal_Rule::Reset_String()
     Invalidate();
 
     // Clear the recursion prevention data
-    m_previous_reset_rules.erase(rule_info);
+    m_previous_reset_rules.pop_back();
 
     return;
   }
@@ -132,7 +133,7 @@ void Nonterminal_Rule::Reset_String()
   }
 
   // Clear the recursion prevention data
-  m_previous_reset_rules.erase(rule_info);
+  m_previous_reset_rules.pop_back();
 }
 
 // ---------------------------------------------------------------------------

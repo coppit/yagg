@@ -1,9 +1,18 @@
 name: CI
 
+# macOS runs separately, in macos.yml, because its runners are scarce
+
 on:
   push:
+    branches: [master]
   pull_request:
   workflow_dispatch:
+
+concurrency:
+  # A new push to a pull request cancels its older run, but runs on master
+  # all finish
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   perl-versions:
@@ -48,40 +57,17 @@ jobs:
           make
           make test
 
-  macos:
-    name: Perl latest on macOS
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: shogo82148/actions-setup-perl@v1
-        with:
-          perl-version: latest
-      - name: Install dependencies
-        run: |
-          cpanm --notest Parse::Yapp File::ShareDir::Install
-          cpanm --notest --with-recommends --installdeps .
-      - name: Build and test
-        run: |
-          perl Makefile.PL
-          make
-          make test
-
   # Build the example parsers and check that bison can parse the strings
-  # yagg generates. macOS's bison is 2.3, so this also covers old bison.
+  # yagg generates. macos.yml does the same with macOS's bison 2.3.
   examples:
-    name: Example parsers on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+    name: Example parsers on Linux
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: shogo82148/actions-setup-perl@v1
         with:
           perl-version: latest
       - name: Install bison and flex
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends bison flex

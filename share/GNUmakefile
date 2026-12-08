@@ -164,7 +164,18 @@ LIB_FLAGS := -l$(LIBRARY_NAME) $(LIB_FLAGS)
 EMPTY =
 SPACE = $(EMPTY) $(EMPTY)
 COMMA = ,
+# The source files are found with -regex. GNU find's default regular
+# expressions write alternation as "\(a\|b\)". A BSD find (as on macOS)
+# needs -E for extended regular expressions, which write it as "(a|b)". This
+# is decided here rather than by yagg, so that it also works when the code is
+# built on a remote machine.
+ifneq ($(findstring GNU,$(shell $(FIND) --version 2>/dev/null)),)
+FIND_REGEX_OPTION =
 make_pattern = \($(subst $(SPACE),\|,$(1))\)
+else
+FIND_REGEX_OPTION = -E
+make_pattern = ($(subst $(SPACE),|,$(1)))
+endif
 
 SRC_FILE_EXTS = \
   $(CFILEEXT) $(CCFILEEXT) $(FFILEEXT) $(LEXFILEEXT) $(YACCFILEEXT)
@@ -183,19 +194,19 @@ SRC_DIRS_PATTERN = $(call make_pattern,$(call compute_subdirs_with_sources))
 # Some subroutines to find source files and compute their corresponding object
 # files
 find_source_files = \
-  $(shell $(FIND) $(SRCDIR) -regex '$(SRCDIR)/$(1)/.*\.$(SRC_FILE_EXTS_PATTERN)')
+  $(shell $(FIND) $(FIND_REGEX_OPTION) $(SRCDIR) -regex '$(SRCDIR)/$(1)/.*\.$(SRC_FILE_EXTS_PATTERN)')
 
 find_shell_scripts = \
-  $(shell $(FIND) $(SRCDIR) -regex '$(SRCDIR)/$(1)/.*\.$(SCRIPTFILEEXT)')
+  $(shell $(FIND) $(FIND_REGEX_OPTION) $(SRCDIR) -regex '$(SRCDIR)/$(1)/.*\.$(SCRIPTFILEEXT)')
 
 # In case we need this later
 #find_nonsource_files = \
 #  $(filter-out \
-#    $(shell $(FIND) $(SRCDIR) -regex '$(SRCDIR)/$(1)/.*\.$(SRC_FILE_EXTS_PATTERN)'), \
-#    $(shell $(FIND) $(SRCDIR) -regex '$(SRCDIR)/$(1)/.*'))
+#    $(shell $(FIND) $(FIND_REGEX_OPTION) $(SRCDIR) -regex '$(SRCDIR)/$(1)/.*\.$(SRC_FILE_EXTS_PATTERN)'), \
+#    $(shell $(FIND) $(FIND_REGEX_OPTION) $(SRCDIR) -regex '$(SRCDIR)/$(1)/.*'))
 
 find_gen_source_files = \
-  $(shell $(FIND) $(SRCDIR) -regex '$(SRCDIR)/$(1)/.*\.$(GENERATED_SRC_FILE_EXTS_PATTERN)')
+  $(shell $(FIND) $(FIND_REGEX_OPTION) $(SRCDIR) -regex '$(SRCDIR)/$(1)/.*\.$(GENERATED_SRC_FILE_EXTS_PATTERN)')
 
 compute_subdirs_with_sources = $(filter-out progs tests progs/% tests/%, \
   $(sort $(subst $(SRCDIR)/,, \

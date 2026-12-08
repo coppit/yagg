@@ -99,39 +99,6 @@ sub Missing_Programs
   return grep { !defined $yagg::Config{'programs'}{$_} } @_;
 }
 
-# --------------------------------------------------------------------------
-
-# Returns true if the configured find is GNU find, which the generated
-# makefiles are written for
-sub Find_Is_GNU
-{
-  my $find = $yagg::Config{'programs'}{'find'};
-
-  return 0 unless defined $find;
-
-  my $output = `"$find" --version 2>"@{[File::Spec->devnull]}"`;
-
-  return defined $output && $output =~ /GNU/ ? 1 : 0;
-}
-
-# --------------------------------------------------------------------------
-
-# The generated makefiles use GNU find's -regex syntax. A BSD find (as on
-# macOS) needs -E for extended regular expressions, which write alternation
-# as "(a|b)" instead of "\(a\|b\)". Returns the makefile code, changed for
-# the configured find.
-sub Adapt_Makefile_For_Find
-{
-  my $code = shift;
-
-  return $code if Find_Is_GNU();
-
-  $code =~ s/(\$\(FIND\) +)(?:-E +)?(\$\(\w+\) -regex)/$1-E $2/g;
-  $code =~ s/^(make_pattern\s*=\s*).*$/$1(\$(subst \$(SPACE),|,\$(1)))/m;
-
-  return $code;
-}
-
 1;
 
 __END__
@@ -161,14 +128,6 @@ as the dist's shared files (see L<File::ShareDir>).
 =item Missing_Programs(@names)
 
 Returns the names in @names whose programs weren't found.
-
-=item Find_Is_GNU()
-
-Returns true if the configured find is GNU find.
-
-=item Adapt_Makefile_For_Find($code)
-
-Returns the makefile code, changed to work with the configured find.
 
 =back
 

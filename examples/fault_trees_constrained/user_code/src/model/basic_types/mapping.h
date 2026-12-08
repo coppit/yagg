@@ -1,5 +1,5 @@
-#ifndef FUNCTION_H
-#define FUNCTION_H
+#ifndef MAPPING_H
+#define MAPPING_H
 
 #include <map>
 #include <set>
@@ -9,26 +9,26 @@
 using namespace std;
 
 template <class _Key, class _Tp>
-class function : public map<_Key,_Tp>
+class mapping : public map<_Key,_Tp>
 {
 public:
-  function()
+  mapping()
   {
   }
 
-  virtual ~function()
+  virtual ~mapping()
   {
   }
 
   // This modifies the first argument instead of returning a value because we
   // don't know what type to return. For example, someone could pass something
   // which is of a class derived from function.
-  friend void range_restrict(function<_Key, _Tp>& in_function, const set<_Tp>& in_range_set)
+  friend void range_restrict(mapping<_Key, _Tp>& in_function, const set<_Tp>& in_range_set)
   {
     // We have to be careful deleting and incrementing iterators at the same
     // time. We could probably use remove_if, but I don't really have
     // experience with it...
-    typename function<_Key,_Tp>::iterator a_mapping;
+    typename mapping<_Key,_Tp>::iterator a_mapping;
     for (a_mapping = in_function.begin(); a_mapping != in_function.end(); )
     {
       if (in_range_set.find((*a_mapping).second) == in_range_set.end())
@@ -52,7 +52,7 @@ public:
   {
     set<_Key> domain;
 
-    typename function<_Key,_Tp>::const_iterator a_mapping;
+    typename mapping<_Key,_Tp>::const_iterator a_mapping;
     for (a_mapping = this->begin(); a_mapping != this->end(); a_mapping++)
     {
       domain.insert((*a_mapping).first);
@@ -65,7 +65,7 @@ public:
   {
     typename std::set<_Tp> range;
 
-    typename function<_Key,_Tp>::const_iterator a_mapping;
+    typename mapping<_Key,_Tp>::const_iterator a_mapping;
     for (a_mapping = this->begin(); a_mapping != this->end(); a_mapping++)
     {
       range.insert((*a_mapping).second);
@@ -74,16 +74,16 @@ public:
     return range;
   }
 
-  friend ostream& operator<< (ostream& in_ostream, const function<_Key,_Tp>& in_function)
+  friend ostream& operator<< (ostream& in_ostream, const mapping<_Key,_Tp>& in_function)
   {
     in_ostream << "{" << endl;
 
-    typename function<_Key,_Tp>::const_iterator a_mapping;
+    typename mapping<_Key,_Tp>::const_iterator a_mapping;
     for (a_mapping = in_function.begin(); a_mapping != in_function.end(); a_mapping++)
     {
       in_ostream << (*a_mapping).first << " -> " << (*a_mapping).second;
 
-      typename function<_Key,_Tp>::const_iterator next_mapping(a_mapping);
+      typename mapping<_Key,_Tp>::const_iterator next_mapping(a_mapping);
       next_mapping++;
       if (next_mapping != in_function.end())
         in_ostream << ",";
@@ -97,4 +97,4 @@ public:
   }
 };
 
-#endif // FUNCTION_H
+#endif // MAPPING_H

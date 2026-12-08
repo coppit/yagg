@@ -32,6 +32,17 @@ Revision history for yagg
   - Mark the actions in the examples that only change $$ with %pure, and
     give the two fault tree actions that set global variables unaction
     blocks, so that no example forks
+  - Fix "Could not execute cpp" on macOS for grammars whose code uses
+    terminal names: yagg read a status left over from checking whether find
+    is GNU find instead of cpp's
+  - The generated makefile now picks GNU or BSD find regular expressions
+    itself, so building in a remote output directory on a machine with BSD
+    find (such as a Mac) compiles the code, and the example parsers no longer
+    need GNU find on macOS
+  - yagg stops with an error when make builds no generator program, instead
+    of saying it finished
+  - Rename the function class in the fault tree and reliability block diagram
+    examples to mapping, so it doesn't clash with std::function
 
 1.4100  2026-12-07
   - Fix minimum perl version

@@ -89,12 +89,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends bison flex rsync
-      # The example parsers' makefile framework uses GNU find
-      - name: Install GNU find
-        if: runner.os == 'macOS'
-        run: |
-          brew install findutils
-          echo "MAKEFLAGS=FIND=gfind" >> "$GITHUB_ENV"
       - name: Install dependencies
         run: |
           cpanm --notest Parse::Yapp File::ShareDir::Install
@@ -115,6 +109,13 @@ jobs:
       - name: Check the logical_expressions_constrained example
         working-directory: examples/logical_expressions_constrained
         run: perl test_generator_and_parser.pl
+      # Its action code uses terminal names, so yagg runs cpp on it, and its
+      # user code has to compile with the platform's C++ library
+      - name: Check the fault_trees example
+        working-directory: examples/fault_trees
+        run: |
+          yagg -r 12 -o "$RUNNER_TEMP/fault_trees" -u user_code fault_tree.yg fault_tree.lg | tee "$RUNNER_TEMP/fault_trees.out"
+          grep -q '^system_event' "$RUNNER_TEMP/fault_trees.out"
 
   author:
     name: Author tests and distribution check

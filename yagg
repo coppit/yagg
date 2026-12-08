@@ -2362,9 +2362,9 @@ productions to look at.
 =item *
 
 With every action that only changes C<$$> marked C<%pure>, and unaction
-blocks for the six productions that change the fault tree, the run takes
-0.16 seconds, over 500 times faster. Two actions that set global variables
-still fork, but they run rarely.
+blocks for the eight productions that change the fault tree or global
+variables, nothing forks and the run takes 0.14 seconds, over 600 times
+faster.
 
 =back
 

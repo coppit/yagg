@@ -29,8 +29,9 @@ Revision history for yagg
     for when one example of a length is enough, and yagg passes -n to it
     with -r. (Suggested by Nicholas Mainardi.)
   - Remove the TODO item about checkpointing with fork()
-  - Mark the actions in the fault tree, reliability block diagram and basic
-    event model examples that only change $$ with %pure
+  - Mark the actions in the examples that only change $$ with %pure, and
+    give the two fault tree actions that set global variables unaction
+    blocks, so that no example forks
 
 1.4100  2026-12-07
   - Fix minimum perl version

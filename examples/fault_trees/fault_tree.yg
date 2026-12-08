@@ -1,6 +1,7 @@
 %{
 #include <algorithm>
 #include <string>
+#include <list>
 #include <set>
 
 using namespace std;
@@ -45,6 +46,9 @@ void Compute_Reachable_Events(const Event& in_event, set<Event>& in_subgraph);
 Threshold fault_tree_textual_parser_threshold;
 
 Event fault_tree_textual_parser_trigger;
+
+list<Threshold> saved_thresholds;
+list<Event> saved_triggers;
 
 string NOT_FOUND("<NOT FOUND>");
 
@@ -91,7 +95,7 @@ set<string> declarations;
 
 // Actions marked %pure only change $$ (and the debug string, when
 // FT_PARSER_DEBUG is defined), so yagg runs them without forking. Actions
-// with unaction blocks undo their own changes. yagg forks before the rest.
+// with unaction blocks undo their own changes, so yagg never needs to fork.
 
 %% 
 
@@ -329,11 +333,18 @@ gate_type_and_parameter_specifier:
 #endif // FT_PARSER_DEBUG
     // Using a global this way is really ugly, but I need to pass back
     // the threshold value somehow.
-    // This action is not %pure: it sets a global, so yagg forks before running
-    // it and the global goes back to its old value when the action is undone.
+    // Save the old value of the global for the unaction block. Actions are
+    // undone in the reverse order that they ran, so a stack is enough.
+    saved_thresholds.push_back(fault_tree_textual_parser_threshold);
     fault_tree_textual_parser_threshold = *$2;
     delete $2;
     $$ = THRESHOLD;
+  }
+  {
+    fault_tree_textual_parser_threshold = saved_thresholds.back();
+    saved_thresholds.pop_back();
+
+    delete $2;
   } |
   PAND {
 #ifdef FT_PARSER_DEBUG
@@ -561,8 +572,15 @@ constraint_type_and_parameter_specifier:
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed an FDEP\n";
 #endif // FT_PARSER_DEBUG
     $$ = FDEP;
-    // Not %pure: this sets a global. See THRESHOLD above.
+    // Save the old value for the unaction block, as for THRESHOLD above.
+    saved_triggers.push_back(fault_tree_textual_parser_trigger);
     fault_tree_textual_parser_trigger = *$2;
+
+    delete $2;
+  }
+  {
+    fault_tree_textual_parser_trigger = saved_triggers.back();
+    saved_triggers.pop_back();
 
     delete $2;
   };

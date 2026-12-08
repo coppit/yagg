@@ -1,0 +1,69 @@
+name: macOS
+
+# macOS runners are scarce on GitHub, and macOS rarely fails differently from
+# Linux, so this runs:
+#   - on every push to master
+#   - before every CPAN upload (release.yml calls it)
+#   - on a pull request only once it has the "macos" label (add the label to
+#     run it; later pushes to the PR run it again while the label stays)
+#   - by hand from the Actions tab ("Run workflow", pick a branch)
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  # A new push to a pull request cancels its older run, but runs on master
+  # all finish
+  group: macos-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # One job for the tests and the example parsers, to ask for as few macOS
+  # runners as possible. macOS's bison is 2.3, so this also covers old bison.
+  macos:
+    name: Perl latest on macOS
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'macos')
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: latest
+      # Makefile.PL needs Parse::Yapp to write the parsers and
+      # File::ShareDir::Install to install share/, so install them before
+      # asking Makefile.PL for the other dependencies.
+      - name: Install dependencies
+        run: |
+          cpanm --notest Parse::Yapp File::ShareDir::Install
+          cpanm --notest --with-recommends --installdeps .
+      - name: Build and test
+        run: |
+          perl Makefile.PL
+          make
+          make test
+      - name: Put yagg on the PATH
+        run: |
+          echo "$PWD/blib/script" >> "$GITHUB_PATH"
+          echo "PERL5LIB=$PWD/blib/lib" >> "$GITHUB_ENV"
+      - name: Show tool versions
+        run: |
+          bison --version | head -1
+          flex --version
+      - name: Check the ab example
+        working-directory: examples/ab
+        run: perl test_generator_and_parser.pl
+      - name: Check the logical_expressions_constrained example
+        working-directory: examples/logical_expressions_constrained
+        run: perl test_generator_and_parser.pl
+      # Its action code uses terminal names, so yagg runs cpp on it, and its
+      # user code has to compile with the platform's C++ library
+      - name: Check the fault_trees example
+        working-directory: examples/fault_trees
+        run: |
+          yagg -r 12 -o "$RUNNER_TEMP/fault_trees" -u user_code fault_tree.yg fault_tree.lg | tee "$RUNNER_TEMP/fault_trees.out"
+          grep -q '^system_event' "$RUNNER_TEMP/fault_trees.out"

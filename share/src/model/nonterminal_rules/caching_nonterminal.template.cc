@@ -160,7 +160,11 @@ EOF
   {
     $OUT .= "  m_$i = NULL;\n";
   }
-]]]}
+]]]
+#ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
+  m_using_cache = false;
+#endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
+}
 
 // ---------------------------------------------------------------------------
 
@@ -261,6 +265,9 @@ void [[[$nonterminal]]]::Reset_String()
     m_using_cache = true;
     m_first_cache_string = true;
 
+    // Its string starts over
+    Mark_Changed();
+
     return;
   }
 
@@ -357,10 +364,11 @@ const bool [[[$nonterminal]]]::Check_For_String()
 const list<string>& [[[$nonterminal]]]::Get_String() const
 {
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-  // We check m_using_cache in case this terminal was in the middle of
-  // generating when a later one finished generating and cached its results.
-  if (m_generated_cache.find(m_allowed_length) != m_generated_cache.end() &&
-      m_using_cache)
+  // Not just whether the cache is there, in case this nonterminal was in the
+  // middle of generating when a later one finished generating and cached its
+  // results. Reset_String only sets m_using_cache when the cache is there,
+  // and a cache is never removed.
+  if (m_using_cache)
   {
     m_unpacked_string.clear();
 
@@ -386,8 +394,9 @@ void [[[$nonterminal]]]::Append_String(string &out_string,
   bool &io_need_space) const
 {
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-  if (m_generated_cache.find(m_allowed_length) != m_generated_cache.end() &&
-      m_using_cache)
+  // Reset_String only sets this when the cache is there, and a cache is
+  // never removed
+  if (m_using_cache)
   {
     Rule::Append_Packed(*m_current_string_list, out_string, io_need_space);
     return;
@@ -402,8 +411,9 @@ void [[[$nonterminal]]]::Append_String(string &out_string,
 void [[[$nonterminal]]]::Append_Tokens(string &out_packed) const
 {
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-  if (m_generated_cache.find(m_allowed_length) != m_generated_cache.end() &&
-      m_using_cache)
+  // Reset_String only sets this when the cache is there, and a cache is
+  // never removed
+  if (m_using_cache)
   {
     out_packed += *m_current_string_list;
     return;

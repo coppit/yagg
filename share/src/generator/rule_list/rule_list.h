@@ -103,7 +103,8 @@ protected:
   list<string> strings;
 
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
-  static Allocations_Cache m_allocations_cache;
+  // This rule list's cache entry, for its type and current length
+  Allocations_Cache::Entry *m_cache_entry;
   list< vector< unsigned int > >::const_iterator m_current_allocations;
 #endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
 

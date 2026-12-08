@@ -41,6 +41,7 @@ public:
   virtual const bool Check_For_String();
   virtual const list<string>& Get_String();
   virtual void Append_String(string &out_string, bool &io_need_space);
+  virtual void Append_Tokens(string &out_packed);
 
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
   virtual const unsigned int Get_Allowed_Length() const;

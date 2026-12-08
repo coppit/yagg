@@ -250,6 +250,15 @@ void Nonterminal_Rule::Append_String(string &out_string,
 
 // ---------------------------------------------------------------------------
 
+void Nonterminal_Rule::Append_Tokens(string &out_packed) const
+{
+  assert(m_current_rule_list != m_rule_lists.end());
+
+  (*m_current_rule_list)->Append_Tokens(out_packed);
+}
+
+// ---------------------------------------------------------------------------
+
 const Rule* Nonterminal_Rule::operator[](const unsigned int in_index) const
 {
   assert(in_index <= (*m_current_rule_list)->size()-1);

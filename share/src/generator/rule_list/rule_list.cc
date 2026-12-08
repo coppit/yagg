@@ -721,6 +721,20 @@ void Rule_List::Append_String(string &out_string, bool &io_need_space)
 
 // ---------------------------------------------------------------------------
 
+void Rule_List::Append_Tokens(string &out_packed)
+{
+  if (size() == 0)
+    return;
+
+  assert(Is_Valid());
+
+  const_iterator a_rule;
+  for(a_rule = begin(); a_rule != end(); a_rule++)
+    (*a_rule)->Append_Tokens(out_packed);
+}
+
+// ---------------------------------------------------------------------------
+
 const bool Rule_List::Increment_Allocation()
 {
   iterator end_rule = end();

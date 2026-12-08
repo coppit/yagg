@@ -35,6 +35,14 @@ public:
   static void Append_Token(const string &in_token, string &out_string,
     bool &io_need_space);
 
+  // Append this rule's current tokens to out_packed, each followed by a NUL
+  // character. The caching nonterminals store their strings this way: one
+  // string each, instead of a list of token strings.
+  virtual void Append_Tokens(string &out_packed) const;
+  // Append_String for tokens packed by Append_Tokens
+  static void Append_Packed(const string &in_packed, string &out_string,
+    bool &io_need_space);
+
   virtual const Rule* Get_Previous_Rule() const;
 
   virtual const Rule* operator[](const unsigned int in_index) const = 0;

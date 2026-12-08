@@ -361,7 +361,7 @@ const bool [[[$nonterminal]]]::Check_For_String()
 
 // ---------------------------------------------------------------------------
 
-const list<string>& [[[$nonterminal]]]::Get_String() const
+void [[[$nonterminal]]]::Append_Tokens(string &out_string) const
 {
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
   // Not just whether the cache is there, in case this nonterminal was in the
@@ -370,55 +370,17 @@ const list<string>& [[[$nonterminal]]]::Get_String() const
   // and a cache is never removed.
   if (m_using_cache)
   {
-    m_unpacked_string.clear();
+    const string &tokens = *m_current_string_list;
 
-    const string &packed = *m_current_string_list;
-    string::size_type start = 0;
-    string::size_type end;
-    while ((end = packed.find('\0', start)) != string::npos)
+    if (!tokens.empty())
     {
-      m_unpacked_string.push_back(packed.substr(start, end - start));
-      start = end + 1;
+      Begin_Write(out_string);
+      out_string += tokens;
     }
 
-    return m_unpacked_string;
-  }
-#endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-
-  return Nonterminal_Rule::Get_String();
-}
-
-// ---------------------------------------------------------------------------
-
-void [[[$nonterminal]]]::Append_String(string &out_string,
-  bool &io_need_space) const
-{
-#ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-  // Reset_String only sets this when the cache is there, and a cache is
-  // never removed
-  if (m_using_cache)
-  {
-    Rule::Append_Packed(*m_current_string_list, out_string, io_need_space);
     return;
   }
 #endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
 
-  Nonterminal_Rule::Append_String(out_string, io_need_space);
-}
-
-// ---------------------------------------------------------------------------
-
-void [[[$nonterminal]]]::Append_Tokens(string &out_packed) const
-{
-#ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-  // Reset_String only sets this when the cache is there, and a cache is
-  // never removed
-  if (m_using_cache)
-  {
-    out_packed += *m_current_string_list;
-    return;
-  }
-#endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-
-  Nonterminal_Rule::Append_Tokens(out_packed);
+  Nonterminal_Rule::Append_Tokens(out_string);
 }

@@ -33,9 +33,7 @@ if (defined $return_type)
   virtual void Reset_String();
 
   virtual const bool Check_For_String();
-  virtual const list<string>& Get_String() const;
-  virtual void Append_String(string &out_string, bool &io_need_space) const;
-  virtual void Append_Tokens(string &out_packed) const;
+  virtual void Append_Tokens(string &out_string) const;
 
 protected:
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
@@ -45,8 +43,6 @@ protected:
   static map<const unsigned int, list< string > > m_intermediate_cache;
   static map<const unsigned int, searchable_list< [[[$nonterminal]]]* > > m_active_terminals;
   list< string >::const_iterator m_current_string_list;
-  // The current cached string's tokens, for Get_String
-  mutable list< string > m_unpacked_string;
   bool m_first_cache_string;
   bool m_using_cache;
 #endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION

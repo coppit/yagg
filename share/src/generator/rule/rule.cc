@@ -6,6 +6,8 @@
 string::size_type Rule::s_output_unchanged = 0;
 string::size_type Rule::s_output_position = 0;
 bool Rule::s_output_reusing = false;
+bool Rule::s_output_rendering = false;
+string::size_type Rule::s_output_first_write = 0;
 
 // ---------------------------------------------------------------------------
 
@@ -15,7 +17,6 @@ Rule::Rule()
   // until it's rendered, which its parent's change makes happen
   m_output_start = string::npos;
   m_output_end = string::npos;
-  m_output_need_space = false;
 
   m_is_valid = true;
   m_needs_reset = true;
@@ -43,111 +44,94 @@ void Rule::Initialize(const unsigned int in_allowed_length, const Rule *in_previ
 
 // ---------------------------------------------------------------------------
 
-void Rule::Append_String(string &out_string, bool &io_need_space) const
+const list<string>& Rule::Get_String() const
+{
+  static string tokens;
+  static list<string> token_list;
+
+  tokens.clear();
+  Append_Tokens(tokens);
+
+  token_list.clear();
+
+  string::size_type start = 0;
+  string::size_type end;
+  while ((end = tokens.find('\0', start)) != string::npos)
+  {
+    token_list.push_back(tokens.substr(start, end - start));
+    start = end + 1;
+  }
+
+  return token_list;
+}
+
+// ---------------------------------------------------------------------------
+
+// Only rules written by hand that override Get_String get here: the generated
+// ones append their tokens themselves
+void Rule::Append_Tokens(string &out_string) const
 {
   const list<string>& tokens = Get_String();
 
   list<string>::const_iterator a_token;
   for (a_token = tokens.begin(); a_token != tokens.end(); a_token++)
-    Append_Token(*a_token, out_string, io_need_space);
+    Append_Token(*a_token, out_string);
 }
 
 // ---------------------------------------------------------------------------
 
-void Rule::Append_Token(const string &in_token, string &out_string,
-  bool &io_need_space)
+void Rule::Append_Token(const string &in_token, string &out_string)
 {
   Begin_Write(out_string);
 
-  if (io_need_space)
-    out_string += ' ';
-
   out_string += in_token;
-
-  io_need_space =
-    in_token.empty() || in_token[in_token.size()-1] != '\n';
+  out_string += '\0';
 }
 
 // ---------------------------------------------------------------------------
 
-void Rule::Append_Tokens(string &out_packed) const
+void Rule::Render(string &out_string) const
 {
-  const list<string>& tokens = Get_String();
-
-  list<string>::const_iterator a_token;
-  for (a_token = tokens.begin(); a_token != tokens.end(); a_token++)
-  {
-    out_packed += *a_token;
-    out_packed += '\0';
-  }
-}
-
-// ---------------------------------------------------------------------------
-
-void Rule::Render(string &out_string, bool &io_need_space) const
-{
-  // Unchanged since it was rendered where the output has got to, so its text
-  // is still there. (An empty rule is rendered instead, because the space
-  // needed after it depends on the rules before it.)
+  // Unchanged since it was rendered where the output has got to, so its
+  // tokens are still there
   if (s_output_reusing && m_output_start == s_output_position &&
-      m_output_end <= s_output_unchanged && m_output_end > m_output_start)
+      m_output_end <= s_output_unchanged)
   {
     s_output_position = m_output_end;
-    io_need_space = m_output_need_space;
     return;
   }
 
-  // Otherwise render it. Its rules may still reuse their text, until the
+  // Otherwise render it. Its rules may still reuse their tokens, until the
   // first one that writes.
   m_output_start = s_output_reusing ? s_output_position : out_string.size();
 
-  Append_String(out_string, io_need_space);
+  Append_Tokens(out_string);
 
   m_output_end = s_output_reusing ? s_output_position : out_string.size();
-  m_output_need_space = io_need_space;
 }
 
 // ---------------------------------------------------------------------------
 
-void Rule::Begin_Output(const string::size_type in_start)
+void Rule::Begin_Output()
 {
+  s_output_rendering = true;
   s_output_reusing = true;
-  s_output_position = in_start;
+  s_output_position = 0;
 }
 
 // ---------------------------------------------------------------------------
 
 void Rule::End_Output(string &out_string)
 {
-  // Drop the rest of the previous output, if nothing wrote
-  Begin_Write(out_string);
-
-  s_output_unchanged = string::npos;
-}
-
-// ---------------------------------------------------------------------------
-
-void Rule::Append_Packed(const string &in_packed, string &out_string,
-  bool &io_need_space)
-{
-  if (in_packed.empty())
-    return;
-
-  Begin_Write(out_string);
-
-  string::size_type start = 0;
-  string::size_type end;
-  while ((end = in_packed.find('\0', start)) != string::npos)
+  // Drop the rest of the previous string, if nothing wrote
+  if (s_output_reusing)
   {
-    if (io_need_space)
-      out_string += ' ';
-
-    out_string.append(in_packed, start, end - start);
-
-    io_need_space = end == start || in_packed[end-1] != '\n';
-
-    start = end + 1;
+    Begin_Write(out_string);
+    s_output_first_write = out_string.size();
   }
+
+  s_output_rendering = false;
+  s_output_unchanged = string::npos;
 }
 
 // ---------------------------------------------------------------------------

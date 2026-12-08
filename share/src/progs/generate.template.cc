@@ -2,6 +2,7 @@
 #include <sstream>
 #include <map>
 #include <string>
+#include <vector>
 #include "generator/checkpoint/checkpoint.h"
 [[[
 foreach my $rule (@{$grammar->{'NONTERMINALS'}})
@@ -25,21 +26,53 @@ map<string, Rule*> name_to_rule;
 
 void Print_Strings(ostream &in_stream, Rule* in_rule)
 {
-  // Holds the previous string, whose unchanged start is reused. Consecutive
-  // strings usually differ only near the end.
+  // The whole string, as tokens each followed by a NUL. It holds the previous
+  // string, whose unchanged start is reused: consecutive strings usually
+  // differ only near the end.
+  static string tokens;
+  // The string as printed: a space between tokens, except after a token that
+  // ends in a newline
   static string output("--\n");
-  bool need_space = false;
+  // Where each character of tokens went in output, so that only the changed
+  // end of tokens needs converting
+  static vector<string::size_type> printed_at;
 
-  Rule::Begin_Output(3);
-  in_rule->Render(output, need_space);
-  Rule::End_Output(output);
+  Rule::Begin_Output();
+  in_rule->Render(tokens);
+  Rule::End_Output(tokens);
+
+  // Start at the NUL before the first change: it may have ended the previous
+  // string, and now separate tokens
+  string::size_type from = Rule::First_Changed();
+  if (from > printed_at.size())
+    from = printed_at.size();
+  if (from > 0)
+    from--;
+
+  output.resize(from > 0 ? printed_at[from] : 3);
+  printed_at.resize(tokens.size());
+
+  // Not a newline, so that an empty first token is followed by a space
+  char previous = from > 0 ? tokens[from - 1] : ' ';
+
+  for (string::size_type i = from; i < tokens.size(); i++)
+  {
+    printed_at[i] = output.size();
+
+    const char c = tokens[i];
+    if (c != '\0')
+      output += c;
+    else if (i + 1 < tokens.size() && previous != '\n')
+      output += ' ';
+
+    previous = c;
+  }
+
   output += '\n';
 
   // No endl: flushing after every string made writing the output most of the
   // run time. Checkpoint flushes before each fork.
   in_stream.write(output.data(), output.size());
-
-  output.resize(output.size() - 1);
 }
 
 // ---------------------------------------------------------------------------

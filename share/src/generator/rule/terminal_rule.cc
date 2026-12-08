@@ -153,26 +153,11 @@ const list<string>& Terminal_Rule::Get_String() const
 
 // ---------------------------------------------------------------------------
 
-void Terminal_Rule::Append_String(string &out_string, bool &io_need_space)
-  const
+void Terminal_Rule::Append_Tokens(string &out_string) const
 {
   // A terminal written by hand may only override Get_String
   if (m_token == NULL)
-    Rule::Append_String(out_string, io_need_space);
+    Rule::Append_Tokens(out_string);
   else
-    Append_Token(*m_token, out_string, io_need_space);
-}
-
-// ---------------------------------------------------------------------------
-
-void Terminal_Rule::Append_Tokens(string &out_packed) const
-{
-  if (m_token == NULL)
-  {
-    Rule::Append_Tokens(out_packed);
-    return;
-  }
-
-  out_packed += *m_token;
-  out_packed += '\0';
+    Append_Token(*m_token, out_string);
 }

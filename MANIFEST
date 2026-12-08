@@ -133,7 +133,7 @@ examples/fault_trees/fault_tree.lg
 examples/fault_trees/user_code/src/model/basic_types/bijection.h
 examples/fault_trees/user_code/src/model/basic_types/event.cc
 examples/fault_trees/user_code/src/model/basic_types/event.h
-examples/fault_trees/user_code/src/model/basic_types/function.h
+examples/fault_trees/user_code/src/model/basic_types/mapping.h
 examples/fault_trees/user_code/src/model/basic_types/integer.h
 examples/fault_trees/user_code/src/model/basic_types/natural.h
 examples/fault_trees/user_code/src/model/basic_types/searchable_list
@@ -158,7 +158,7 @@ examples/fault_trees_constrained/README
 examples/fault_trees_constrained/user_code/src/model/basic_types/bijection.h
 examples/fault_trees_constrained/user_code/src/model/basic_types/event.cc
 examples/fault_trees_constrained/user_code/src/model/basic_types/event.h
-examples/fault_trees_constrained/user_code/src/model/basic_types/function.h
+examples/fault_trees_constrained/user_code/src/model/basic_types/mapping.h
 examples/fault_trees_constrained/user_code/src/model/basic_types/integer.h
 examples/fault_trees_constrained/user_code/src/model/basic_types/natural.h
 examples/fault_trees_constrained/user_code/src/model/basic_types/searchable_list
@@ -213,7 +213,7 @@ examples/reliability_block_diagrams/rbd.yg
 examples/reliability_block_diagrams/user_code/src/model/basic_types/bijection.h
 examples/reliability_block_diagrams/user_code/src/model/basic_types/event.cc
 examples/reliability_block_diagrams/user_code/src/model/basic_types/event.h
-examples/reliability_block_diagrams/user_code/src/model/basic_types/function.h
+examples/reliability_block_diagrams/user_code/src/model/basic_types/mapping.h
 examples/reliability_block_diagrams/user_code/src/model/basic_types/searchable_list
 examples/reliability_block_diagrams/user_code/src/model/rbd/block.cc
 examples/reliability_block_diagrams/user_code/src/model/rbd/block.h

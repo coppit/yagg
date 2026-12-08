@@ -12,7 +12,7 @@ using namespace Utility;
 
 using namespace std;
 
-vector< pair<const char*,unsigned int> > Nonterminal_Rule::m_previous_reset_rules;
+vector< pair<type_index,unsigned int> > Nonterminal_Rule::m_previous_reset_rules;
 
 // ---------------------------------------------------------------------------
 
@@ -40,7 +40,7 @@ void Nonterminal_Rule::Reset_String()
 
   // First avoid recursion. Resets nest, so the rules being reset form a
   // stack, which is short and needs no allocation once it has grown.
-  const pair<const char*, unsigned int> rule_info((typeid(*this)).name(),
+  const pair<type_index, unsigned int> rule_info(type_index(typeid(*this)),
     m_allowed_length);
 
   if (find(m_previous_reset_rules.begin(), m_previous_reset_rules.end(),

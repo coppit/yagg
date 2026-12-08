@@ -25,10 +25,12 @@ map<string, Rule*> name_to_rule;
 
 void Print_Strings(ostream &in_stream, Rule* in_rule)
 {
-  const list<string> start_string_list = in_rule->Get_String();
+  const list<string>& start_string_list = in_rule->Get_String();
   bool need_space = false;
 
-  in_stream << "--" << endl;
+  // '\n' rather than endl: flushing after every string made writing the
+  // output most of the run time. Checkpoint flushes before each fork.
+  in_stream << "--\n";
 
   list<string>::const_iterator a_string;
   for (a_string = start_string_list.begin();
@@ -42,11 +44,11 @@ void Print_Strings(ostream &in_stream, Rule* in_rule)
 
     in_stream << *a_string;
 
-    if (a_string->size() > 0 && a_string->substr(a_string->size()-1,1) == "\n")
+    if (a_string->size() > 0 && (*a_string)[a_string->size()-1] == '\n')
       need_space = false;
   }
 
-  in_stream << endl;
+  in_stream << '\n';
 }
 
 // ---------------------------------------------------------------------------

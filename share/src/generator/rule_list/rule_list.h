@@ -71,14 +71,31 @@ protected:
   virtual void Do_Action();
   virtual void Undo_Action();
 
+  // Productions whose action has side effects but no unaction block fork
+  // before running the action, so that undoing it is a matter of ending the
+  // child process. See generator/checkpoint/checkpoint.h.
+  virtual const bool Needs_Fork() const;
+  virtual const unsigned int Production_Index() const;
+  virtual const char* Production_Description() const;
+
+  const bool Check_Action_With_Fork();
+  void Undo_Action_With_Fork();
+
   const Rule *m_previous_rule;
   unsigned int m_allowed_length;
   bool m_is_valid;
   bool m_needs_reset;
   bool m_first_string;
   bool m_error_occurred;
-  // Whether this rule list's action has run and not been undone yet
+  // Whether this rule list's action has run and not been undone yet. For a
+  // forked action, that is only ever true in the child process.
   bool m_action_live;
+
+  // Set after the action was undone by ending a child process, so that the
+  // next backtrack doesn't skip rules
+  bool m_skip_disabled;
+  // How many actions were in effect after each rule found its string
+  vector<unsigned int> m_depth_after;
 
   list<const Rule*> m_terminals;
 

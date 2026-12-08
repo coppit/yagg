@@ -14,6 +14,7 @@ using namespace std;
 
 #include "generator/rule_list/rule_list.h"
 #include "generator/rule/rule.h"
+#include "generator/checkpoint/checkpoint.h"
 
 // ---------------------------------------------------------------------------
 
@@ -25,7 +26,7 @@ Allocations_Cache Rule_List::m_allocations_cache;
 
 // ---------------------------------------------------------------------------
 
-Rule_List::Rule_List() : m_action_live(false)
+Rule_List::Rule_List() : m_action_live(false), m_skip_disabled(false)
 {
 }
 
@@ -50,6 +51,10 @@ void Rule_List::Initialize(const unsigned int in_allowed_length, const Rule *in_
   m_previous_rule = in_previous_rule;
   m_first_string = true;
   m_needs_reset = true;
+
+  // An action still in effect here would never be undone. With forking,
+  // that would leave a process waiting at the wrong point.
+  assert(!m_action_live);
 }
 
 // ---------------------------------------------------------------------------
@@ -172,7 +177,10 @@ const bool Rule_List::Check_For_String()
     cerr << "ACT'N: " << Utility::indent << "Calling " <<
       Utility::readable_type_name(typeid(*this)) << "::Undo_Action\n";
 #endif // ACTION_TRACE
-    Undo_Action();
+    if (Needs_Fork())
+      Undo_Action_With_Fork();
+    else
+      Undo_Action();
     m_action_live = false;
   }
 
@@ -246,6 +254,9 @@ const bool Rule_List::Check_For_String_Without_Incrementing(const iterator in_st
 
     if ((*a_rule)->Check_For_String())
     {
+      m_depth_after.resize(size());
+      m_depth_after[a_rule - begin()] = Checkpoint::Depth();
+
       a_rule++;
 
       if (a_rule != end())
@@ -319,12 +330,26 @@ failed = true;
 
     iterator original_rule = a_rule;
 
+    // After an action was undone by ending a child process, carry on with
+    // the next string as usual, without skipping
+    if (m_skip_disabled)
+    {
+      m_skip_disabled = false;
+      continue;
+    }
+
     while (a_rule != begin() && !(*a_rule)->Get_Accessed())
       a_rule--;
 
     // In case the action failed due to checking some external state,
     // rather than touching the rules in our rule list
     if (!(*a_rule)->Get_Accessed()) {
+      a_rule = original_rule;
+    }
+    // A forked action can't be undone out of order, so don't skip over
+    // rules that have one in effect.
+    else if (a_rule != original_rule &&
+        m_depth_after[a_rule - begin()] != Checkpoint::Depth()) {
       a_rule = original_rule;
     } else {
       (*a_rule)->Set_Accessed(false);
@@ -346,15 +371,18 @@ failed = true;
 
 const bool Rule_List::Check_Action()
 {
-  // All rules appear to have a string. Now see if the action executes
-  // successfully.
-  m_error_occurred = false;
-  CURRENTLY_ACTIVE_RULE_LIST = this;
-
   // Record which rules this action looks at, for the
   // skip-to-touched-variable optimization
   for (iterator a_rule = begin(); a_rule != end(); a_rule++)
     (*a_rule)->Set_Accessed(false);
+
+  if (Needs_Fork())
+    return Check_Action_With_Fork();
+
+  // All rules appear to have a string. Now see if the action executes
+  // successfully.
+  m_error_occurred = false;
+  CURRENTLY_ACTIVE_RULE_LIST = this;
 
 #ifdef ACTION_TRACE
   cerr << "ACT'N: " << Utility::indent << "Calling " <<
@@ -549,6 +577,11 @@ void Rule_List::Undo_Live_Actions()
 {
   if (m_action_live)
   {
+    // A forked action can only be undone in order, by ending its process.
+    // The skip-to-touched-variable optimization doesn't skip over rules
+    // with forked actions in effect, so this can't happen.
+    assert(!Needs_Fork());
+
 #ifdef ACTION_TRACE
     cerr << "ACT'N: " << Utility::indent << "Calling " <<
       Utility::readable_type_name(typeid(*this)) <<
@@ -560,6 +593,95 @@ void Rule_List::Undo_Live_Actions()
 
   for (reverse_iterator a_rule = rbegin(); a_rule != rend(); a_rule++)
     (*a_rule)->Undo_Live_Actions();
+}
+
+// ---------------------------------------------------------------------------
+
+const bool Rule_List::Needs_Fork() const
+{
+  return false;
+}
+
+// ---------------------------------------------------------------------------
+
+const unsigned int Rule_List::Production_Index() const
+{
+  return 0;
+}
+
+// ---------------------------------------------------------------------------
+
+const char* Rule_List::Production_Description() const
+{
+  return "";
+}
+
+// ---------------------------------------------------------------------------
+
+// Runs the action in a child process. The child returns true and carries on
+// generating with the action in effect. The parent returns false once the
+// child has ended, with its memory as it was before the action ran: either
+// the action failed, or it was in effect and has now been undone. Either
+// way the parent carries on searching for the next string.
+
+const bool Rule_List::Check_Action_With_Fork()
+{
+  Checkpoint::Outcome outcome;
+
+  if (Checkpoint::Fork(Production_Index(), Production_Description(), outcome))
+  {
+    m_error_occurred = false;
+    CURRENTLY_ACTIVE_RULE_LIST = this;
+
+#ifdef ACTION_TRACE
+    cerr << "ACT'N: " << Utility::indent << "Calling " <<
+      Utility::readable_type_name(typeid(*this)) << "::Do_Action (forked)\n";
+#endif // ACTION_TRACE
+    Do_Action();
+
+    if (!m_error_occurred)
+    {
+      m_action_live = true;
+      return true;
+    }
+
+    // Tell the parent which rules the action looked at
+    bool accessed[256];
+    unsigned int count = size() <= 256 ? size() : 0;
+    for (unsigned int i = 0; i < count; i++)
+      accessed[i] = (*this)[i]->Get_Accessed();
+
+    Checkpoint::Exit_Child(Checkpoint::ACTION_FAILED, accessed, count);
+  }
+
+  if (outcome == Checkpoint::ACTION_FAILED)
+  {
+    bool accessed[256];
+    unsigned int count = Checkpoint::Get_Child_Accessed(accessed, 256);
+    if (count == size())
+      for (unsigned int i = 0; i < count; i++)
+        (*this)[i]->Set_Accessed(accessed[i]);
+  }
+  else
+  {
+    m_skip_disabled = true;
+  }
+
+  return false;
+}
+
+// ---------------------------------------------------------------------------
+
+void Rule_List::Undo_Action_With_Fork()
+{
+  if (!m_action_live)
+    return;
+
+#ifdef ACTION_TRACE
+  cerr << "ACT'N: " << Utility::indent << "Undoing " <<
+    Utility::readable_type_name(typeid(*this)) << " by ending its process\n";
+#endif // ACTION_TRACE
+  Checkpoint::Exit_Child(Checkpoint::ACTION_UNDONE);
 }
 
 // ---------------------------------------------------------------------------

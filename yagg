@@ -16,6 +16,7 @@ use Cwd;
 use Getopt::Std;
 use File::Temp;
 use File::Path;
+use File::Basename;
 
 our $VERSION = '1.4100';
 
@@ -182,7 +183,7 @@ sub Check_Help_Or_Usage
 sub usage
 {
 <<EOF;
-usage: $0 [--help|--version] [-X] [-dfm]
+usage: $0 [--help|--version] [-X] [-dfFm]
   [-o <output directory>] [-u <input user code directory>]
   [-C "<compiler flags>"] [-L "<linker flags>"]
   [-M "<make arguments>"] [-r <length> [-n <count>]]
@@ -191,6 +192,7 @@ usage: $0 [--help|--version] [-X] [-dfm]
 -C Set compiler flags (default is "-Wall -pedantic -O3")
 -d Enable debug output to STDERR
 -f Overwrite existing files in the output directory
+-F Fork before every action, ignoring %pure and unaction blocks
 -L Set linker flags (default is "")
 -m Run "make" in the output directory after code generation
 -M Provide extra arguments to "make"
@@ -216,7 +218,7 @@ sub Get_Options_And_Arguments
   print usage() and exit(0) if grep { /^--help$/ } @ARGV;
   print "$VERSION\n" and exit(0) if grep { /^--version$/ } @ARGV;
 
-  my @valid_options = qw( C d f L m M n o r u X );
+  my @valid_options = qw( C d f F L m M n o r u X );
 
   # Initialize all options to zero.
   map { $opts{$_} = 0; } @valid_options;
@@ -1249,6 +1251,10 @@ sub Generate_Nonterminals
 
   dprint "Generating nonterminals";
 
+  # Each production that forks gets a number, so that the generator can count
+  # its forks
+  my $production_index = 0;
+
   foreach my $nonterminal (@{$grammar->{'NONTERMINALS'}})
   {
     my @productions = ();
@@ -1264,12 +1270,27 @@ sub Generate_Nonterminals
               $rule->[3][1], $rule->[1], $grammar->{'RETURN_TYPES'},
               $grammar->{'TERMINALS'}, $grammar_filename, $terminal_data),
             'action line' => $rule->[3][1],
-            'unaction code' => Generate_Action_Code($nonterminal, $rule->[3][2],
+            'unaction code' => $opts{'F'} ? undef :
+              Generate_Action_Code($nonterminal, $rule->[3][2],
               $rule->[3][1], $rule->[1], $grammar->{'RETURN_TYPES'},
               $grammar->{'TERMINALS'}, $grammar_filename, $terminal_data),
             'unaction line' => $rule->[3][3],
             'length constraint' => shift @length_constraints,
           };
+
+        # An action with side effects needs a way to be undone. Without an
+        # unaction block, the generator forks before running it, unless the
+        # user said with %pure that it changes nothing but $$. -F ignores
+        # both, so that users can check them and measure what they save.
+        if (defined $rule->[3][0] && $rule->[3][0] !~ /^\s*$/ &&
+            ($opts{'F'} || !defined $rule->[3][2] && !$rule->[3][4]))
+        {
+          $productions[-1]{'needs fork'} = 1;
+          $productions[-1]{'production index'} = $production_index++;
+          $productions[-1]{'description'} =
+            Describe_Production($grammar_filename, $rule->[3][1],
+              $nonterminal, $rule->[1]);
+        }
       }
     }
 
@@ -1304,6 +1325,27 @@ sub Generate_Nonterminals
     Write_Nonterminal_Implementation_File($tempdir,$nonterminal,\@productions,
       $grammar,$nonterminal_type,$return_type);
   }
+}
+
+# --------------------------------------------------------------------------
+
+# Describe a production for the generator's fork report, as a C string
+# literal's contents, e.g. grammar.yg:12 (expr: expr "+" term)
+
+sub Describe_Production
+{
+  my $grammar_filename = shift;
+  my $line_number = shift;
+  my $nonterminal = shift;
+  my @rules = @{ shift @_ };
+
+  my $description = basename($grammar_filename) . ":$line_number" .
+    " ($nonterminal: " . join(' ', @rules) . ')';
+
+  $description =~ s/([\\"])/\\$1/g;
+  $description =~ s/[^ -~]/?/g;
+
+  return $description;
 }
 
 # --------------------------------------------------------------------------
@@ -2080,9 +2122,11 @@ context-sensitive checks in order to limit the generated strings. The LEX-like
 I<terminal generator> file provides specifications that instruct the
 program how to generate strings for terminals in the grammar.
 
-If the programmer already has a YACC or Bison parser file, he or she only
-needs to add "unaction" blocks to allow the recursive generator to undo the
-side effects of the action blocks. If the programmer already has a LEX or FLEX
+If the programmer already has a YACC or Bison parser file, it can be used
+as is: the generator undoes the side effects of action blocks itself, by
+running them in forked processes. Marking actions that have no side effects
+with C<%pure>, or adding "unaction" blocks that undo the side effects, makes
+the generator faster. If the programmer already has a LEX or FLEX
 lexer input file, he or she only needs to remove extraneous code and replace
 any regular expressions with one of the terminal generator specifications.
 
@@ -2132,6 +2176,13 @@ Delete the contents of the output directory before generating. By default, new
 files overwrite old files if they are different. (Non-generated files that
 exist in the output directory are not removed, so that any compiler
 intermediate files can be reuse.)
+
+=item B<-F>
+
+Fork before every action that has code, ignoring C<%pure> and unaction blocks.
+Use it to check that your C<%pure> marks and unaction blocks are right, since
+the generator should then produce exactly the same strings, only more slowly.
+It also shows how much time they save. See L</Language Grammar File>.
 
 =item B<-L "linker flags">
 
@@ -2221,10 +2272,10 @@ L<yagg::Tutorial> for more discussion.
 
 The language grammar file syntax is based on that of YACC.
 B<yagg> should be able to process your F<.y> file unchanged.
-(Please report a bug if it can not.) Then for any actions that have
-side-effects, you will need to add "unaction" blocks to reverse those side
-effects (described in more detail shortly). Otherwise, you should not have to
-make any other changes to the file.
+(Please report a bug if it can not.) To make the generator faster, you can
+then mark actions that have no side effects with C<%pure>, and add "unaction"
+blocks to reverse the side effects of the others (described in more detail
+shortly).
 
 A couple of things must be kept in mind. First, make very sure that your code
 does not contain memory leaks. While you may not notice them for a single
@@ -2232,10 +2283,92 @@ execution of a parser, the generator will run your action code many times, in
 which case memory leaks will accrue. (Valgrind on Linux is a good leak
 checker.)
 
-If your grammar actions have side effects, you B<must> provide an unaction
-block that will reverse the side effects. This is because the generator needs
-to be able to backtrack in its search, and can't figure out how to undo your
-changes automatically. An example rule with an unaction block follows:
+The generator backtracks in its search, so it needs to undo the effects of
+an action block after running it. Changes to C<$$> are handled automatically.
+For anything else, such as changes to global variables, there are three
+choices for each production:
+
+=over
+
+=item *
+
+Do nothing. Before running the action, the generator forks. The child process
+runs the action and carries on generating strings. When the generator needs
+to undo the action, the child process exits, and the parent carries on with
+its memory as it was before the action ran. This always works, but forking
+costs much more than running a typical action. Output printed by the child
+process is kept, but anything it changes in memory is lost when it exits.
+That includes changes made by your own code, such as a string counter in a
+custom F<generate.cc>. (The default F<generate.cc> counts strings for B<-n>
+with C<Checkpoint::Count_String()>, which keeps the count in memory shared by
+all the processes.) (Only one process runs at a time; the others wait.
+There is one waiting process for each action in effect for the current
+string.)
+
+=item *
+
+Mark the production C<%pure> if its action changes nothing but C<$$>, so that
+the generator runs the action without forking. Put C<%pure> after the action
+block (or anywhere in the rule, like C<%prec>):
+
+  expression : expression "+" term { $$ = $1 + $3; } %pure ;
+
+Be careful: if a C<%pure> action does have side effects, nothing undoes them,
+and the generator will quietly produce the wrong strings.
+
+=item *
+
+Provide an unaction block that reverses the side effects, as described below.
+The generator then runs both blocks without forking.
+
+=back
+
+When forking took more than 10% of the run time, and more than a second, the
+generator reports at exit how long forking took and which productions forked
+most, so that you know which ones to mark C<%pure> or give unaction blocks.
+Set the environment variable YAGG_FORK_REPORT to 1 to always see the report,
+or to 0 to never see it. The report is also printed if you interrupt the
+generator with Ctrl-C.
+
+To check your C<%pure> marks and unaction blocks, run B<yagg> with B<-F>,
+which ignores them, and compare the strings with those of a normal run. They
+should be the same. Comparing the run times shows what the marks and blocks
+save. For example, here is the fault tree example in F<examples/fault_trees>,
+generating the 68 fault trees of length 15 with B<-F> on Linux (about 0.4 ms
+for each fork):
+
+  yagg generator: forking for action blocks took about 85% of the run time (75.59 s of 89.33 s, 201962 forks, at most 21 at once).
+  yagg generator: productions that forked most:
+    fault_tree.yg:304 (identifier_nonterminal: IDENTIFIER): 53220 forks (0 failed), about 20% of the run time
+    fault_tree.yg:394 (identifier_list: identifier_list identifier_nonterminal): 38675 forks (15088 failed), about 15% of the run time
+    fault_tree.yg:132 (eof: END_OF_FILE): 22004 forks (21936 failed), about 10% of the run time
+    fault_tree.yg:169 (node_list: node): 21495 forks (0 failed), about 10% of the run time
+    fault_tree.yg:201 (gate: identifier_nonterminal gate_type_and_parameter_specifier identifier_list SEMICOLON): 21900 forks (4572 failed), about 9% of the run time
+  yagg generator: to avoid forking, mark a production %pure if its action only changes $$, or give it an unaction block.
+
+=over
+
+=item *
+
+With nothing optimized (B<-F>), the run takes about 90 seconds.
+
+=item *
+
+Optimizing just the five productions in the report takes it to about 16
+seconds: the first four only change C<$$> and get C<%pure>, and the gate
+production gets an unaction block. The new report then names the next
+productions to look at.
+
+=item *
+
+With every action that only changes C<$$> marked C<%pure>, and unaction
+blocks for the six productions that change the fault tree, the run takes
+0.16 seconds, over 500 times faster. Two actions that set global variables
+still fork, but they run rarely.
+
+=back
+
+An example rule with an unaction block follows:
 
   // nonterminal and rule_1 have a return type of string*
   nonterminal : rule_1 "constant string"

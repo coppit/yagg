@@ -7,8 +7,6 @@ Generator TODOs:
 - Implement the optimization used by Khorat: When doing the incrementing
 	following a failed action block, increment until one of the values accessed
 	by the action block is incremented.
-- Mark Morgan suggested using fork() to checkpoint state, so that unaction
-  blocks are not necessary. Performance penalty?
 - Detect ambiguous grammars, either during generation or at runtime. This is
   important in order to avoid generating the same string twice.
 - Handle precedence

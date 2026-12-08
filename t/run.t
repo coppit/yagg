@@ -26,6 +26,18 @@ my %tests = (
     ['skip_after_success','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/skipped_unaction.yg" =>
     ['skipped_unaction','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/side_effects.yg" =>
+    ['side_effects','none'],
+  "yagg -r 3 -n 2 -o $TEMPDIR/output t/grammars/side_effects.yg" =>
+    ['side_effects_limited','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/pure.yg" =>
+    ['pure','none'],
+  # -F ignores %pure and unaction blocks, so the result must not change when
+  # they are correct, and must change to the right one when %pure is wrong.
+  "yagg -F -r 3 -o $TEMPDIR/output t/grammars/pure.yg" =>
+    ['side_effects','none'],
+  "yagg -F -r 3 -o $TEMPDIR/output t/grammars/skipped_unaction.yg" =>
+    ['skipped_unaction','none'],
 );
 
 my %expected_errors = (

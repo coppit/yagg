@@ -45,6 +45,17 @@ void Exit_Child(Outcome in_outcome, const bool *in_accessed = 0,
 // flags. Returns how many flags were copied.
 unsigned int Get_Child_Accessed(bool *out_accessed, unsigned int in_max);
 
+// Count a printed string, and return how many have been printed in all.
+// Ordinary variables can't count them: a forked process's changes are lost
+// when it exits.
+unsigned long Count_String();
+
+// Stop generating before the search is over, such as after the number of
+// strings asked for with -n. In a forked process this ends the whole chain,
+// and the original process exits normally. In the original process it
+// returns.
+void Finish_Early();
+
 // The number of actions in effect in this process, which is the depth of
 // the process chain below the original process.
 unsigned int Depth();

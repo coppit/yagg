@@ -2289,7 +2289,9 @@ its memory as it was before the action ran. This always works, but forking
 costs much more than running a typical action. Output printed by the child
 process is kept, but anything it changes in memory is lost when it exits.
 That includes changes made by your own code, such as a string counter in a
-custom F<generate.cc>. (Only one process runs at a time; the others wait.
+custom F<generate.cc>. (The default F<generate.cc> counts strings for B<-n>
+with C<Checkpoint::Count_String()>, which keeps the count in memory shared by
+all the processes.) (Only one process runs at a time; the others wait.
 There is one waiting process for each action in effect for the current
 string.)
 

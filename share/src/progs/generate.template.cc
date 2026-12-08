@@ -2,6 +2,7 @@
 #include <sstream>
 #include <map>
 #include <string>
+#include "generator/checkpoint/checkpoint.h"
 [[[
 foreach my $rule (@{$grammar->{'NONTERMINALS'}})
 {
@@ -130,6 +131,7 @@ foreach my $rule (@{$grammar->{'TERMINALS'}})
 
   cout << "Generating strings..." << endl;
 
+  // Counted in memory shared with any forked processes
   unsigned long strings_printed = 0;
 
   while((maximum_strings == 0 || strings_printed < maximum_strings) &&
@@ -139,8 +141,13 @@ foreach my $rule (@{$grammar->{'TERMINALS'}})
     Print_Strings(cerr,name_to_rule[chosen_rule]);
 #endif // SHORT_RULE_TRACE
     Print_Strings(cout,name_to_rule[chosen_rule]);
-    strings_printed++;
+    strings_printed = Checkpoint::Count_String();
   }
+
+  // When -n stops the search early, this may be a forked process. End them
+  // all.
+  if (maximum_strings != 0 && strings_printed >= maximum_strings)
+    Checkpoint::Finish_Early();
 
   map<string, Rule*>::iterator a_rule;
   for (a_rule = name_to_rule.begin(); a_rule != name_to_rule.end(); a_rule++)

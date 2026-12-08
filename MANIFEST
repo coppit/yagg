@@ -100,6 +100,7 @@ t/results/left_recursion_limited
 t/results/none
 t/results/pure
 t/results/side_effects
+t/results/side_effects_limited
 t/results/skip_after_success
 t/results/skipped_unaction
 

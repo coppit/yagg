@@ -44,6 +44,8 @@ const int EXIT_ACTION_FAILED = 100;
 const int EXIT_ACTION_UNDONE = 101;
 // Something went wrong further down the chain and has already been reported
 const int EXIT_ERROR_REPORTED = 102;
+// Generation stopped early on purpose; the whole chain should end
+const int EXIT_FINISHED_EARLY = 103;
 
 const unsigned int MAX_PRODUCTIONS = 4096;
 const unsigned int MAX_ACCESSED = 256;
@@ -61,6 +63,7 @@ struct Production_Stats
 // Kept in memory that every process in the chain shares
 struct Shared_Data
 {
+  unsigned long strings;
   unsigned long forks;
   double overhead;
   unsigned int max_depth;
@@ -74,6 +77,8 @@ struct Shared_Data
 };
 
 Shared_Data *shared = NULL;
+// Strings counted before the shared memory was set up
+unsigned long strings_before_forking = 0;
 pid_t original_pid = 0;
 unsigned int depth = 0;
 bool suppress_report = false;
@@ -179,6 +184,7 @@ void Initialize()
 
   shared = static_cast<Shared_Data*>(memory);
   memset(shared, 0, sizeof(Shared_Data));
+  shared->strings = strings_before_forking;
 
   original_pid = getpid();
 
@@ -339,6 +345,15 @@ bool Checkpoint::Fork(unsigned int in_production, const char *in_description,
   if (code == EXIT_ERROR_REPORTED)
     Fail(NULL);
 
+  if (code == EXIT_FINISHED_EARLY)
+  {
+    if (getpid() == original_pid)
+      exit(0);
+
+    Flush_Output();
+    _exit(EXIT_FINISHED_EARLY);
+  }
+
   char message[200];
   snprintf(message, sizeof(message),
     "a generator process exited unexpectedly with status %d. Did an action "
@@ -384,6 +399,28 @@ unsigned int Checkpoint::Get_Child_Accessed(bool *out_accessed,
     out_accessed[i] = shared->accessed[i];
 
   return count;
+}
+
+// ---------------------------------------------------------------------------
+
+unsigned long Checkpoint::Count_String()
+{
+  if (shared == NULL)
+    return ++strings_before_forking;
+
+  return ++shared->strings;
+}
+
+// ---------------------------------------------------------------------------
+
+void Checkpoint::Finish_Early()
+{
+  if (shared == NULL || getpid() == original_pid)
+    return;
+
+  Flush_Output();
+  shared->exit_time = Now();
+  _exit(EXIT_FINISHED_EARLY);
 }
 
 // ---------------------------------------------------------------------------

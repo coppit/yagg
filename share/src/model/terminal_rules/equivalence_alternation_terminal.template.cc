@@ -14,20 +14,44 @@ using namespace std;
 
 // ---------------------------------------------------------------------------
 
+map<unsigned int, unsigned int> [[[$terminal]]]::counts;
+
+// ---------------------------------------------------------------------------
+
+void [[[$terminal]]]::Release_Claim()
+{
+  if (m_claimed == 0)
+    return;
+
+  if (counts[m_claimed] == 1)
+    counts.erase(m_claimed);
+  else
+    counts[m_claimed]--;
+
+  m_claimed = 0;
+}
+
+// ---------------------------------------------------------------------------
+
+// Resetting starts the values again from the first, so give up the value
+// this instance holds. Otherwise it would stay in counts, letting other
+// instances use values that should not be available yet.
+
+void [[[$terminal]]]::Reset_String()
+{
+  Release_Claim();
+
+  Terminal_Rule::Reset_String();
+}
+
+// ---------------------------------------------------------------------------
+
 const bool [[[$terminal]]]::Check_For_String()
 {
   if (!Is_Valid())
     return false;
 
-  static map<unsigned int, unsigned int> counts;
-
-  if (counts.find(m_string_count) != counts.end())
-  {
-    if (counts[m_string_count] == 1)
-      counts.erase(m_string_count);
-    else
-      counts[m_string_count]--;
-  }
+  Release_Claim();
 
   m_string_count++;
 
@@ -35,6 +59,7 @@ const bool [[[$terminal]]]::Check_For_String()
     return false;
 
   counts[m_string_count]++;
+  m_claimed = m_string_count;
 
   switch (m_string_count)
   {

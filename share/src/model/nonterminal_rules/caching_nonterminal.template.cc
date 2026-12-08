@@ -335,10 +335,10 @@ const bool [[[$nonterminal]]]::Check_For_String()
         "--> NONTERMINAL NOT VALID [Caching generated strings]" << endl;
 #endif // SHORT_RULE_TRACE
 
-      m_generated_cache[m_allowed_length] =
-        m_intermediate_cache[m_allowed_length];
-
-      m_intermediate_cache[m_allowed_length].clear();
+      // Swap rather than copy: the cache can hold millions of strings
+      m_generated_cache[m_allowed_length].swap(
+        m_intermediate_cache[m_allowed_length]);
+      m_intermediate_cache.erase(m_allowed_length);
       m_active_terminals.erase(m_allowed_length);
     }
 

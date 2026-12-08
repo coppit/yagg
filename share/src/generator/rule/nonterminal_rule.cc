@@ -239,6 +239,16 @@ const list<string>& Nonterminal_Rule::Get_String() const
 
 // ---------------------------------------------------------------------------
 
+void Nonterminal_Rule::Append_String(string &out_string,
+  bool &io_need_space) const
+{
+  assert(m_current_rule_list != m_rule_lists.end());
+
+  (*m_current_rule_list)->Append_String(out_string, io_need_space);
+}
+
+// ---------------------------------------------------------------------------
+
 const Rule* Nonterminal_Rule::operator[](const unsigned int in_index) const
 {
   assert(in_index <= (*m_current_rule_list)->size()-1);

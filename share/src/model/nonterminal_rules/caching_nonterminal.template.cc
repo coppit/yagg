@@ -363,3 +363,21 @@ const list<string>& [[[$nonterminal]]]::Get_String() const
 
   return Nonterminal_Rule::Get_String();
 }
+
+// ---------------------------------------------------------------------------
+
+void [[[$nonterminal]]]::Append_String(string &out_string,
+  bool &io_need_space) const
+{
+#ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
+  // Cached strings are kept as token lists
+  if (m_generated_cache.find(m_allowed_length) != m_generated_cache.end() &&
+      m_using_cache)
+  {
+    Rule::Append_String(out_string, io_need_space);
+    return;
+  }
+#endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
+
+  Nonterminal_Rule::Append_String(out_string, io_need_space);
+}

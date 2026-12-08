@@ -18,6 +18,7 @@ public:
 
   virtual const bool Check_For_String();
   virtual const list<string>& Get_String() const;
+  virtual void Append_String(string &out_string, bool &io_need_space) const;
 
   virtual const Rule* operator[](const unsigned int in_index) const;
 

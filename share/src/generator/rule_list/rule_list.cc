@@ -707,6 +707,20 @@ const list<string>& Rule_List::Get_String()
 
 // ---------------------------------------------------------------------------
 
+void Rule_List::Append_String(string &out_string, bool &io_need_space)
+{
+  if (size() == 0)
+    return;
+
+  assert(Is_Valid());
+
+  const_iterator a_rule;
+  for(a_rule = begin(); a_rule != end(); a_rule++)
+    (*a_rule)->Append_String(out_string, io_need_space);
+}
+
+// ---------------------------------------------------------------------------
+
 const bool Rule_List::Increment_Allocation()
 {
   iterator end_rule = end();

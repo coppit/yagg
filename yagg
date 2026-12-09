@@ -2875,6 +2875,18 @@ It's very recursive, so we can use memoization or other techniques to speed
 things up. There's probably plenty of opportunity to make the generated C++
 code faster. I'm hoping someone with optimization experience can help out.
 
+=item Left recursion slows down the forest
+
+Nonterminals with no actions below them keep their strings as a shared
+forest, and move from one string to the next like an odometer, last rule
+fastest. In a left-recursive rule such as C<list : item | list "," item>,
+the last rule is short, so the generator often moves on to the next
+alternative of a nonterminal, and then rebuilds the whole derivation below
+it. Such grammars gain less from the forest than right-recursive ones:
+F<t/grammars/caching.yg>, whose rules are all left-recursive, ran about 20%
+slower than with the old string cache, while F<examples/hexadecimal> ran
+almost twice as fast.
+
 =item Precedence and associativity are ignored
 
 yagg ignores C<%left>, C<%right>, C<%nonassoc> and C<%prec>. Bison uses them

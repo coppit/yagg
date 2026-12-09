@@ -267,8 +267,13 @@ void [[[$nonterminal]]]::Reset_String()
     m_using_cache = true;
     m_first_cache_string = true;
 
-    // Its string starts over
-    Mark_Changed();
+    // Its string starts over. Rule::Reset_String also makes it valid again:
+    // the same object may have been invalidated at another length, for
+    // example at length 0, before Initialize gave it this one.
+    Rule::Reset_String();
+
+    if (m_cache->ends.empty())
+      Invalidate();
 
     return;
   }

@@ -74,12 +74,14 @@ etc/terminal_parser_grammar.yp
 t/Test/Utils.pm
 
 # Tests
+t/caching.t
 t/compile.t
 t/generate.t
 t/run.t
 
 # Test input files
 t/grammars/cached_reset.yg
+t/grammars/caching.yg
 t/grammars/empty_action.yg
 t/grammars/equivalence_reset.lg
 t/grammars/equivalence_reset.yg

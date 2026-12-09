@@ -184,12 +184,13 @@ sub Check_Help_Or_Usage
 sub usage
 {
 <<EOF;
-usage: $0 [--help|--version] [-X] [-dfFm]
+usage: $0 [--help|--version] [-X] [-cdfFm]
   [-o <output directory>] [-u <input user code directory>]
   [-C "<compiler flags>"] [-L "<linker flags>"]
   [-M "<make arguments>"] [-r <length> [-n <count>]]
   <nonterminal .yg file> [terminal .lg file]
 
+-c Don't cache nonterminals' strings, to check the caching
 -C Set compiler flags (default is "-Wall -pedantic -O3")
 -d Enable debug output to STDERR
 -f Overwrite existing files in the output directory
@@ -219,7 +220,7 @@ sub Get_Options_And_Arguments
   print usage() and exit(0) if grep { /^--help$/ } @ARGV;
   print "$VERSION\n" and exit(0) if grep { /^--version$/ } @ARGV;
 
-  my @valid_options = qw( C d f F L m M n o r u X );
+  my @valid_options = qw( c C d f F L m M n o r u X );
 
   # Initialize all options to zero.
   map { $opts{$_} = 0; } @valid_options;
@@ -1485,7 +1486,10 @@ sub Generate_Nonterminals
     # an action block, that action block may test some context-sensitive
     # condition and call yyerror. In these cases, we can't cache the generated
     # strings. :(
-    if (Has_Equivalence_Terminal($nonterminal,$grammar,$terminal_data) ||
+    # -c turns caching off everywhere, so that users can check that it
+    # doesn't change the strings.
+    if ($opts{'c'} ||
+        Has_Equivalence_Terminal($nonterminal,$grammar,$terminal_data) ||
         Has_Action_Block($nonterminal,$grammar,$terminal_data) ||
         $nonterminal eq $grammar->{'STARTING_RULE'})
     {
@@ -2342,6 +2346,16 @@ section L<"INPUT FILE SYNTAX"> below for details.
 
 This input file is not necessary if you use constant strings exclusively in
 your grammar (i.e. if the grammar has no terminals).
+
+=item B<-c>
+
+Don't cache the strings of any nonterminal. The generator normally keeps
+the strings that a nonterminal generates for each length, when the
+nonterminal has no actions and no equivalence terminals, and replays them
+instead of generating them again. That saves a lot of time, but a bug in it
+would silently change the strings. With B<-c> the generator should produce
+exactly the same strings, only more slowly, so comparing the two checks the
+caching.
 
 =item B<-C "compiler flags">
 

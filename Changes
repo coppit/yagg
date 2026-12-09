@@ -3,8 +3,8 @@ Revision history for yagg
 1.4201  Not Released
   - Faster generation, with far less memory, for grammars with nonterminals
     that have no actions or equivalence terminals below them. hexadecimal at
-    length 6 takes 0.9 s and 3.5 MB instead of 3.7 s and 342 MB, and
-    logical_expressions_simple at length 10 1.0 s instead of 2.9 s.
+    length 6 takes 0.7 s and 3.6 MB instead of 3.7 s and 342 MB, and
+    logical_expressions_simple at length 10 0.6 s instead of 2.9 s.
     Grammars that cache nothing, such as fault_trees, don't change.
     - Such nonterminals no longer cache their strings. Each one builds a
       shared forest instead: for each length, which productions and length
@@ -15,6 +15,10 @@ Revision history for yagg
       gain less (see BUGS).
     - Strings that span the whole length asked for are generated only once,
       so they are no longer held in memory.
+    - The generator looks up the rule to generate once, instead of in a map
+      keyed by its name for every string, which took about a quarter of the
+      time for hexadecimal. This helps every grammar whose strings are
+      cheap to find.
   - yagg -c turns off the caching of nonterminals' strings, so that you can
     check that caching doesn't change them: the generator should produce
     exactly the same strings, only more slowly. t/caching.t does this for

@@ -51,6 +51,13 @@ public:
   // were in the previous string
   static string::size_type First_Changed() { return s_output_first_write; }
 
+  // The length the generator was asked for. A nonterminal of that length
+  // spans the whole string, so its strings are generated only once, and
+  // caching nonterminals don't keep them.
+  static void Set_Requested_Length(const unsigned int in_length)
+    { s_requested_length = in_length; }
+  static unsigned int Requested_Length() { return s_requested_length; }
+
   virtual const Rule* Get_Previous_Rule() const;
 
   virtual const Rule* operator[](const unsigned int in_index) const = 0;
@@ -96,6 +103,8 @@ protected:
   static bool s_output_reusing;
   static bool s_output_rendering;
   static string::size_type s_output_first_write;
+
+  static unsigned int s_requested_length;
 
   // Stop reusing the previous output: truncate it where the new text starts
   static void Begin_Write(string &out_string)

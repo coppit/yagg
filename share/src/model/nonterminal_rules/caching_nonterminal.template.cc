@@ -267,13 +267,27 @@ void [[[$nonterminal]]]::Reset_String()
     m_using_cache = true;
     m_first_cache_string = true;
 
-    // Its string starts over
-    Mark_Changed();
+    // Its string starts over. Rule::Reset_String also makes it valid again:
+    // the same object may have been invalidated at another length, for
+    // example at length 0, before Initialize gave it this one.
+    Rule::Reset_String();
+
+    if (m_cache->ends.empty())
+      Invalidate();
 
     return;
   }
 
   m_using_cache = false;
+
+  // Strings that span the whole requested length are generated only once,
+  // so caching them would only hold them all in memory. For hexadecimal.yg
+  // at length 6 that was 335 MB.
+  if (m_allowed_length == Requested_Length())
+  {
+    Nonterminal_Rule::Reset_String();
+    return;
+  }
 
   // Since Reset_String will be called for each terminal of this kind, the
   // last one will be the one that will be incremented first.
@@ -328,8 +342,11 @@ const bool [[[$nonterminal]]]::Check_For_String()
     }
   }
 
-  if (m_active_terminals[m_allowed_length].size() > 0 &&
-      m_active_terminals[m_allowed_length].back() == this)
+  map<const unsigned int, searchable_list< [[[$nonterminal]]]* > >::iterator
+    active = m_active_terminals.find(m_allowed_length);
+
+  if (active != m_active_terminals.end() && active->second.size() > 0 &&
+      active->second.back() == this)
   {
     const bool more_strings = Nonterminal_Rule::Check_For_String();
 

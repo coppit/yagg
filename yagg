@@ -1484,8 +1484,12 @@ sub Generate_Nonterminals
     # on the previous rules. Similarly, if any sub-rule of the nonterminal has
     # an action block, that action block may test some context-sensitive
     # condition and call yyerror. In these cases, we can't cache the generated
-    # strings. :(
+    # strings. :( A nonterminal with a return type isn't cached either: an
+    # action can read its value, which a string from the cache doesn't have.
+    # (With no actions below it, the value is never set, so caching it
+    # would save little.)
     if (Has_Equivalence_Terminal($nonterminal,$grammar,$terminal_data) ||
+        defined $grammar->{'RETURN_TYPES'}{$nonterminal} ||
         Has_Action_Block($nonterminal,$grammar,$terminal_data) ||
         $nonterminal eq $grammar->{'STARTING_RULE'})
     {

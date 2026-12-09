@@ -1,6 +1,20 @@
 Revision history for yagg
 
 1.4201  Not Released
+  - Caching nonterminals no longer cache strings that span the whole length
+    asked for. Those are generated only once, so the cache only held them in
+    memory. hexadecimal at length 6 now takes 2.7 s and 25 MB instead of
+    3.7 s and 342 MB. Grammars that cache nothing, such as fault_trees,
+    don't change.
+  - Fix missing strings when a nonterminal that isn't cached, because it has
+    an action, contains one that is. Once the cached one had been tried at
+    a length with no strings, such as 0, it stayed invalid after being reset
+    from its cache, so the strings after the first change of an earlier
+    token were lost. For items : item { ; } %pure | item items { ; } %pure
+    with item : '1' | '2', length 3 gave only the 4 strings starting with 1.
+  - Fix a crash when an action reads the value of a nonterminal that has a
+    return type but no actions below it, once that nonterminal's strings
+    came from its cache. Such nonterminals are no longer cached.
   - Fix the generated makefile's messages starting with "-n" on systems whose
     /bin/sh echo doesn't take -n, such as macOS, and its dependency files for
     lex and yacc sources starting with "-e" where echo doesn't take -e (Debian

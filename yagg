@@ -1911,6 +1911,8 @@ END_CODE
 
   $code .= <<"END_CODE";
 
+  Forest::Finish(*node);
+
   if (Forest::Leave(frame))
     nodes[in_length] = node;
 
@@ -2882,10 +2884,10 @@ forest, and move from one string to the next like an odometer, last rule
 fastest. In a left-recursive rule such as C<list : item | list "," item>,
 the last rule is short, so the generator often moves on to the next
 alternative of a nonterminal, and then rebuilds the whole derivation below
-it. Such grammars gain less from the forest than right-recursive ones:
-F<t/grammars/caching.yg>, whose rules are all left-recursive, ran about 20%
-slower than with the old string cache, while F<examples/hexadecimal> ran
-almost twice as fast.
+it. Such grammars gain less from the forest than right-recursive ones. A
+nonterminal whose alternatives are each one terminal, such as C<item : "a" |
+"b">, is kept as one list of tokens, which avoids the rebuild when it is the
+last rule, but deeper nonterminals in that position still cost one.
 
 =item Precedence and associativity are ignored
 

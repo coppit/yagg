@@ -8,8 +8,9 @@ Revision history for yagg
     at each node, written out from the forest, so nothing is stored and
     nothing is searched for. Since nothing is stored, the start rule and
     strings of the whole length are cached this way too. hexadecimal at
-    length 6 takes 1.0 s and 3.7 MB instead of 1.8 s and 26 MB,
-    logical_expressions_simple at length 10 1.2 s instead of 2.9 s.
+    length 6 takes 0.9 s and 3.5 MB instead of 1.7 s and 26 MB, and
+    logical_expressions_simple at length 10 1.0 s instead of 2.9 s.
+    Left-recursive grammars gain less (see BUGS).
     Grammars that cache nothing, such as fault_trees, don't change.
   - yagg -c turns off the caching of nonterminals' strings, so that you can
     check that caching doesn't change them: the generator should produce

@@ -66,6 +66,11 @@ public:
   // forest is Empty() here, and Leave mustn't be called.
   static bool Enter(const type_index &in_type, const unsigned int in_length,
     Frame &out_frame);
+  // Finish a nonterminal's node. One whose alternatives are each a single
+  // terminal, such as digit : NUMBER | LETTER, becomes one terminal node
+  // with all their tokens, which the cursor moves through in one step.
+  static void Finish(Forest_Node &io_node);
+
   // Whether the node just built can be kept and reused
   static bool Leave(const Frame &in_frame);
 

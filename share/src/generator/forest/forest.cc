@@ -73,6 +73,35 @@ bool Forest::Leave(const Frame &in_frame)
 
 // ---------------------------------------------------------------------------
 
+void Forest::Finish(Forest_Node &io_node)
+{
+  if (io_node.alternatives.empty())
+    return;
+
+  for (vector<Forest_Node::Alternative>::const_iterator an_alternative =
+         io_node.alternatives.begin();
+       an_alternative != io_node.alternatives.end(); an_alternative++)
+    if (an_alternative->children.size() != 1 ||
+        !an_alternative->children[0]->is_terminal)
+      return;
+
+  vector<string> tokens;
+  for (vector<Forest_Node::Alternative>::const_iterator an_alternative =
+         io_node.alternatives.begin();
+       an_alternative != io_node.alternatives.end(); an_alternative++)
+  {
+    const vector<string> &child_tokens =
+      an_alternative->children[0]->tokens;
+    tokens.insert(tokens.end(), child_tokens.begin(), child_tokens.end());
+  }
+
+  io_node.alternatives.clear();
+  io_node.tokens.swap(tokens);
+  io_node.is_terminal = true;
+}
+
+// ---------------------------------------------------------------------------
+
 const Forest_Node* Forest::Empty()
 {
   static Forest_Node empty;

@@ -12,6 +12,9 @@ Revision history for yagg
     from its cache, so the strings after the first change of an earlier
     token were lost. For items : item { ; } %pure | item items { ; } %pure
     with item : '1' | '2', length 3 gave only the 4 strings starting with 1.
+  - Fix a crash when an action reads the value of a nonterminal that has a
+    return type but no actions below it, once that nonterminal's strings
+    came from its cache. Such nonterminals are no longer cached.
   - Fix the generated makefile's messages starting with "-n" on systems whose
     /bin/sh echo doesn't take -n, such as macOS, and its dependency files for
     lex and yacc sources starting with "-e" where echo doesn't take -e (Debian

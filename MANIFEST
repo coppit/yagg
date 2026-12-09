@@ -81,6 +81,7 @@ t/run.t
 
 # Test input files
 t/grammars/cached_reset.yg
+t/grammars/cached_value.yg
 t/grammars/caching.yg
 t/grammars/empty_action.yg
 t/grammars/equivalence_reset.lg
@@ -96,6 +97,7 @@ t/grammars/skipped_unaction.yg
 
 # Test output files
 t/results/cached_reset
+t/results/cached_value
 t/results/empty_action
 t/results/equivalence_reset
 t/results/infinite_loop

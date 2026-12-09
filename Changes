@@ -1,6 +1,11 @@
 Revision history for yagg
 
 1.4201  Not Released
+  - Caching nonterminals no longer cache strings that span the whole length
+    asked for. Those are generated only once, so the cache only held them in
+    memory. hexadecimal at length 6 now takes 2.7 s and 25 MB instead of
+    3.7 s and 342 MB. Grammars that cache nothing, such as fault_trees,
+    don't change.
   - Fix missing strings when a nonterminal that isn't cached, because it has
     an action, contains one that is. Once the cached one had been tried at
     a length with no strings, such as 0, it stayed invalid after being reset

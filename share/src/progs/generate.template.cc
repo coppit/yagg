@@ -153,6 +153,7 @@ foreach my $rule (@{$grammar->{'TERMINALS'}})
 
   cout << "Initializing grammar..." << endl;
 
+  Rule::Set_Requested_Length(allowed_length);
   name_to_rule[chosen_rule]->Initialize(allowed_length);
 
   cout << "Generating strings..." << endl;

@@ -288,17 +288,22 @@ const bool [[[$nonterminal]]]::Check_For_String()
   if (!Rule::Check_For_String() || m_exhausted)
     return false;
 
-  Mark_Changed();
-
   if (m_first_string)
   {
+    Mark_Changed();
     m_first_string = false;
     return true;
   }
 
   if (m_cursor.Next())
+  {
+    // Consecutive strings usually differ only near the end, so the next
+    // Render can reuse the start of this one
+    Mark_Changed_After(m_cursor.Unchanged_Bytes());
     return true;
+  }
 
+  Mark_Changed();
   m_exhausted = true;
   return false;
 #endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
@@ -311,7 +316,12 @@ const bool [[[$nonterminal]]]::Check_For_String()
 void [[[$nonterminal]]]::Append_Tokens(string &out_string) const
 {
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-  m_cursor.Append_Tokens(out_string);
+  // While rendering, keep the start that hasn't changed since last time
+  if (m_cursor.Unchanged_Bytes() > 0 &&
+      Reuse_Output(m_cursor.Unchanged_Bytes()) > 0)
+    m_cursor.Append_Changed_Tokens(out_string);
+  else
+    m_cursor.Append_Tokens(out_string);
   return;
 #endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
 

@@ -139,7 +139,7 @@ const Forest_Node* Terminal_Forest(const unsigned int in_length)
 class Forest_Cursor
 {
 public:
-  Forest_Cursor() {}
+  Forest_Cursor() : m_first_changed(0), m_total_bytes(0) {}
 
   // Start at the first string of the node, which must have some
   void Reset(const Forest_Node *in_node);
@@ -148,6 +148,17 @@ public:
   bool Next();
 
   void Append_Tokens(string &out_string) const;
+  // Append only the tokens that the last Next() changed, and those after
+  // them: the ones before them take Unchanged_Bytes()
+  void Append_Changed_Tokens(string &out_string) const;
+
+  // How many bytes of tokens, as Append_Tokens writes them, are the same
+  // as before the last Next()
+  string::size_type Unchanged_Bytes() const
+  {
+    return m_first_changed < m_entries.size() ?
+      m_entries[m_first_changed].offset : m_total_bytes;
+  }
 
 private:
   struct Entry
@@ -155,18 +166,28 @@ private:
     const Forest_Node *node;
     // The alternative, or the token of a terminal
     unsigned int choice;
-    // How many entries this node's derivation takes, itself included
-    unsigned int size;
+    // How far below the cursor's node it is
+    unsigned int depth;
+    // Where its tokens start in what Append_Tokens writes
+    string::size_type offset;
   };
 
   vector<Entry> m_entries;
+  // The first entry that the last Next() changed
+  unsigned int m_first_changed;
+  string::size_type m_total_bytes;
+
+  // Recompute the offsets from the first changed entry on
+  void Update_Offsets();
   // Scratch space, kept to avoid allocating
-  vector<unsigned int> m_child_starts;
   vector<Entry> m_rebuilt;
 
-  bool Advance(const unsigned int in_position);
-  void Choose(const unsigned int in_position, const unsigned int in_choice);
-  static void Append_First(const Forest_Node *in_node, vector<Entry> &out);
+  vector<Entry>::size_type Derivation_End(
+    const vector<Entry>::size_type in_position) const;
+  void Choose(const vector<Entry>::size_type in_position,
+    const unsigned int in_choice);
+  static void Append_First(const Forest_Node *in_node,
+    const unsigned int in_depth, vector<Entry> &out);
 };
 
 #endif // FOREST_H

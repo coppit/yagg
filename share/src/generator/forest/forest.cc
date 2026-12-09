@@ -191,14 +191,13 @@ unsigned long Forest::Alternative_Count()
 // ---------------------------------------------------------------------------
 
 void Forest_Cursor::Append_First(const Forest_Node *in_node,
-  vector<Entry> &out)
+  const unsigned int in_depth, vector<Entry> &out)
 {
-  const vector<Entry>::size_type position = out.size();
-
   Entry entry;
   entry.node = in_node;
   entry.choice = 0;
-  entry.size = 1;
+  entry.depth = in_depth;
+  entry.offset = 0;
   out.push_back(entry);
 
   if (in_node->is_terminal)
@@ -209,9 +208,7 @@ void Forest_Cursor::Append_First(const Forest_Node *in_node,
 
   for (vector<const Forest_Node*>::const_iterator a_child = children.begin();
        a_child != children.end(); a_child++)
-    Append_First(*a_child, out);
-
-  out[position].size = out.size() - position;
+    Append_First(*a_child, in_depth + 1, out);
 }
 
 // ---------------------------------------------------------------------------
@@ -221,26 +218,109 @@ void Forest_Cursor::Reset(const Forest_Node *in_node)
   assert(in_node->count > 0);
 
   m_entries.clear();
-  Append_First(in_node, m_entries);
+  Append_First(in_node, 0, m_entries);
+  m_first_changed = 0;
+  Update_Offsets();
 }
 
 // ---------------------------------------------------------------------------
+
+// The next string is the next derivation in odometer order: the last rule
+// of a production moves fastest. In preorder, that means trying each entry
+// from the last one back: a terminal moves on to its next token, and a node
+// to its next alternative once everything below it has gone back to its
+// first. Everything after the entry that moves is back at its first.
 
 bool Forest_Cursor::Next()
 {
-  return Advance(0);
+  for (vector<Entry>::size_type i = m_entries.size(); i > 0; i--)
+  {
+    Entry &entry = m_entries[i - 1];
+    const Forest_Node *node = entry.node;
+
+    if (node->is_terminal)
+    {
+      if (entry.choice + 1 < node->tokens.size())
+      {
+        entry.choice++;
+        m_first_changed = i - 1;
+        Update_Offsets();
+        return true;
+      }
+
+      entry.choice = 0;
+      continue;
+    }
+
+    if (entry.choice + 1 < node->alternatives.size())
+    {
+      Choose(i - 1, entry.choice + 1);
+      m_first_changed = i;
+      Update_Offsets();
+      return true;
+    }
+
+    if (entry.choice != 0)
+      Choose(i - 1, 0);
+  }
+
+  // Back at the first string
+  m_first_changed = 0;
+  Update_Offsets();
+  return false;
 }
 
 // ---------------------------------------------------------------------------
 
-// Replace the derivation at in_position with the first one of the given
+vector<Forest_Cursor::Entry>::size_type Forest_Cursor::Derivation_End(
+  const vector<Entry>::size_type in_position) const
+{
+  const unsigned int depth = m_entries[in_position].depth;
+
+  vector<Entry>::size_type end = in_position + 1;
+  while (end < m_entries.size() && m_entries[end].depth > depth)
+    end++;
+
+  return end;
+}
+
+// ---------------------------------------------------------------------------
+
+void Forest_Cursor::Update_Offsets()
+{
+  string::size_type offset = 0;
+
+  if (m_first_changed > 0 && m_first_changed <= m_entries.size())
+  {
+    const Entry &previous = m_entries[m_first_changed - 1];
+    offset = previous.offset;
+    if (previous.node->is_terminal)
+      offset += previous.node->tokens[previous.choice].size() + 1;
+  }
+
+  for (vector<Entry>::size_type i = m_first_changed; i < m_entries.size(); i++)
+  {
+    Entry &entry = m_entries[i];
+    entry.offset = offset;
+    if (entry.node->is_terminal)
+      offset += entry.node->tokens[entry.choice].size() + 1;
+  }
+
+  m_total_bytes = offset;
+}
+
+// ---------------------------------------------------------------------------
+
+// Replace the derivation below in_position with the first one of the given
 // alternative
 
-void Forest_Cursor::Choose(const unsigned int in_position,
+void Forest_Cursor::Choose(const vector<Entry>::size_type in_position,
   const unsigned int in_choice)
 {
+  const unsigned int depth = m_entries[in_position].depth;
   const Forest_Node *node = m_entries[in_position].node;
-  const unsigned int old_size = m_entries[in_position].size;
+
+  const vector<Entry>::size_type end = Derivation_End(in_position);
 
   m_rebuilt.clear();
 
@@ -248,12 +328,12 @@ void Forest_Cursor::Choose(const unsigned int in_position,
     node->alternatives[in_choice].children;
   for (vector<const Forest_Node*>::const_iterator a_child = children.begin();
        a_child != children.end(); a_child++)
-    Append_First(*a_child, m_rebuilt);
+    Append_First(*a_child, depth + 1, m_rebuilt);
 
   vector<Entry>::iterator first_child = m_entries.begin() + in_position + 1;
-  const unsigned int old_children = old_size - 1;
-  const unsigned int new_children = m_rebuilt.size();
-  const unsigned int common =
+  const vector<Entry>::size_type old_children = end - in_position - 1;
+  const vector<Entry>::size_type new_children = m_rebuilt.size();
+  const vector<Entry>::size_type common =
     old_children < new_children ? old_children : new_children;
 
   copy(m_rebuilt.begin(), m_rebuilt.begin() + common, first_child);
@@ -265,79 +345,6 @@ void Forest_Cursor::Choose(const unsigned int in_position,
     m_entries.erase(first_child + common, first_child + old_children);
 
   m_entries[in_position].choice = in_choice;
-  m_entries[in_position].size = new_children + 1;
-}
-
-// ---------------------------------------------------------------------------
-
-// Move the derivation at in_position on to its next one: the last rule's
-// first, like an odometer. When it has none left, it goes back to its first
-// and returns false. Its size may change either way.
-
-bool Forest_Cursor::Advance(const unsigned int in_position)
-{
-  Entry &entry = m_entries[in_position];
-  const Forest_Node *node = entry.node;
-
-  if (node->is_terminal)
-  {
-    if (entry.choice + 1 < node->tokens.size())
-    {
-      entry.choice++;
-      return true;
-    }
-
-    entry.choice = 0;
-    return false;
-  }
-
-  const unsigned int child_count =
-    node->alternatives[entry.choice].children.size();
-
-  // Where each child's derivation starts. The scratch space is a stack
-  // shared with the levels below.
-  const vector<unsigned int>::size_type base = m_child_starts.size();
-  {
-    unsigned int start = in_position + 1;
-    for (unsigned int i = 0; i < child_count; i++)
-    {
-      m_child_starts.push_back(start);
-      start += m_entries[start].size;
-    }
-  }
-
-  for (unsigned int i = child_count; i > 0; i--)
-  {
-    const unsigned int child = m_child_starts[base + i - 1];
-    const unsigned int old_size = m_entries[child].size;
-
-    const bool advanced = Advance(child);
-
-    // The children after it were already back at their first derivation,
-    // and the ones before it haven't moved
-    m_entries[in_position].size += m_entries[child].size - old_size;
-
-    if (advanced)
-    {
-      m_child_starts.resize(base);
-      return true;
-    }
-  }
-
-  m_child_starts.resize(base);
-
-  const unsigned int choice = m_entries[in_position].choice;
-
-  if (choice + 1 < node->alternatives.size())
-  {
-    Choose(in_position, choice + 1);
-    return true;
-  }
-
-  if (choice != 0)
-    Choose(in_position, 0);
-
-  return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -346,9 +353,19 @@ void Forest_Cursor::Append_Tokens(string &out_string) const
 {
   for (vector<Entry>::const_iterator an_entry = m_entries.begin();
        an_entry != m_entries.end(); an_entry++)
-  {
     if (an_entry->node->is_terminal)
       Rule::Append_Token(an_entry->node->tokens[an_entry->choice],
         out_string);
-  }
+}
+
+// ---------------------------------------------------------------------------
+
+void Forest_Cursor::Append_Changed_Tokens(string &out_string) const
+{
+  for (vector<Entry>::const_iterator an_entry =
+         m_entries.begin() + m_first_changed;
+       an_entry < m_entries.end(); an_entry++)
+    if (an_entry->node->is_terminal)
+      Rule::Append_Token(an_entry->node->tokens[an_entry->choice],
+        out_string);
 }

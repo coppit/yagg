@@ -19,7 +19,7 @@ use File::Path;
 use File::Basename;
 use File::Copy ();
 
-our $VERSION = '1.4200';
+our $VERSION = '1.4300';
 
 # Make unbuffered
 $| = 1;

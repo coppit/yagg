@@ -1,6 +1,6 @@
 Revision history for yagg
 
-1.4201  Not Released
+1.4300  2026-12-09
   - Faster generation, with far less memory, for grammars with nonterminals
     that have no actions or equivalence terminals below them. hexadecimal at
     length 6 takes 0.7 s and 3.6 MB instead of 3.7 s and 342 MB, and

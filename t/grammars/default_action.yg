@@ -1,0 +1,23 @@
+%{
+#include <string>
+using namespace std;
+
+// Productions without an action block get bison's default action $$ = $1,
+// so the values of term and word pass up through exp and phrase unchanged.
+%}
+
+%union {
+  int number;
+  string* text;
+}
+
+%type <number> exp term
+%type <text> phrase word
+
+%%
+top : exp exp phrase
+      { if ($1 + $2 != 3 || *$3 != "ab") yyerror("wrong value"); } %pure ;
+exp : term ;
+term : 'x' { $$ = 1; } %pure | 'y' { $$ = 2; } %pure ;
+phrase : word ;
+word : 'a' { *$$ = "ab"; } %pure | 'b' { *$$ = "b"; } %pure ;

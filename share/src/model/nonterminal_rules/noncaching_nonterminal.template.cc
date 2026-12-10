@@ -153,11 +153,15 @@ EOF
 
     if (defined $return_type)
     {
+      # The default action $$ = $1 of a production without an action block
+      my $value = defined $productions[$i-1]{'default value'} ?
+        $productions[$i-1]{'default value'} : 'dollar_dollar';
+
       $OUT .=<<EOF;
 
   const $return_type Get_Value() const
   {
-    return dollar_dollar;
+    return $value;
   }
 EOF
     }

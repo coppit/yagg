@@ -6,6 +6,13 @@ Revision history for yagg
     std::initializer_list, and pointer, reference, iterator and other
     typedefs of the list class that rule lists are built on. Generated code
     now refers to rule classes as ::name. Found running the ANSI C grammar.
+  - Productions without an action block get bison's default action
+    $$ = $1, when the first symbol has the nonterminal's type. Before, the
+    value of such a nonterminal was left uninitialized (or a newly allocated
+    default value for pointer types). (GitHub #30)
+  - Fix %type, %token and precedence declarations that name several
+    symbols, such as %type <number> exp term: only a single symbol got its
+    type. A %union member written as string *text now gets type string*.
   - Move the TODO items to GitHub issues and remove the TODO file
 
 1.4300  2026-12-09

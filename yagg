@@ -505,7 +505,12 @@ sub Post_Process_Grammar
   {
     while ($union =~ /\s*(.*?)\s+(.*?);\s*$/mg)
     {
-      $unions{$2} = $1;
+      my ($type, $name) = ($1, $2);
+
+      # string *text declares text as a string*
+      $type .= $1 if $name =~ s/^([*\s]+)//;
+
+      $unions{$name} = $type;
     }
   }
 
@@ -516,18 +521,24 @@ sub Post_Process_Grammar
     while ($yapp_grammar->{'OPTIONS'}{'input'} =~
       /\%(?:left|right|nonassoc|type|token)\s*<(.*?)>\s*(.*?)\s*$/mg)
     {
-      if (exists $unions{$1})
+      my ($member, $symbols) = ($1, $2);
+
+      # One declaration can name several symbols: %type <number> exp term
+      foreach my $symbol (split ' ', $symbols)
       {
-        $return_types{$2} = $unions{$1};
-      }
-      elsif ($1 eq 'token')
-      {
-        $return_types{$2} = 'int';
-      }
-      else
-      {
-        warn "Couldn't compute return type for $2. Setting to undef...\n";
-        $return_types{$2} = $1;
+        if (exists $unions{$member})
+        {
+          $return_types{$symbol} = $unions{$member};
+        }
+        elsif ($member eq 'token')
+        {
+          $return_types{$symbol} = 'int';
+        }
+        else
+        {
+          warn "Couldn't compute return type for $symbol. Setting to undef...\n";
+          $return_types{$symbol} = $member;
+        }
       }
     }
 
@@ -1456,6 +1467,21 @@ sub Generate_Nonterminals
             'unaction line' => $rule->[3][3],
             'length constraint' => shift @length_constraints,
           };
+
+        # Like bison, a production with no action block passes up the value
+        # of its first symbol: $$ = $1. It reads the value when asked for it
+        # instead of copying it in an action, so it has no side effects and
+        # needs no fork. As in bison, it only applies when $1 has $$'s type.
+        my $return_type = $grammar->{'RETURN_TYPES'}{$nonterminal};
+        my $first_rule = $rule->[1][0];
+        if (!defined $productions[-1]{'action code'} &&
+            defined $return_type && defined $first_rule &&
+            defined $grammar->{'RETURN_TYPES'}{$first_rule} &&
+            $grammar->{'RETURN_TYPES'}{$first_rule} eq $return_type)
+        {
+          $productions[-1]{'default value'} =
+            "((::${first_rule}*)(*this)[0])->Get_Value()";
+        }
 
         # An action with side effects needs a way to be undone. Without an
         # unaction block, the generator forks before running it, unless the
@@ -2636,6 +2662,14 @@ does not contain memory leaks. While you may not notice them for a single
 execution of a parser, the generator will run your action code many times, in
 which case memory leaks will accrue. (Valgrind on Linux is a good leak
 checker.)
+
+As in bison, a production without an action block gets the default action
+C<$$ = $1>, when its first symbol has the same type as the nonterminal (with
+C<%union> and C<%type>). For example, in C<exp : term ;> the value of
+C<term> passes up as the value of C<exp>. The generator reads the value of
+C<$1> whenever C<$$> is needed instead of copying it, so the default action
+never forks. Unlike bison, a production with an action block doesn't start
+with C<$$> set to C<$1>.
 
 The generator backtracks in its search, so it needs to undo the effects of
 an action block after running it. Changes to C<$$> are handled automatically.

@@ -34,6 +34,8 @@ my %tests = (
     ['cached_reset','none'],
   "yagg -r 2 -o $TEMPDIR/output t/grammars/cached_value.yg" =>
     ['cached_value','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/std_names.yg" =>
+    ['std_names','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/pure.yg" =>
     ['pure','none'],
   # -F ignores %pure and unaction blocks, so the result must not change when

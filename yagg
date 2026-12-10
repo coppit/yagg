@@ -1597,7 +1597,7 @@ EOF
 
       my $i_minus_1 = $i - 1;
 
-      $code =~ s/\$$i\b/(($rules[$i-1]*)(*this)[$i_minus_1])->Get_Value()/g;
+      $code =~ s/\$$i\b/((::$rules[$i-1]*)(*this)[$i_minus_1])->Get_Value()/g;
     }
   }
 
@@ -1860,7 +1860,7 @@ sub Forest_Code
   my %terminals = map { $_ => 1 } @{$grammar->{'TERMINALS'}};
 
   my $code = <<"END_CODE";
-const Forest_Node* ${nonterminal}::Get_Forest(const unsigned int in_length)
+const Forest_Node* ::${nonterminal}::Get_Forest(const unsigned int in_length)
 {
   static map<unsigned int, const Forest_Node*> nodes;
 
@@ -1882,8 +1882,8 @@ END_CODE
     my $operator = $production->{'length constraint'} =~ /^=/ ? '==' : '>=';
     my ($number) = $production->{'length constraint'} =~ /(\d+)/;
 
-    my @getters = map { $terminals{$_} ? "&Terminal_Forest<$_>" :
-      "&${_}::Get_Forest" } @{ $production->{'rules'} };
+    my @getters = map { $terminals{$_} ? "&Terminal_Forest< ::$_ >" :
+      "&::${_}::Get_Forest" } @{ $production->{'rules'} };
 
     $code .= <<"END_CODE";
 

@@ -11,7 +11,7 @@ using namespace std;
 // The strings of this terminal's values, shared by its instances. A deque,
 // so that adding one doesn't move the others. A local static, so that it
 // exists before any instance does.
-deque<string>& [[[$terminal]]]::Tokens()
+deque<string>& ::[[[$terminal]]]::Tokens()
 {
   static deque<string> tokens;
 
@@ -20,11 +20,13 @@ deque<string>& [[[$terminal]]]::Tokens()
 
 // ---------------------------------------------------------------------------
 
-map<unsigned int, unsigned int> [[[$terminal]]]::counts;
+// Through a typedef: a leading :: would continue the map type
+typedef ::[[[$terminal]]] This_Terminal_Rule;
+map<unsigned int, unsigned int> This_Terminal_Rule::counts;
 
 // ---------------------------------------------------------------------------
 
-void [[[$terminal]]]::Release_Claim()
+void ::[[[$terminal]]]::Release_Claim()
 {
   if (m_claimed == 0)
     return;
@@ -43,7 +45,7 @@ void [[[$terminal]]]::Release_Claim()
 // this instance holds. Otherwise it would stay in counts, letting other
 // instances use values that should not be available yet.
 
-void [[[$terminal]]]::Reset_String()
+void ::[[[$terminal]]]::Reset_String()
 {
   Release_Claim();
 
@@ -52,7 +54,7 @@ void [[[$terminal]]]::Reset_String()
 
 // ---------------------------------------------------------------------------
 
-const bool [[[$terminal]]]::Check_For_String()
+const bool ::[[[$terminal]]]::Check_For_String()
 {
   if (!Is_Valid())
     return false;

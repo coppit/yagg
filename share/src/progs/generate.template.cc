@@ -104,11 +104,11 @@ int main(int argc, char *argv[])
 [[[
 foreach my $rule (@{$grammar->{'NONTERMINALS'}})
 {
-  $OUT .= qq{  name_to_rule["$rule"] = new $rule();\n};
+  $OUT .= qq{  name_to_rule["$rule"] = new ::$rule();\n};
 }
 foreach my $rule (@{$grammar->{'TERMINALS'}})
 {
-  $OUT .= qq{  name_to_rule["$rule"] = new $rule();\n};
+  $OUT .= qq{  name_to_rule["$rule"] = new ::$rule();\n};
 }
 ]]]
   map<string, unsigned int> name_to_minimum_length;

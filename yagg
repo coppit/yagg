@@ -2238,12 +2238,21 @@ EOF
 
   # Make any declarations extern
   {
-    while($head =~ /\G(\s+|#.*?\n|[^;]+;\n?)/mgsc)
+    # Comments are skipped on their own, so that a declaration after one is
+    # still found. A class, struct, union, enum or namespace is skipped
+    # whole, braces and all, so that the statements in its member functions
+    # aren't taken for declarations.
+    while($head =~ m~\G(\s+|\#.*?\n|//[^\n]*\n?|/\*.*?\*/|
+        (?:template\s*<[^>]*>\s*)?(?:class|struct|union|enum|namespace)\b[^;{]*
+          (?<braces>\{(?:[^{}]++|(?&braces))*\})[^;]*;?\n?|
+        [^;]+;\n?)~mgscx)
     {
       my $definition = $1;
 
       next if $definition =~ /^#/ || $definition =~ /^\s+$/s;
-      next if $definition =~ /^\s*(extern|using\s+namespace|class|struct)\b/s;
+      # A static declaration is meant to be copied into every file, and a
+      # typedef declares nothing to share
+      next if $definition =~ /^\s*(extern|static|typedef|using|class|struct|union|enum|namespace|template)\b/s;
       next if $definition =~ /^\s*(\/\/|\/\*)/s;
 
       # Try to catch initializations, but not function declarations

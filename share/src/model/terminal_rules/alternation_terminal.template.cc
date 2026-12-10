@@ -1,14 +1,11 @@
 #include "model/terminal_rules/[[[$terminal]]].h"
-[[[
-if ($return_type ne 'string' ||
-    defined $nonpointer_return_type && $nonpointer_return_type ne 'string')
-{
-  $OUT .= "#include <sstream>";
-}
-]]]
-#include <cassert>
-#include <list>
+#include <sstream>
 #include <deque>
+[[[
+$OUT .= "#include <map>\n" if $equivalence;
+chomp $OUT;
+'';
+]]]
 
 using namespace std;
 
@@ -23,62 +20,120 @@ deque<string>& ::[[[$terminal]]]::Tokens()
 
   return tokens;
 }
+[[[
+if ($equivalence)
+{
+  $OUT .= <<EOF;
 
 // ---------------------------------------------------------------------------
 
-const bool ::[[[$terminal]]]::Check_For_String()
-{
-  if (!Is_Valid())
-    return false;
-
-  m_string_count++;
-
-  if (m_string_count > [[[$size]]])
-    return false;
-
-  switch (m_string_count)
-  {
-[[[
-for (my $i = 1; $i-1 < $size; $i++)
-{
-  $OUT .=<<"EOF";
-    case $i :
-    {
-      return_value = $strings[$i-1];
-      break;
-    }
+// Through a typedef: a leading :: would continue the map type
+typedef ::$terminal This_Terminal_Rule;
+map<unsigned int, unsigned int> This_Terminal_Rule::counts;
 EOF
 }
-]]]
-  }
 
-[[[
-if ($return_type ne 'string' ||
-    defined $nonpointer_return_type && $nonpointer_return_type ne 'string')
+if (defined $class)
 {
   $OUT .= <<EOF;
-  if (Tokens().size() < m_string_count)
+
+// ---------------------------------------------------------------------------
+
+$class& ::${terminal}::Values()
+{
+  static $class values;
+
+  return values;
+}
+EOF
+}
+
+chomp $OUT;
+'';
+]]]
+
+// ---------------------------------------------------------------------------
+
+const string* ::[[[$terminal]]]::Set_Value(const unsigned int in_index)
+{
+[[[
+if (defined $class)
+{
+  $OUT .= <<EOF;
+  if (!Values().Value(in_index, return_value))
+    return NULL;
+EOF
+}
+elsif (defined $generator_prefix)
+{
+  # Values are made as needed: the prefix, the value's number from 1, and
+  # the suffix. The value is the string itself.
+  $OUT .= <<EOF;
+  if (Tokens().size() <= in_index)
+  {
+    stringstream temp_stream;
+EOF
+  $OUT .= "    temp_stream";
+  $OUT .= " << \"$generator_prefix\"" if $generator_prefix ne '';
+  $OUT .= " << in_index + 1";
+  $OUT .= " << \"$generator_suffix\"" if $generator_suffix ne '';
+  $OUT .= ";\n";
+  $OUT .= <<EOF;
+    Tokens().push_back(temp_stream.str());
+  }
+
+  return_value = Tokens()[in_index];
+
+  return &Tokens()[in_index];
+}
+EOF
+}
+else
+{
+  $OUT .= "  switch (in_index)\n  {\n";
+  for my $i (0 .. $#strings)
+  {
+    $OUT .= "    case $i : return_value = $strings[$i]; break;\n";
+  }
+  $OUT .= "    default : return NULL;\n  }\n";
+}
+
+unless (defined $generator_prefix)
+{
+  # Each instance asks for the values in order, so the strings of all the
+  # values before this one are already there
+  if ($return_type eq 'string' &&
+      (!defined $nonpointer_return_type || $nonpointer_return_type eq 'string'))
+  {
+    $OUT .= <<EOF;
+
+  if (Tokens().size() <= in_index)
+    Tokens().push_back(return_value);
+
+  return &Tokens()[in_index];
+}
+EOF
+  }
+  else
+  {
+    $OUT .= <<EOF;
+
+  if (Tokens().size() <= in_index)
   {
     stringstream temp_stream;
     temp_stream << return_value;
     Tokens().push_back(temp_stream.str());
   }
 
-  m_token = &Tokens()[m_string_count - 1];
-EOF
+  return &Tokens()[in_index];
 }
-else
-{
-  $OUT .= <<EOF;
-  if (Tokens().size() < m_string_count)
-    Tokens().push_back(return_value);
+EOF
+  }
+}
 
-  m_token = &Tokens()[m_string_count - 1];
-EOF
-}
+chomp $OUT;
+'';
 ]]]
-  return true;
-}
 
 // ---------------------------------------------------------------------------
 
@@ -107,4 +162,5 @@ EOF
 }
 
 chomp $OUT;
+'';
 ]]]

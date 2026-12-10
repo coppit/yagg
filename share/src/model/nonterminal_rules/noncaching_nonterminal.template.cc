@@ -236,14 +236,18 @@ EOF
     $OUT .=<<EOF;
   Set_Accessed(true);
 
-EOF
+  // The current rule list is one of the m_i. Comparing pointers finds it
+  // much faster than dynamic_cast, which took a quarter of the run time of
+  // grammars whose actions read values.
+  const Rule_List *current_rule_list = *m_current_rule_list;
 
+EOF
 
     foreach my $i (1..$#productions+1)
     {
       $OUT .=<<EOF;
-  if (match_$i* the_rule_list = dynamic_cast<match_$i*>(*m_current_rule_list))
-    return the_rule_list->Get_Value();
+  if (current_rule_list == m_$i)
+    return m_$i->Get_Value();
 
 EOF
     }

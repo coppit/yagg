@@ -106,6 +106,16 @@ protected:
   // This rule list's cache entry, for its type and current length
   Allocations_Cache::Entry *m_cache_entry;
   list< vector< unsigned int > >::const_iterator m_current_allocations;
+  // Whether the cache entry held every valid allocation at the last reset,
+  // so that the next ones are read from it instead of searched for
+  bool m_replaying_allocations;
+
+  void Move_To_Allocation(const vector< unsigned int > &in_allocations);
+
+  // False if the grammar has a nonterminal that can derive itself at the
+  // same length, so that which allocations are valid depends on where the
+  // rule list is. Written by yagg in model/utility/grammar_properties.cc.
+  static const bool m_replay_allocations;
 #endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
 
   static Rule_List* CURRENTLY_ACTIVE_RULE_LIST;

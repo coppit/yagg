@@ -781,6 +781,15 @@ sub Infer_Terminal_Return_Types
       next;
     }
 
+    # The user's class supplies values of the terminal's declared type, or
+    # strings
+    if ($terminal_data->{'TERMINALS'}{$terminal}{'type'} =~ /class$/)
+    {
+      ${$grammar->{'RETURN_TYPES'}}{$terminal} = 'string';
+      dprint "  $terminal => string (values from a class)";
+      next;
+    }
+
     # Try to infer the return type from the strings given by the user. See
     # the Perl FAQ
     if (scalar(grep { /^'([^'\\]|\\.)'$/ } @strings) == scalar(@strings))
@@ -1343,85 +1352,65 @@ sub Generate_Terminals
     local $" = ', ';
     dprint "  $terminal => @strings";
 
-    Write_Terminal_Header_File($tempdir,$terminal,$terminal_type,$return_type);
-    Write_Terminal_Implementation_File($tempdir,$terminal,\@strings,$grammar,$terminal_type,$return_type);
+    # A simple terminal has its own template. Every other kind numbers its
+    # values from 0 and shares one template, which only says what the
+    # values are (see generator/rule/alternation_terminal_rule.h).
+    my $template_name =
+      $terminal_type eq 'simple' ? 'simple_terminal' : 'alternation_terminal';
+
+    my %parameters = (
+      terminal => $terminal,
+      strings => \@strings,
+      return_type => $return_type,
+      nonpointer_return_type => Get_Nonpointer_Type($return_type),
+      equivalence => $terminal_type =~ /^equivalence/ ? 1 : 0,
+      class => $terminal_data->{'TERMINALS'}{$terminal}{'class'},
+      generator_prefix => undef,
+      generator_suffix => undef,
+    );
+
+    if ($terminal_type eq 'equivalence generator')
+    {
+      @parameters{'generator_prefix', 'generator_suffix'} =
+        $strings[0] =~ /^['"](.*(?<!\\))#(.*)["']$/;
+    }
+
+    report_and_exit "Unknown terminal type \"$terminal_type\" for template."
+      unless $terminal_type =~ /^(simple|alternation|class|equivalence (alternation|generator|class))$/;
+
+    foreach my $extension ('h', 'cc')
+    {
+      Write_Terminal_File($tempdir, $terminal, $extension,
+        "$yagg::Config{'template_path'}/src/model/terminal_rules/$template_name.template.$extension",
+        \%parameters);
+    }
   }
 }
 
 # --------------------------------------------------------------------------
 
-sub Write_Terminal_Header_File
+sub Write_Terminal_File
 {
   my $tempdir = shift @_;
   my $terminal = shift @_;
-  my $terminal_type = shift @_;
-  my $return_type = shift @_;
+  my $extension = shift @_;
+  my $template_file = shift @_;
+  my $parameters = shift @_;
 
-  my %templates = (
-    'simple' => "$yagg::Config{'template_path'}/src/model/terminal_rules/simple_terminal.template.h",
-    'alternation' => "$yagg::Config{'template_path'}/src/model/terminal_rules/alternation_terminal.template.h",
-    'equivalence alternation' => "$yagg::Config{'template_path'}/src/model/terminal_rules/equivalence_alternation_terminal.template.h",
-    'equivalence generator' => "$yagg::Config{'template_path'}/src/model/terminal_rules/equivalence_generator_terminal.template.h",
-  );
-
-  report_and_exit "Unknown terminal type \"$terminal_type\" for template."
-    unless exists $templates{$terminal_type};
-
-  open (my $out_fh, '>', "$tempdir/src/model/terminal_rules/$terminal.h")
+  open (my $out_fh, '>', "$tempdir/src/model/terminal_rules/$terminal.$extension")
     or report_and_exit $!;
 
   my $template =
-    Text::Template->new(SOURCE => $templates{$terminal_type},
+    Text::Template->new(SOURCE => $template_file,
     DELIMITERS => ['[[[',']]]'])
     or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
 
-  print $out_fh $template->fill_in(HASH => {
-    terminal => $terminal,
-    return_type => $return_type,
-    nonpointer_return_type => Get_Nonpointer_Type($return_type),
-  });
+  my $code = $template->fill_in(HASH => $parameters);
 
-  close $out_fh;
-}
+  report_and_exit "Couldn't fill in template $template_file: $Text::Template::ERROR"
+    unless defined $code;
 
-# --------------------------------------------------------------------------
-
-sub Write_Terminal_Implementation_File
-{
-  my $tempdir = shift @_;
-  my $terminal = shift @_;
-  my @strings = @{ shift @_ };
-  my $grammar = shift @_;
-  my $terminal_type = shift @_;
-  my $return_type = shift @_;
-
-  my $size = scalar @strings;
-
-  my %templates = (
-    'simple' => "$yagg::Config{'template_path'}/src/model/terminal_rules/simple_terminal.template.cc",
-    'alternation' => "$yagg::Config{'template_path'}/src/model/terminal_rules/alternation_terminal.template.cc",
-    'equivalence alternation' => "$yagg::Config{'template_path'}/src/model/terminal_rules/equivalence_alternation_terminal.template.cc",
-    'equivalence generator' => "$yagg::Config{'template_path'}/src/model/terminal_rules/equivalence_generator_terminal.template.cc",
-  );
-
-  report_and_exit "Unknown terminal type \"$terminal_type\" for template."
-    unless exists $templates{$terminal_type};
-
-  open (my $out_fh, '>', "$tempdir/src/model/terminal_rules/$terminal.cc")
-    or report_and_exit $!;
-
-  my $template =
-    Text::Template->new(SOURCE => $templates{$terminal_type},
-    DELIMITERS => ['[[[',']]]'])
-    or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
-
-  print $out_fh $template->fill_in(HASH => {
-    terminal => $terminal,
-    strings => \@strings,
-    size => $size,
-    return_type => $return_type,
-    nonpointer_return_type => Get_Nonpointer_Type($return_type),
-  });
+  print $out_fh $code;
 
   close $out_fh;
 }
@@ -1739,10 +1728,7 @@ sub Has_Equivalence_Terminal
     $equivalences{$node} = 0;
 
     $equivalences{$node} = 1
-      if $terminal_data->{'TERMINALS'}{$node}{'type'} eq
-          'equivalence alternation' ||
-         $terminal_data->{'TERMINALS'}{$node}{'type'} eq
-          'equivalence generator';
+      if $terminal_data->{'TERMINALS'}{$node}{'type'} =~ /^equivalence/;
 
     return $equivalences{$node};
   }
@@ -2042,6 +2028,117 @@ sub Generate_Utilities
     \@terminals,$grammar_filename);
   Generate_Utility_Files($tempdir,$grammar,$terminal_data,'terminal',
     \@terminals,$terminal_filename);
+
+  Generate_Grammar_Properties($tempdir,$grammar);
+}
+
+# --------------------------------------------------------------------------
+
+# Facts about the grammar that the generator's own code needs
+
+sub Generate_Grammar_Properties
+{
+  my $tempdir = shift @_;
+  my $grammar = shift @_;
+
+  my $replay = Has_Same_Length_Cycle($grammar) ? 'false' : 'true';
+
+  mkpath "$tempdir/src/model/utility";
+
+  Write_File("$tempdir/src/model/utility/grammar_properties.cc", <<"EOF");
+// Written by yagg: facts about the grammar that the generator needs
+
+#include "generator/rule_list/rule_list.h"
+
+#ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
+// See Rule_List::Find_Next_Valid_Allocation
+const bool Rule_List::m_replay_allocations = $replay;
+#endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
+EOF
+}
+
+# --------------------------------------------------------------------------
+
+# Whether a nonterminal can derive itself at the same length: through
+# productions whose other symbols can all be empty, as in a : b ; b : a | ...
+# The generator cuts such a cycle when it comes back to a nonterminal it is
+# already resetting at that length, so whether a rule is valid at a length
+# then depends on which rules are being reset around it, and the valid
+# allocations found in one place can't be reused in another.
+
+sub Has_Same_Length_Cycle
+{
+  my $grammar = shift;
+
+  my %is_nonterminal = map { $_ => 1 } @{ $grammar->{'NONTERMINALS'} };
+
+  # The nonterminals that can derive the empty string
+  my %nullable;
+  my $changed = 1;
+  while ($changed)
+  {
+    $changed = 0;
+
+    foreach my $rule (@{ $grammar->{'RULES'} })
+    {
+      next if $nullable{$rule->[0]};
+
+      next if grep { !$nullable{$_} } @{ $rule->[1] };
+
+      $nullable{$rule->[0]} = 1;
+      $changed = 1;
+    }
+  }
+
+  # Which nonterminals each one can derive at its own length
+  my %same_length;
+  foreach my $rule (@{ $grammar->{'RULES'} })
+  {
+    my @symbols = @{ $rule->[1] };
+
+    for my $i (0..$#symbols)
+    {
+      next unless $is_nonterminal{$symbols[$i]};
+
+      next if grep { !$nullable{$symbols[$_]} } grep { $_ != $i } 0..$#symbols;
+
+      $same_length{$rule->[0]}{$symbols[$i]} = 1;
+    }
+  }
+
+  # Look for a cycle, depth first
+  my %state;
+  my $visit;
+  $visit = sub
+  {
+    my $node = shift;
+
+    return 1 if ($state{$node} || '') eq 'visiting';
+    return 0 if ($state{$node} || '') eq 'done';
+
+    $state{$node} = 'visiting';
+
+    foreach my $next (keys %{ $same_length{$node} || {} })
+    {
+      return 1 if $visit->($next);
+    }
+
+    $state{$node} = 'done';
+
+    return 0;
+  };
+
+  foreach my $nonterminal (@{ $grammar->{'NONTERMINALS'} })
+  {
+    if ($visit->($nonterminal))
+    {
+      undef $visit;
+      return 1;
+    }
+  }
+
+  undef $visit;
+  return 0;
 }
 
 # --------------------------------------------------------------------------
@@ -2150,12 +2247,34 @@ EOF
 
   # Make any declarations extern
   {
-    while($head =~ /\G(\s+|#.*?\n|[^;]+;\n?)/mgsc)
+    # Comments are skipped on their own, so that a declaration after one is
+    # still found. A class, struct, union, enum or namespace is skipped
+    # whole, braces and all, so that the statements in its member functions
+    # aren't taken for declarations.
+    # (Braces are matched by hand: recursive patterns need perl 5.10.)
+    while (1)
     {
+      if ($head =~ /\G((?:template\s*<[^>]*>\s*)?(?:class|struct|union|enum|namespace)\b[^;{]*\{)/gc)
+      {
+        my $depth = 1;
+        while ($depth > 0 && $head =~ /\G[^{}]*([{}])/gc)
+        {
+          $depth += $1 eq '{' ? 1 : -1;
+        }
+
+        $head =~ /\G[^;{}\n]*;?\n?/gc;
+
+        next;
+      }
+
+      last unless $head =~ m~\G(\s+|\#.*?\n|//[^\n]*\n?|/\*.*?\*/|[^;]+;\n?)~mgsc;
+
       my $definition = $1;
 
       next if $definition =~ /^#/ || $definition =~ /^\s+$/s;
-      next if $definition =~ /^\s*(extern|using\s+namespace|class|struct)\b/s;
+      # A static declaration is meant to be copied into every file, and a
+      # typedef declares nothing to share
+      next if $definition =~ /^\s*(extern|static|typedef|using|class|struct|union|enum|namespace|template)\b/s;
       next if $definition =~ /^\s*(\/\/|\/\*)/s;
 
       # Try to catch initializations, but not function declarations
@@ -2894,6 +3013,46 @@ With the equivalence generator, the following strings will be generated:
   var_1+var_2
 
 You can think of this feature as an "infinite equivalence class".
+
+=head3 Classes of Values
+
+When a terminal has too many values to list, or they are easier to compute,
+name a C++ class that supplies them:
+
+  class Nouns return NOUN;
+  [ class Variable_Names ] return VARIABLE;
+
+The class derives from C<Terminal_Values<T>>, where C<T> is the terminal's
+type: its C<%token> type in the language grammar file, without the pointer,
+or C<string> if it has none. It defines one method, which sets the value at
+an index, counting from 0, and returns false when there are no more:
+
+  class Nouns : public Terminal_Values<string>
+  {
+  public:
+    bool Value(const unsigned int in_index, string &out_value)
+    {
+      static const char *nouns[] = { "frog", "pond", "moon" };
+
+      if (in_index >= 3)
+        return false;
+
+      out_value = nouns[in_index];
+      return true;
+    }
+  };
+
+The string printed for a value is what C<<< operator<< >>> writes for it. Define
+the class in the C<%{ %}> block of the terminal generator file, or in a header
+of your own included from there (for example in the directory you give to
+B<-u>). One instance of the class serves every instance of the terminal, and
+the generator asks for the values in order, each one many times, so it
+should return the same value for an index every time.
+
+In square brackets, the values form an equivalence class, as above, and there
+may be infinitely many of them: the generator only ever asks for one more
+value than the string already uses. Without them, the class must run out of
+values.
 
 =head1 BUGS, LIMITATIONS, POSSIBLE IMPROVEMENTS
 

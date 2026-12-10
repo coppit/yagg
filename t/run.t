@@ -36,6 +36,8 @@ my %tests = (
     ['cached_value','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/default_action.yg" =>
     ['default_action','none'],
+  "yagg -r 8 -o $TEMPDIR/output t/grammars/class_terminal.yg t/grammars/class_terminal.lg" =>
+    ['class_terminal','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/std_names.yg" =>
     ['std_names','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/pure.yg" =>

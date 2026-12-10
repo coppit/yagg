@@ -27,6 +27,12 @@ Revision history for yagg
   - Fix %{ %} blocks with a declaration right after a comment (defined in
     every file, so linking failed) or a class with member functions (cut at
     its first ";", so it didn't compile).
+  - When bison is installed, yagg runs it on the grammar's rules, without
+    precedence (which yagg ignores), and warns about conflicts, which hint
+    that the generator will print some strings more than once. With bison
+    3.7 or later it also prints strings that have two parse trees, which
+    prove the grammar ambiguous, such as C's dangling else. Set YAGG_BISON
+    to an empty value to skip the check. (GitHub #22)
   - yagg warns about a grammar in which a nonterminal can derive itself
     without using up any input, naming the cycle. Such a grammar has
     infinitely many derivations of each string, so the generator may repeat

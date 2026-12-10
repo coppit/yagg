@@ -2029,7 +2029,10 @@ sub Generate_Utilities
   Generate_Utility_Files($tempdir,$grammar,$terminal_data,'terminal',
     \@terminals,$terminal_filename);
 
-  Generate_Grammar_Properties($tempdir,$grammar);
+  # An infinitely ambiguous grammar already gets its own warning
+  my @cycle = Generate_Grammar_Properties($tempdir,$grammar);
+
+  Check_For_Ambiguity($grammar, $terminal_data) unless @cycle;
 }
 
 # --------------------------------------------------------------------------
@@ -2067,6 +2070,154 @@ sub Generate_Grammar_Properties
 const bool Rule_List::m_replay_allocations = $replay;
 #endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
 EOF
+
+  return @cycle;
+}
+
+# --------------------------------------------------------------------------
+
+# Deciding whether a grammar is ambiguous is undecidable, but bison's conflict
+# report is a strong hint, and its unifying counterexamples are proof: strings
+# with two parse trees, which the generator prints more than once. yagg
+# ignores precedence and associativity, so the grammar is given to bison
+# without them. Skipped when bison isn't installed.
+
+sub Check_For_Ambiguity
+{
+  my $grammar = shift;
+  my $terminal_data = shift;
+
+  my $bison = $yagg::Config{'programs'}{'bison'};
+  return unless defined $bison;
+
+  my $dir = File::Temp::tempdir('yagg-bison-XXXXX', TMPDIR => 1, CLEANUP => 1);
+
+  Write_File("$dir/grammar.y", Bison_Grammar($grammar, $terminal_data));
+
+  # Bison 3.7 and later can search for counterexamples
+  my $output = Run_Bison($bison, $dir, '-Wcounterexamples');
+  $output = Run_Bison($bison, $dir) unless defined $output;
+
+  unless (defined $output)
+  {
+    dprint "Couldn't run bison to check the grammar for ambiguity\n";
+    return;
+  }
+
+  dprint "bison output:\n$output";
+
+  # Bison 3 says "warning: 2 shift/reduce conflicts", and older ones say
+  # "conflicts: 2 shift/reduce, 1 reduce/reduce"
+  my @conflicts = $output =~ /warning: (\d+ (?:shift|reduce)\/reduce) conflicts?/g;
+  if (!@conflicts && $output =~ /conflicts: (.*)/)
+  {
+    @conflicts = $1 =~ /(\d+ (?:shift|reduce)\/reduce)/g;
+  }
+  return unless @conflicts;
+
+  # A unifying counterexample is one "Example:" line with two derivations.
+  # Nonunifying ones have "First example:" and "Second example:".
+  my %seen;
+  my @examples = grep { !$seen{$_}++ }
+    map { my $e = $_; $e =~ s/\s+\.(?=\s|$)//; $e =~ s/\s+/ /g; $e }
+    $output =~ /^\s+Example: (.*?)\s*$/mg;
+
+  my $total = 0;
+  $total += $_ foreach map { /^(\d+)/ } @conflicts;
+
+  my $message = "yagg: warning: bison reports " . join(' and ', @conflicts) .
+    ($total == 1 ? ' conflict' : ' conflicts') . " in the grammar, ignoring precedence declarations as yagg does.";
+
+  if (@examples)
+  {
+    my $shown = @examples > 5 ? 5 : @examples;
+    $message .= " The grammar is ambiguous, so the generator will print " .
+      "some strings more than once. Each of these has two parse trees:\n" . join('', map { "  $_\n" } @examples[0..$shown-1]);
+    $message .= "  (and " . (@examples - $shown) . " more)\n"
+      if @examples > $shown;
+  }
+  else
+  {
+    $message .= " The grammar may be ambiguous, in which case the generator " .
+      "will print some strings more than once.\n";
+  }
+
+  warn $message;
+}
+
+# --------------------------------------------------------------------------
+
+# Runs bison on grammar.y in the directory, returning what it printed, or
+# undef if it couldn't run or failed
+
+sub Run_Bison
+{
+  my $bison = shift;
+  my $dir = shift;
+  my @flags = @_;
+
+  local $ENV{'LC_ALL'} = 'C';
+
+  # With no error handle, open3 sends stderr to the output handle too
+  my ($in, $out);
+  my $pid = eval
+  {
+    open3($in, $out, undef, $bison, @flags, '-o', "$dir/grammar.c",
+      "$dir/grammar.y");
+  };
+  return undef unless defined $pid;  ## no critic (ProhibitExplicitReturnUndef)
+
+  close $in;
+  my $output = do { local $/; <$out> };
+  $output = '' unless defined $output;
+  close $out;
+  waitpid $pid, 0;
+
+  return $? == 0 ? $output : undef;
+}
+
+# --------------------------------------------------------------------------
+
+# The grammar's rules as a bison grammar, without actions or precedence. A
+# terminal with one constant value, including a constant in the grammar file,
+# is named by its value, so that bison's examples show the value.
+
+sub Bison_Grammar
+{
+  my $grammar = shift;
+  my $terminal_data = shift;
+
+  my $declarations = '';
+
+  foreach my $terminal (@{ $grammar->{'TERMINALS'} })
+  {
+    my $data = $terminal_data->{'TERMINALS'}{$terminal};
+
+    if ($data->{'type'} eq 'simple' && @{ $data->{'data'} } == 1 &&
+        $data->{'data'}[0] =~ /^(['"])(.*)\1$/s)
+    {
+      my $text = $2;
+      $text =~ s/\\(.)/$1/gs;
+      $text =~ s/(["\\])/\\$1/g;
+      $text =~ s/\n/\\n/g;
+      $text =~ s/\t/\\t/g;
+      $declarations .= "%token $terminal \"$text\"\n";
+    }
+    else
+    {
+      $declarations .= "%token $terminal\n";
+    }
+  }
+
+  my $rules = '';
+  foreach my $rule (@{ $grammar->{'RULES'} })
+  {
+    my @symbols = @{ $rule->[1] };
+    $rules .= "$rule->[0] : " .
+      (@symbols ? "@symbols" : '/* empty */') . " ;\n";
+  }
+
+  return "$declarations%start $grammar->{'STARTING_RULE'}\n%%\n$rules";
 }
 
 # --------------------------------------------------------------------------
@@ -3115,6 +3266,19 @@ finish. Fix the grammar instead: bison reports conflicts for these rules too.
 Recursion through a symbol that always uses up input, as in
 C<list : item list | ;>, is fine.
 
+=item Ambiguous grammars
+
+An ambiguous grammar has strings with more than one parse tree, and the
+generator prints such a string once for each. Whether a grammar is ambiguous
+can't be decided in general, but when bison is installed, B<yagg> runs it on
+the grammar's rules, without actions or precedence, and warns if it reports
+conflicts. Bison 3.7 and later also look for strings with two parse trees,
+which prove the grammar ambiguous, and B<yagg> prints the first few, such as
+C<"if" "(" expression ")" "if" "(" expression ")" statement "else"
+statement> for C's dangling else. Without such a string a conflict only
+hints at ambiguity: some unambiguous grammars have conflicts too. Set
+YAGG_BISON to an empty value to skip the check.
+
 =item Precedence and associativity are ignored
 
 yagg ignores C<%left>, C<%right>, C<%nonassoc> and C<%prec>. Bison uses them
@@ -3146,7 +3310,9 @@ L<https://github.com/coppit/yagg/issues>.
 yagg finds the external programs it uses (GNU make, a C++ compiler, cpp,
 some standard Unix tools, and rsync for a remote output directory) in the
 PATH when it starts, and stops with a message if one that the run needs is
-missing. To use a particular
+missing. It also uses bison, if it's installed, to check the grammar for
+ambiguity (see L</BUGS, LIMITATIONS, POSSIBLE IMPROVEMENTS>). To use a
+particular
 program, set YAGG_<NAME> to its path, for example YAGG_MAKE, YAGG_CXX,
 YAGG_CPP, YAGG_FIND or YAGG_RSYNC. An empty value marks the program as
 unavailable.

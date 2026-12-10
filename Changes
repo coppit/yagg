@@ -1,6 +1,32 @@
 Revision history for yagg
 
 1.4301  Not Released
+  - Faster generation for grammars whose actions read values or that have
+    long productions: basic_event_models at length 24 runs 56% fewer
+    instructions (0.41 s -> 0.21 s), logical_expressions_constrained at
+    length 10 33% fewer (1.7 s -> 1.3 s at length 11), fault_trees at
+    length 16 7% fewer. Grammars whose strings all come from the forest,
+    such as hexadecimal, don't change. (GitHub #21, #25)
+    - A nonterminal found the production it was using, for $n in actions,
+      by trying dynamic_cast to each one in turn, which took about a
+      quarter of the time of logical_expressions_constrained. It now
+      compares pointers.
+    - Once the allocation cache holds every way a rule list's length can be
+      split among its rules, the search steps through it instead of trying
+      every split again. Not for grammars where a nonterminal can derive
+      itself at the same length, whose valid splits depend on context.
+  - A terminal's values can come from a C++ class of your own, for word lists
+    too long to write out or values that are easier to compute:
+    class Nouns return NOUN; in the .lg file, or [ class Names ] for an
+    equivalence class, which may have unboundedly many values. See "Classes
+    of Values" in the yagg documentation. (GitHub #28)
+  - Each kind of terminal now has a base class in the generator
+    (Simple_Terminal_Rule, Alternation_Terminal_Rule,
+    Equivalence_Terminal_Rule), so the generated terminal classes only say
+    what their values are. (GitHub #25)
+  - Fix %{ %} blocks with a declaration right after a comment (defined in
+    every file, so linking failed) or a class with member functions (cut at
+    its first ";", so it didn't compile).
   - Fix generated code that didn't compile for nonterminals named like
     standard library names: initializer_list, which clashed with
     std::initializer_list, and pointer, reference, iterator and other

@@ -2042,6 +2042,117 @@ sub Generate_Utilities
     \@terminals,$grammar_filename);
   Generate_Utility_Files($tempdir,$grammar,$terminal_data,'terminal',
     \@terminals,$terminal_filename);
+
+  Generate_Grammar_Properties($tempdir,$grammar);
+}
+
+# --------------------------------------------------------------------------
+
+# Facts about the grammar that the generator's own code needs
+
+sub Generate_Grammar_Properties
+{
+  my $tempdir = shift @_;
+  my $grammar = shift @_;
+
+  my $replay = Has_Same_Length_Cycle($grammar) ? 'false' : 'true';
+
+  mkpath "$tempdir/src/model/utility";
+
+  Write_File("$tempdir/src/model/utility/grammar_properties.cc", <<"EOF");
+// Written by yagg: facts about the grammar that the generator needs
+
+#include "generator/rule_list/rule_list.h"
+
+#ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
+// See Rule_List::Find_Next_Valid_Allocation
+const bool Rule_List::m_replay_allocations = $replay;
+#endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
+EOF
+}
+
+# --------------------------------------------------------------------------
+
+# Whether a nonterminal can derive itself at the same length: through
+# productions whose other symbols can all be empty, as in a : b ; b : a | ...
+# The generator cuts such a cycle when it comes back to a nonterminal it is
+# already resetting at that length, so whether a rule is valid at a length
+# then depends on which rules are being reset around it, and the valid
+# allocations found in one place can't be reused in another.
+
+sub Has_Same_Length_Cycle
+{
+  my $grammar = shift;
+
+  my %is_nonterminal = map { $_ => 1 } @{ $grammar->{'NONTERMINALS'} };
+
+  # The nonterminals that can derive the empty string
+  my %nullable;
+  my $changed = 1;
+  while ($changed)
+  {
+    $changed = 0;
+
+    foreach my $rule (@{ $grammar->{'RULES'} })
+    {
+      next if $nullable{$rule->[0]};
+
+      next if grep { !$nullable{$_} } @{ $rule->[1] };
+
+      $nullable{$rule->[0]} = 1;
+      $changed = 1;
+    }
+  }
+
+  # Which nonterminals each one can derive at its own length
+  my %same_length;
+  foreach my $rule (@{ $grammar->{'RULES'} })
+  {
+    my @symbols = @{ $rule->[1] };
+
+    for my $i (0..$#symbols)
+    {
+      next unless $is_nonterminal{$symbols[$i]};
+
+      next if grep { !$nullable{$symbols[$_]} } grep { $_ != $i } 0..$#symbols;
+
+      $same_length{$rule->[0]}{$symbols[$i]} = 1;
+    }
+  }
+
+  # Look for a cycle, depth first
+  my %state;
+  my $visit;
+  $visit = sub
+  {
+    my $node = shift;
+
+    return 1 if ($state{$node} || '') eq 'visiting';
+    return 0 if ($state{$node} || '') eq 'done';
+
+    $state{$node} = 'visiting';
+
+    foreach my $next (keys %{ $same_length{$node} || {} })
+    {
+      return 1 if $visit->($next);
+    }
+
+    $state{$node} = 'done';
+
+    return 0;
+  };
+
+  foreach my $nonterminal (@{ $grammar->{'NONTERMINALS'} })
+  {
+    if ($visit->($nonterminal))
+    {
+      undef $visit;
+      return 1;
+    }
+  }
+
+  undef $visit;
+  return 0;
 }
 
 # --------------------------------------------------------------------------

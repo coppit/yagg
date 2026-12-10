@@ -45,6 +45,7 @@ src/model/terminal_rules/RIGHT_PAREN.h
 src/model/terminal_rules/UNARY_OPERATOR.cc
 src/model/terminal_rules/UNARY_OPERATOR.h
 src/model/utility
+src/model/utility/grammar_properties.cc
 src/model/utility/nonterminal_utility.cc
 src/model/utility/nonterminal_utility.h
 src/model/utility/terminal_utility.cc

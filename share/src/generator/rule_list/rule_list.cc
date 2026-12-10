@@ -27,6 +27,7 @@ Rule_List::Rule_List() : m_action_live(false), m_skip_disabled(false)
 {
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
   m_cache_entry = NULL;
+  m_replaying_allocations = false;
 #endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
 }
 
@@ -86,6 +87,8 @@ void Rule_List::Reset_String()
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
     m_cache_entry = &Allocations_Cache::Get_Entry(*this);
     m_current_allocations = m_cache_entry->allocations.begin();
+    m_replaying_allocations =
+      m_replay_allocations && m_cache_entry->finalized;
 
     if (m_current_allocations == m_cache_entry->allocations.end() &&
         m_cache_entry->finalized)
@@ -111,7 +114,8 @@ void Rule_List::Reset_String()
   if (Allocation_Is_Valid())
   {
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
-    Allocations_Cache::Store_Allocations(*m_cache_entry, *this);
+    if (!m_replaying_allocations)
+      Allocations_Cache::Store_Allocations(*m_cache_entry, *this);
 #endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
 
     return;
@@ -488,6 +492,27 @@ const bool Rule_List::Check_For_String_In_Incremented_Allocation()
 
 const bool Rule_List::Find_Next_Valid_Allocation()
 {
+#ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
+  // The finished cache entry holds every valid allocation, in the order the
+  // search below finds them. Stepping through it skips the search, which
+  // tries every way of splitting the length among the rules and took most of
+  // the time of grammars with long productions of terminals.
+  if (m_replaying_allocations)
+  {
+    if (m_current_allocations == m_cache_entry->allocations.end())
+      return false;
+
+    m_current_allocations++;
+
+    if (m_current_allocations == m_cache_entry->allocations.end())
+      return false;
+
+    Move_To_Allocation(*m_current_allocations);
+
+    return true;
+  }
+#endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
+
   while(1)
   {
     iterator first_invalid_rule;
@@ -783,6 +808,26 @@ const vector< unsigned int > Rule_List::Get_Allocations() const
     allocations.push_back((*a_rule)->Get_Allowed_Length());
 
   return allocations;
+}
+#endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
+
+// ---------------------------------------------------------------------------
+
+#ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
+// Leave the rules as the search above would on reaching the allocation:
+// rules whose length changes start again at their new length, and the
+// others are reset.
+
+void Rule_List::Move_To_Allocation(const vector< unsigned int > &in_allocations)
+{
+  vector< unsigned int >::const_iterator an_allocation = in_allocations.begin();
+  for (iterator a_rule = begin(); a_rule != end(); a_rule++, an_allocation++)
+  {
+    if ((*a_rule)->Get_Allowed_Length() != *an_allocation)
+      (*a_rule)->Initialize(*an_allocation, (*a_rule)->Get_Previous_Rule());
+    else if (!(*a_rule)->Needs_Reset())
+      (*a_rule)->Reset_String();
+  }
 }
 #endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
 

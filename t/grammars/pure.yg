@@ -4,8 +4,7 @@
 // The actions are marked %pure, which is wrong here: they change the set.
 // Without forking, nothing undoes the changes, so once "a b c" has been
 // generated, every action fails. This checks that %pure turns forking off.
-// (The head is copied into every generated file, so this has to be static.)
-static std::set<char> used;
+std::set<char> used;
 %}
 
 %%

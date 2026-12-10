@@ -50,7 +50,6 @@ share/src/tests/generator/terminal_rules/dependent_terminal.cc
 share/src/tests/generator/terminal_rules/finite_terminal.cc
 share/src/tests/generator/terminal_rules/independent_terminal.cc
 share/util/compute_coverage.pl
-TODO
 
 # The program files
 yagg

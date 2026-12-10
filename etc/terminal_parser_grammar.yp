@@ -125,12 +125,12 @@ pattern		:
 		;
 
 alternation	:
-                   value '|' value
+                   alternation_value '|' alternation_value
 			{
                           { data => [$_[1][0],$_[3][0]],type => 'alternation'};
 			}
 
-		|  alternation '|' value
+		|  alternation '|' alternation_value
                         {
                           {data => [@{$_[1]->{'data'}},$_[3][0]],type => 'alternation'};
 			}
@@ -154,6 +154,16 @@ equivalence_generator	:
                    '[' GENERATOR_STRING ']'
 			{
                           {data => $_[2][0],type => 'equivalence generator'};
+			}
+		;
+
+# A plain word in an alternation stands for itself in quotes: (a|b) is
+# ("a"|"b"). The words class and return still need quotes.
+alternation_value	:
+                   value
+		|  IDENTIFIER
+			{
+                          [ "\"$_[1][0]\"", $_[1][1] ];
 			}
 		;
 

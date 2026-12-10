@@ -27,6 +27,8 @@ Revision history for yagg
   - Fix %{ %} blocks with a declaration right after a comment (defined in
     every file, so linking failed) or a class with member functions (cut at
     its first ";", so it didn't compile).
+  - Alternations and equivalence classes in the .lg file accept plain words
+    without quotes: ( red | green ) and [ x | y ]. (GitHub #32)
   - yagg warns about a grammar in which a nonterminal can derive itself
     without using up any input, naming the cycle. Such a grammar has
     infinitely many derivations of each string, so the generator may repeat

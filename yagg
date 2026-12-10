@@ -2251,11 +2251,24 @@ EOF
     # still found. A class, struct, union, enum or namespace is skipped
     # whole, braces and all, so that the statements in its member functions
     # aren't taken for declarations.
-    while($head =~ m~\G(\s+|\#.*?\n|//[^\n]*\n?|/\*.*?\*/|
-        (?:template\s*<[^>]*>\s*)?(?:class|struct|union|enum|namespace)\b[^;{]*
-          (?<braces>\{(?:[^{}]++|(?&braces))*\})[^;]*;?\n?|
-        [^;]+;\n?)~mgscx)
+    # (Braces are matched by hand: recursive patterns need perl 5.10.)
+    while (1)
     {
+      if ($head =~ /\G((?:template\s*<[^>]*>\s*)?(?:class|struct|union|enum|namespace)\b[^;{]*\{)/gc)
+      {
+        my $depth = 1;
+        while ($depth > 0 && $head =~ /\G[^{}]*([{}])/gc)
+        {
+          $depth += $1 eq '{' ? 1 : -1;
+        }
+
+        $head =~ /\G[^;{}\n]*;?\n?/gc;
+
+        next;
+      }
+
+      last unless $head =~ m~\G(\s+|\#.*?\n|//[^\n]*\n?|/\*.*?\*/|[^;]+;\n?)~mgsc;
+
       my $definition = $1;
 
       next if $definition =~ /^#/ || $definition =~ /^\s+$/s;

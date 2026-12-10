@@ -95,6 +95,7 @@ t/grammars/side_effects.yg
 t/grammars/skip_after_success.lg
 t/grammars/skip_after_success.yg
 t/grammars/skipped_unaction.yg
+t/grammars/std_names.yg
 
 
 # Test output files
@@ -111,6 +112,7 @@ t/results/side_effects
 t/results/side_effects_limited
 t/results/skip_after_success
 t/results/skipped_unaction
+t/results/std_names
 
 # Example input code for an example in the tutorial
 examples/ab/ab.yg

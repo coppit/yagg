@@ -1,5 +1,12 @@
 Revision history for yagg
 
+1.4301  Not Released
+  - Fix generated code that didn't compile for nonterminals named like
+    standard library names: initializer_list, which clashed with
+    std::initializer_list, and pointer, reference, iterator and other
+    typedefs of the list class that rule lists are built on. Generated code
+    now refers to rule classes as ::name. Found running the ANSI C grammar.
+
 1.4300  2026-12-09
   - Faster generation, with far less memory, for grammars with nonterminals
     that have no actions or equivalence terminals below them. hexadecimal at

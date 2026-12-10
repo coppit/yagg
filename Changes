@@ -27,6 +27,10 @@ Revision history for yagg
   - Fix %{ %} blocks with a declaration right after a comment (defined in
     every file, so linking failed) or a class with member functions (cut at
     its first ";", so it didn't compile).
+  - yagg warns about a grammar in which a nonterminal can derive itself
+    without using up any input, naming the cycle. Such a grammar has
+    infinitely many derivations of each string, so the generator may repeat
+    strings or never finish. (GitHub #37)
   - Fix generated code that didn't compile for nonterminals named like
     standard library names: initializer_list, which clashed with
     std::initializer_list, and pointer, reference, iterator and other

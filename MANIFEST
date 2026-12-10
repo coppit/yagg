@@ -96,6 +96,7 @@ t/grammars/equivalence_reset.yg
 t/grammars/infinite_loop.yg
 t/grammars/left_recursion.yg
 t/grammars/pure.yg
+t/grammars/same_length_cycle.yg
 t/grammars/side_effects.yg
 t/grammars/skip_after_success.lg
 t/grammars/skip_after_success.yg

@@ -9,7 +9,7 @@ use Test::More;
 use File::Find;
 use File::Spec::Functions qw( :ALL );
 
-plan tests => 5;
+plan tests => 7;
 
 my $output_dir = catdir($TEMPDIR, 'output');
 
@@ -21,6 +21,15 @@ local $ENV{'YAGG_RSYNC'} = '';
 Run_Yagg("-f -o $output_dir t/grammars/pure.yg")
   and ok(-e catfile($output_dir, 'src', 'model', 'nonterminal_rules',
     'letters.cc'), 'Generated code for t/grammars/pure.yg');
+
+is(read_text(catfile($TEMPDIR, 'generate.stderr')), '',
+  'No warnings for t/grammars/pure.yg');
+
+# A grammar where a nonterminal derives itself without using up any input
+Run_Yagg("-f -o $output_dir t/grammars/same_length_cycle.yg")
+  and like(read_text(catfile($TEMPDIR, 'generate.stderr')),
+    qr/warning: a can derive itself without using up any input \(a -> b -> a\)/,
+    'Warning for a grammar with a same-length cycle');
 
 # A file that yagg didn't generate, outside src
 my $other_file = catfile($output_dir, 'notes.txt');

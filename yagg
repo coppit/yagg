@@ -2041,7 +2041,19 @@ sub Generate_Grammar_Properties
   my $tempdir = shift @_;
   my $grammar = shift @_;
 
-  my $replay = Has_Same_Length_Cycle($grammar) ? 'false' : 'true';
+  my @cycle = Find_Same_Length_Cycle($grammar);
+
+  # Such a grammar is infinitely ambiguous: a string has infinitely many
+  # derivations, so there is no right answer to generating all of them
+  if (@cycle)
+  {
+    local $" = ' -> ';
+    warn "yagg: warning: $cycle[0] can derive itself without using up any " .
+      "input (@cycle), so the grammar is infinitely ambiguous. The " .
+      "generator may repeat strings or never finish.\n";
+  }
+
+  my $replay = @cycle ? 'false' : 'true';
 
   mkpath "$tempdir/src/model/utility";
 
@@ -2059,14 +2071,16 @@ EOF
 
 # --------------------------------------------------------------------------
 
-# Whether a nonterminal can derive itself at the same length: through
+# A nonterminal that can derive itself at the same length, as the list of
+# nonterminals around the cycle, or an empty list if there is none. It goes
+# through
 # productions whose other symbols can all be empty, as in a : b ; b : a | ...
 # The generator cuts such a cycle when it comes back to a nonterminal it is
 # already resetting at that length, so whether a rule is valid at a length
 # then depends on which rules are being reset around it, and the valid
 # allocations found in one place can't be reused in another.
 
-sub Has_Same_Length_Cycle
+sub Find_Same_Length_Cycle
 {
   my $grammar = shift;
 
@@ -2106,23 +2120,32 @@ sub Has_Same_Length_Cycle
     }
   }
 
-  # Look for a cycle, depth first
+  # Look for a cycle, depth first, keeping the path to report it
   my %state;
+  my @path;
   my $visit;
   $visit = sub
   {
     my $node = shift;
 
-    return 1 if ($state{$node} || '') eq 'visiting';
+    if (($state{$node} || '') eq 'visiting')
+    {
+      my ($start) = grep { $path[$_] eq $node } 0..$#path;
+      @path = (@path[$start..$#path], $node);
+      return 1;
+    }
+
     return 0 if ($state{$node} || '') eq 'done';
 
     $state{$node} = 'visiting';
+    push @path, $node;
 
-    foreach my $next (keys %{ $same_length{$node} || {} })
+    foreach my $next (sort keys %{ $same_length{$node} || {} })
     {
       return 1 if $visit->($next);
     }
 
+    pop @path;
     $state{$node} = 'done';
 
     return 0;
@@ -2133,12 +2156,12 @@ sub Has_Same_Length_Cycle
     if ($visit->($nonterminal))
     {
       undef $visit;
-      return 1;
+      return @path;
     }
   }
 
   undef $visit;
-  return 0;
+  return ();
 }
 
 # --------------------------------------------------------------------------
@@ -3081,6 +3104,16 @@ it. Such grammars gain less from the forest than right-recursive ones. A
 nonterminal whose alternatives are each one terminal, such as C<item : "a" |
 "b">, is kept as one list of tokens, which avoids the rebuild when it is the
 last rule, but deeper nonterminals in that position still cost one.
+
+=item Grammars that derive a nonterminal from itself without input
+
+If a nonterminal can derive itself without using up any input, as in
+C<a : b ; b : a | "x" ;>, or through symbols that can all be empty, every
+string has infinitely many derivations. B<yagg> warns about such a grammar,
+naming the cycle, and the generator may print strings many times or never
+finish. Fix the grammar instead: bison reports conflicts for these rules too.
+Recursion through a symbol that always uses up input, as in
+C<list : item list | ;>, is fine.
 
 =item Precedence and associativity are ignored
 

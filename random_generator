@@ -473,7 +473,7 @@ my %lengths;
 # TODO: This function computes weak expressions for the different productions
 # when they are recursive in nature. For example: A -> xAx | y should have an
 # expression such as "(length-1)%2==0 && length >= 1", but this function
-# computes the weaker statement "length>=1". See the TODO file for more info.
+# computes the weaker statement "length>=1".
 
 sub Compute_Lengths_For_Node
 {

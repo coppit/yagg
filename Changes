@@ -6,6 +6,7 @@ Revision history for yagg
     std::initializer_list, and pointer, reference, iterator and other
     typedefs of the list class that rule lists are built on. Generated code
     now refers to rule classes as ::name. Found running the ANSI C grammar.
+  - Move the TODO items to GitHub issues and remove the TODO file
 
 1.4300  2026-12-09
   - Faster generation, with far less memory, for grammars with nonterminals

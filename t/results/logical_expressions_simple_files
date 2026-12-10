@@ -14,10 +14,16 @@ src/generator/forest
 src/generator/forest/forest.cc
 src/generator/forest/forest.h
 src/generator/rule
+src/generator/rule/alternation_terminal_rule.cc
+src/generator/rule/alternation_terminal_rule.h
+src/generator/rule/equivalence_terminal_rule.cc
+src/generator/rule/equivalence_terminal_rule.h
 src/generator/rule/nonterminal_rule.cc
 src/generator/rule/nonterminal_rule.h
 src/generator/rule/rule.cc
 src/generator/rule/rule.h
+src/generator/rule/simple_terminal_rule.cc
+src/generator/rule/simple_terminal_rule.h
 src/generator/rule/terminal_rule.cc
 src/generator/rule/terminal_rule.h
 src/generator/rule_list

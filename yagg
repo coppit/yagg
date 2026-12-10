@@ -1343,85 +1343,65 @@ sub Generate_Terminals
     local $" = ', ';
     dprint "  $terminal => @strings";
 
-    Write_Terminal_Header_File($tempdir,$terminal,$terminal_type,$return_type);
-    Write_Terminal_Implementation_File($tempdir,$terminal,\@strings,$grammar,$terminal_type,$return_type);
+    # A simple terminal has its own template. Every other kind numbers its
+    # values from 0 and shares one template, which only says what the
+    # values are (see generator/rule/alternation_terminal_rule.h).
+    my $template_name =
+      $terminal_type eq 'simple' ? 'simple_terminal' : 'alternation_terminal';
+
+    my %parameters = (
+      terminal => $terminal,
+      strings => \@strings,
+      return_type => $return_type,
+      nonpointer_return_type => Get_Nonpointer_Type($return_type),
+      equivalence => $terminal_type =~ /^equivalence/ ? 1 : 0,
+      class => $terminal_data->{'TERMINALS'}{$terminal}{'class'},
+      generator_prefix => undef,
+      generator_suffix => undef,
+    );
+
+    if ($terminal_type eq 'equivalence generator')
+    {
+      @parameters{'generator_prefix', 'generator_suffix'} =
+        $strings[0] =~ /^['"](.*(?<!\\))#(.*)["']$/;
+    }
+
+    report_and_exit "Unknown terminal type \"$terminal_type\" for template."
+      unless $terminal_type =~ /^(simple|alternation|class|equivalence (alternation|generator|class))$/;
+
+    foreach my $extension ('h', 'cc')
+    {
+      Write_Terminal_File($tempdir, $terminal, $extension,
+        "$yagg::Config{'template_path'}/src/model/terminal_rules/$template_name.template.$extension",
+        \%parameters);
+    }
   }
 }
 
 # --------------------------------------------------------------------------
 
-sub Write_Terminal_Header_File
+sub Write_Terminal_File
 {
   my $tempdir = shift @_;
   my $terminal = shift @_;
-  my $terminal_type = shift @_;
-  my $return_type = shift @_;
+  my $extension = shift @_;
+  my $template_file = shift @_;
+  my $parameters = shift @_;
 
-  my %templates = (
-    'simple' => "$yagg::Config{'template_path'}/src/model/terminal_rules/simple_terminal.template.h",
-    'alternation' => "$yagg::Config{'template_path'}/src/model/terminal_rules/alternation_terminal.template.h",
-    'equivalence alternation' => "$yagg::Config{'template_path'}/src/model/terminal_rules/equivalence_alternation_terminal.template.h",
-    'equivalence generator' => "$yagg::Config{'template_path'}/src/model/terminal_rules/equivalence_generator_terminal.template.h",
-  );
-
-  report_and_exit "Unknown terminal type \"$terminal_type\" for template."
-    unless exists $templates{$terminal_type};
-
-  open (my $out_fh, '>', "$tempdir/src/model/terminal_rules/$terminal.h")
+  open (my $out_fh, '>', "$tempdir/src/model/terminal_rules/$terminal.$extension")
     or report_and_exit $!;
 
   my $template =
-    Text::Template->new(SOURCE => $templates{$terminal_type},
+    Text::Template->new(SOURCE => $template_file,
     DELIMITERS => ['[[[',']]]'])
     or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
 
-  print $out_fh $template->fill_in(HASH => {
-    terminal => $terminal,
-    return_type => $return_type,
-    nonpointer_return_type => Get_Nonpointer_Type($return_type),
-  });
+  my $code = $template->fill_in(HASH => $parameters);
 
-  close $out_fh;
-}
+  report_and_exit "Couldn't fill in template $template_file: $Text::Template::ERROR"
+    unless defined $code;
 
-# --------------------------------------------------------------------------
-
-sub Write_Terminal_Implementation_File
-{
-  my $tempdir = shift @_;
-  my $terminal = shift @_;
-  my @strings = @{ shift @_ };
-  my $grammar = shift @_;
-  my $terminal_type = shift @_;
-  my $return_type = shift @_;
-
-  my $size = scalar @strings;
-
-  my %templates = (
-    'simple' => "$yagg::Config{'template_path'}/src/model/terminal_rules/simple_terminal.template.cc",
-    'alternation' => "$yagg::Config{'template_path'}/src/model/terminal_rules/alternation_terminal.template.cc",
-    'equivalence alternation' => "$yagg::Config{'template_path'}/src/model/terminal_rules/equivalence_alternation_terminal.template.cc",
-    'equivalence generator' => "$yagg::Config{'template_path'}/src/model/terminal_rules/equivalence_generator_terminal.template.cc",
-  );
-
-  report_and_exit "Unknown terminal type \"$terminal_type\" for template."
-    unless exists $templates{$terminal_type};
-
-  open (my $out_fh, '>', "$tempdir/src/model/terminal_rules/$terminal.cc")
-    or report_and_exit $!;
-
-  my $template =
-    Text::Template->new(SOURCE => $templates{$terminal_type},
-    DELIMITERS => ['[[[',']]]'])
-    or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
-
-  print $out_fh $template->fill_in(HASH => {
-    terminal => $terminal,
-    strings => \@strings,
-    size => $size,
-    return_type => $return_type,
-    nonpointer_return_type => Get_Nonpointer_Type($return_type),
-  });
+  print $out_fh $code;
 
   close $out_fh;
 }
@@ -1739,10 +1719,7 @@ sub Has_Equivalence_Terminal
     $equivalences{$node} = 0;
 
     $equivalences{$node} = 1
-      if $terminal_data->{'TERMINALS'}{$node}{'type'} eq
-          'equivalence alternation' ||
-         $terminal_data->{'TERMINALS'}{$node}{'type'} eq
-          'equivalence generator';
+      if $terminal_data->{'TERMINALS'}{$node}{'type'} =~ /^equivalence/;
 
     return $equivalences{$node};
   }

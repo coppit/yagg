@@ -1,17 +1,16 @@
 #ifndef [[[$terminal]]]_h
 #define [[[$terminal]]]_h
 
-#include "generator/rule/terminal_rule.h"
+#include "generator/rule/simple_terminal_rule.h"
 #include <deque>
 #include <string>
 #include "model/utility/terminal_utility.h"
 
-class [[[$terminal]]] : public Terminal_Rule
+class [[[$terminal]]] : public Simple_Terminal_Rule
 {
 public:
   [[[$terminal]]]();
 
-  virtual const bool Check_For_String();
 [[[
 if (defined $nonpointer_return_type)
 {

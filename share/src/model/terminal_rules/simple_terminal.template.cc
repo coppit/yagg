@@ -60,21 +60,6 @@ chomp $OUT;
 
 // ---------------------------------------------------------------------------
 
-const bool ::[[[$terminal]]]::Check_For_String()
-{
-  m_string_count++;
-
-  if (m_string_count > 1)
-    return false;
-
-  if (!Is_Valid())
-    return false;
-
-  return true;
-}
-
-// ---------------------------------------------------------------------------
-
 [[[
 if (defined $nonpointer_return_type)
 {

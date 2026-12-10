@@ -12,10 +12,16 @@ share/src/generator/checkpoint/checkpoint.cc
 share/src/generator/checkpoint/checkpoint.h
 share/src/generator/forest/forest.cc
 share/src/generator/forest/forest.h
+share/src/generator/rule/alternation_terminal_rule.cc
+share/src/generator/rule/alternation_terminal_rule.h
+share/src/generator/rule/equivalence_terminal_rule.cc
+share/src/generator/rule/equivalence_terminal_rule.h
 share/src/generator/rule/nonterminal_rule.cc
 share/src/generator/rule/nonterminal_rule.h
 share/src/generator/rule/rule.cc
 share/src/generator/rule/rule.h
+share/src/generator/rule/simple_terminal_rule.cc
+share/src/generator/rule/simple_terminal_rule.h
 share/src/generator/rule/terminal_rule.cc
 share/src/generator/rule/terminal_rule.h
 share/src/generator/rule_list/rule_list.cc
@@ -30,10 +36,6 @@ share/src/model/nonterminal_rules/noncaching_nonterminal.template.cc
 share/src/model/nonterminal_rules/noncaching_nonterminal.template.h
 share/src/model/terminal_rules/alternation_terminal.template.cc
 share/src/model/terminal_rules/alternation_terminal.template.h
-share/src/model/terminal_rules/equivalence_alternation_terminal.template.cc
-share/src/model/terminal_rules/equivalence_alternation_terminal.template.h
-share/src/model/terminal_rules/equivalence_generator_terminal.template.cc
-share/src/model/terminal_rules/equivalence_generator_terminal.template.h
 share/src/model/terminal_rules/simple_terminal.template.cc
 share/src/model/terminal_rules/simple_terminal.template.h
 share/src/model/utility/nonterminal_utility.template.cc

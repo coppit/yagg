@@ -781,6 +781,15 @@ sub Infer_Terminal_Return_Types
       next;
     }
 
+    # The user's class supplies values of the terminal's declared type, or
+    # strings
+    if ($terminal_data->{'TERMINALS'}{$terminal}{'type'} =~ /class$/)
+    {
+      ${$grammar->{'RETURN_TYPES'}}{$terminal} = 'string';
+      dprint "  $terminal => string (values from a class)";
+      next;
+    }
+
     # Try to infer the return type from the strings given by the user. See
     # the Perl FAQ
     if (scalar(grep { /^'([^'\\]|\\.)'$/ } @strings) == scalar(@strings))
@@ -2991,6 +3000,46 @@ With the equivalence generator, the following strings will be generated:
   var_1+var_2
 
 You can think of this feature as an "infinite equivalence class".
+
+=head3 Classes of Values
+
+When a terminal has too many values to list, or they are easier to compute,
+name a C++ class that supplies them:
+
+  class Nouns return NOUN;
+  [ class Variable_Names ] return VARIABLE;
+
+The class derives from C<Terminal_Values<T>>, where C<T> is the terminal's
+type: its C<%token> type in the language grammar file, without the pointer,
+or C<string> if it has none. It defines one method, which sets the value at
+an index, counting from 0, and returns false when there are no more:
+
+  class Nouns : public Terminal_Values<string>
+  {
+  public:
+    bool Value(const unsigned int in_index, string &out_value)
+    {
+      static const char *nouns[] = { "frog", "pond", "moon" };
+
+      if (in_index >= 3)
+        return false;
+
+      out_value = nouns[in_index];
+      return true;
+    }
+  };
+
+The string printed for a value is what C<<< operator<< >>> writes for it. Define
+the class in the C<%{ %}> block of the terminal generator file, or in a header
+of your own included from there (for example in the directory you give to
+B<-u>). One instance of the class serves every instance of the terminal, and
+the generator asks for the values in order, each one many times, so it
+should return the same value for an index every time.
+
+In square brackets, the values form an equivalence class, as above, and there
+may be infinitely many of them: the generator only ever asks for one more
+value than the string already uses. Without them, the class must run out of
+values.
 
 =head1 BUGS, LIMITATIONS, POSSIBLE IMPROVEMENTS
 

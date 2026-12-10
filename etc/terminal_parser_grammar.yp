@@ -25,7 +25,7 @@ my($token);
 my(%TERMINALS,%OPTIONS,@PROLOGUES,$EPILOGUE);
 %}
 
-%token GENERATOR_STRING STRING CHAR EOF_OP RETURN
+%token GENERATOR_STRING STRING CHAR EOF_OP RETURN CLASS
 %token OPTION_OP OPT_PREFIX
 
 %%
@@ -110,6 +110,17 @@ pattern		:
 		|  equivalence_generator
                         {
                           $_[1];
+			}
+
+		|  CLASS IDENTIFIER
+			{
+                          {data => [], class => $_[2][0], type => 'class'};
+			}
+
+		|  '[' CLASS IDENTIFIER ']'
+			{
+                          {data => [], class => $_[3][0],
+                            type => 'equivalence class'};
 			}
 		;
 
@@ -223,6 +234,9 @@ sub _Lexer {
     {
           $$input=~/\Greturn\b/gc
       and return('RETURN',[ undef, $old_lineno ]);
+
+          $$input=~/\Gclass\b/gc
+      and return('CLASS',[ undef, $old_lineno ]);
 
           $$input=~/\G([A-Za-z_.][A-Za-z0-9_.]*)/gc
       and return('IDENTIFIER',[ $1, $old_lineno ]);

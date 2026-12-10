@@ -24,6 +24,7 @@ share/src/generator/rule/simple_terminal_rule.cc
 share/src/generator/rule/simple_terminal_rule.h
 share/src/generator/rule/terminal_rule.cc
 share/src/generator/rule/terminal_rule.h
+share/src/generator/rule/terminal_values.h
 share/src/generator/rule_list/rule_list.cc
 share/src/generator/rule_list/rule_list.h
 share/src/generator/shared/searchable_list
@@ -86,6 +87,8 @@ t/run.t
 t/grammars/cached_reset.yg
 t/grammars/cached_value.yg
 t/grammars/default_action.yg
+t/grammars/class_terminal.lg
+t/grammars/class_terminal.yg
 t/grammars/caching.yg
 t/grammars/empty_action.yg
 t/grammars/equivalence_reset.lg
@@ -104,6 +107,7 @@ t/grammars/std_names.yg
 t/results/cached_reset
 t/results/cached_value
 t/results/default_action
+t/results/class_terminal
 t/results/empty_action
 t/results/equivalence_reset
 t/results/infinite_loop

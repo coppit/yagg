@@ -7,7 +7,6 @@
 #include "model/utility/terminal_utility.h"
 [[[
 $OUT .= "\n#include <map>\n" if $equivalence;
-$OUT .= qq{\n#include "generator/rule/terminal_values.h"\n} if defined $class;
 chomp $OUT;
 '';
 ]]]

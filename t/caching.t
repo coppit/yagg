@@ -23,6 +23,8 @@ my @tests = (
   [ 't/grammars/caching.yg', 7 ],
   [ 't/grammars/cached_reset.yg', 4 ],
   [ 't/grammars/left_recursion.yg', 4 ],
+  # Values from a user's class in a cached nonterminal
+  [ 't/grammars/class_terminal.yg t/grammars/class_terminal.lg', 8, 48 ],
   [ 'examples/hexadecimal/hexadecimal.yg ' .
     'examples/hexadecimal/hexadecimal.lg', 4, 16**4 ],
 );

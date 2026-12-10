@@ -26,6 +26,7 @@ src/generator/rule/simple_terminal_rule.cc
 src/generator/rule/simple_terminal_rule.h
 src/generator/rule/terminal_rule.cc
 src/generator/rule/terminal_rule.h
+src/generator/rule/terminal_values.h
 src/generator/rule_list
 src/generator/rule_list/rule_list.cc
 src/generator/rule_list/rule_list.h

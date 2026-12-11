@@ -40,6 +40,8 @@ src/model
 src/model/nonterminal_rules
 src/model/nonterminal_rules/wfe.cc
 src/model/nonterminal_rules/wfe.h
+src/model/nonterminal_rules/wfe_parse_1.cc
+src/model/nonterminal_rules/wfe_parse_1.h
 src/model/terminal_rules
 src/model/terminal_rules/ATOMIC.cc
 src/model/terminal_rules/ATOMIC.h

@@ -486,7 +486,7 @@ sub Post_Process_Grammar
   $grammar->{'BISON_PRECEDENCE'} = { map { $_ => $grammar->{'TERM'}{$_} }
     grep { defined $grammar->{'TERM'}{$_} } keys %{ $grammar->{'TERM'} } };
 
-  Apply_Precedence($grammar);
+  Specialize_For_Parser($grammar);
 
   # Compute the terminals and nonterminals
   # A token that no rule uses, such as one that only names a precedence level
@@ -702,39 +702,612 @@ sub Nonterminals_With_Used_Values
 
 # --------------------------------------------------------------------------
 
-# Bison uses %left, %right, %nonassoc, %precedence and %prec to pick one parse
-# of an ambiguous grammar. yagg generates every derivation, so instead it
-# rewrites each nonterminal's operator productions so that it derives exactly
-# the parse trees that bison builds, each string once.
-#
-# A production's precedence is that of its %prec symbol, or else of its last
-# terminal that has one. For a nonterminal e, a production with precedence
-# that starts and ends with e is infix, one that only ends with e is prefix,
-# and one that only starts with e is postfix. Its operands are the e at
-# those ends. Uses of e anywhere else, such as inside parentheses, are a new
-# expression and stay e.
-#
-# Bison's choice comes down to this: in the left operand of an operator, no
-# operator that is open on the right (infix or prefix) may bind more loosely
-# than it, anywhere along the operand's right edge. With the same precedence,
-# only a left-associative one may. Likewise in a right operand, along its
-# left edge, for operators that are open on the left (infix or postfix), where
-# only a right-associative one may. Nonassociative ones may not. %precedence
-# leaves ties to bison's default, shifting, which acts as right-associative. So a low-precedence prefix operator can start a right operand, as in
-# a + ! b when ! binds more loosely than +, but then it takes the rest of the
-# expression: a + ! b + c is a + !(b + c).
-#
-# Each new nonterminal is e with a limit on each edge, and its productions are
-# e's, minus the operators that the limits rule out, with operands that carry
-# the limits on. Nonterminals that derive the same trees are merged, so a
-# grammar whose unary operators bind tightest gets one nonterminal per level,
-# as if written by hand. The symbols keep their positions, so actions see the
-# same $n, and the new nonterminals have e's type. A nonterminal with only
-# prefix or only postfix operators can't be ambiguous, so it stays as it is.
-
-# The nonterminal that each nonterminal made by Apply_Precedence was made
-# from, so that messages can use the grammar's own names
+# The nonterminal that each nonterminal made by Specialize_For_Parser was
+# made from, so that messages can use the grammar's own names
 my %precedence_original;
+
+# --------------------------------------------------------------------------
+
+# Bison chooses one parse where the grammar allows several: by precedence and
+# associativity, by %prec, and in an unresolved conflict by shifting or by
+# reducing the earliest rule. The generator should print only the trees that
+# bison's parser builds. This rewrites the grammar so that it derives exactly
+# those trees, using Parse::Yapp's LALR(1) tables, which are bison's.
+#
+# Each nonterminal A becomes copies A(p, f, L): the subtrees of A that the
+# parser builds starting in state p, whose first token is f (or that are
+# empty), when the token after them is L. A copy has a production only where
+# every shift and reduce the parser does over it is the one the tree needs.
+# The parser can choose differently from the tree only at a conflict point,
+# a state and token where bison discarded an action, so only those are
+# checked. Tokens that act alike at every conflict point are one class, and
+# f and L are tracked only for copies whose trees they can change. Copies
+# that derive the same trees are then merged, as in DFA minimization. A
+# grammar without conflicts is left as it is.
+
+sub Specialize_For_Parser
+{
+  my $grammar = shift;
+
+  my @starts = ($grammar->{'STARTING_RULE'}, @{ $grammar->{'OTHER_STARTS'} || [] });
+
+  my @rules = @{ $grammar->{'RULES'} };
+  my %rules_of;
+  push @{ $rules_of{ $rules[$_][0] } }, $_ foreach 0 .. $#rules;
+
+  my %term = %{ $grammar->{'TERM'} || {} };
+  my %is_term = map { $_ => 1 } keys %term;
+
+  my %copies;      # copy name => [ [ rule index, [ symbols ] ], ... ]
+  my %original;    # copy name => nonterminal
+  my %root_copies; # start => [ copy names ]
+
+  foreach my $run (0 .. $#starts)
+  {
+    my $start = $starts[$run];
+    my $tables = Parser_Tables($grammar, $start);
+    return 0 unless defined $tables;
+
+    my ($states, $cp, $yapp_rule_of, $eof) = @$tables;
+
+    # No conflict reachable from this start symbol: nothing to do for it
+    next unless %$cp;
+
+    my $result = Specialized_Copies($grammar, \@rules, \%rules_of, \%is_term,
+      $start, $states, $cp, $yapp_rule_of, $eof, "r$run");
+
+    my ($copies, $roots) = @$result;
+    foreach my $name (keys %$copies)
+    {
+      $copies{$name} = $copies->{$name};
+      ($original{$name}) = $name =~ /^(.*?)\0/;
+    }
+    $root_copies{$start} = $roots;
+  }
+
+  return 0 unless %copies;
+
+  # Merge copies that derive the same trees: refine a partition of them
+  # until copies in one class have the same productions, up to the classes
+  # of their children
+  my %class = map { $_ => $original{$_} } keys %copies;
+  my $count = scalar keys %{{ reverse %class }};
+  while (1)
+  {
+    my (%id_of_signature, %new_class);
+    foreach my $copy (sort keys %copies)
+    {
+      my $signature = join "\n", $class{$copy}, sort map {
+        join ' ', $_->[0], map { exists $class{$_} ? "<$class{$_}>" : $_ }
+          @{ $_->[1] } } @{ $copies{$copy} };
+      $id_of_signature{$signature} = scalar keys %id_of_signature
+        unless exists $id_of_signature{$signature};
+      $new_class{$copy} = $id_of_signature{$signature};
+    }
+    %class = %new_class;
+    my $new_count = scalar keys %id_of_signature;
+    last if $new_count == $count;
+    $count = $new_count;
+  }
+
+  # Name each class. The start symbol's root copies become the start symbol
+  # itself, with all their productions. Otherwise the first class of a
+  # nonterminal, in the order the copies were made, keeps its name, and the
+  # others get a numbered one.
+  my %names_in_use = map { $_ => 1 } keys %{ $grammar->{'NTERM'} }, keys %term;
+  my %name_of_class;
+  my %number;
+
+  foreach my $start (@starts)
+  {
+    next unless $root_copies{$start};
+    $name_of_class{ $class{$_} } = $start foreach @{ $root_copies{$start} };
+  }
+
+  my %named;
+  $named{$_} = 1 foreach values %name_of_class;
+
+  foreach my $copy (sort { Copy_Order($a, $b) } keys %copies)
+  {
+    my $class = $class{$copy};
+    next if exists $name_of_class{$class};
+
+    my $nonterminal = $original{$copy};
+    my $name = $nonterminal;
+    if ($named{$nonterminal})
+    {
+      do
+      {
+        $name = $nonterminal . '_parse_' . ++$number{$nonterminal};
+      } while $names_in_use{$name};
+      $precedence_original{$name} = $nonterminal;
+    }
+    $named{$nonterminal} = 1;
+    $name_of_class{$class} = $name;
+  }
+
+  # The new rules, in place of the rules of each nonterminal that has copies
+  my %new_rules_of;
+  my %done;
+  foreach my $copy (sort { Copy_Order($a, $b) } keys %copies)
+  {
+    my $name = $name_of_class{ $class{$copy} };
+
+    foreach my $production (@{ $copies{$copy} })
+    {
+      my ($rule_index, $symbols) = @$production;
+      my @rhs = map { exists $class{$_} ? $name_of_class{ $class{$_} } : $_ }
+        @$symbols;
+
+      next if $done{$name}{ join ' ', $rule_index, @rhs }++;
+
+      my $rule = $rules[$rule_index];
+      push @{ $new_rules_of{ $original{$copy} } },
+        [ $name, \@rhs, undef, @{$rule}[3 .. $#$rule] ];
+    }
+  }
+
+  my @all;
+  my %placed;
+  foreach my $rule (@rules)
+  {
+    my $nonterminal = $rule->[0];
+    if ($new_rules_of{$nonterminal})
+    {
+      push @all, @{ $new_rules_of{$nonterminal} }
+        unless $placed{$nonterminal}++;
+      next;
+    }
+    push @all, $rule;
+  }
+  @{ $grammar->{'RULES'} } = @all;
+
+  # A mid-rule action's rule refers to its enclosing rule, for the symbols
+  # before it. Point each copy of one at a copy of the enclosing rule that
+  # uses it, whose symbols have the same types.
+  {
+    my %mid_rule_rules;
+    foreach my $rules (values %new_rules_of)
+    {
+      foreach my $rule (@$rules)
+      {
+        push @{ $mid_rule_rules{ $rule->[0] } }, $rule if defined $rule->[4];
+      }
+    }
+
+    foreach my $rules (values %new_rules_of)
+    {
+      foreach my $rule (@$rules)
+      {
+        foreach my $k (0 .. $#{ $rule->[1] })
+        {
+          my $symbol = $rule->[1][$k];
+          next unless $mid_rule_rules{$symbol};
+          $_->[4] = [ $rule, $k ] foreach @{ $mid_rule_rules{$symbol} };
+        }
+      }
+    }
+  }
+
+  foreach my $name (values %name_of_class)
+  {
+    next if exists $grammar->{'NTERM'}{$name};
+    my $nonterminal = $precedence_original{$name};
+    $grammar->{'NTERM'}{$name} = [];
+    $grammar->{'TYPES'}{$name} = $grammar->{'TYPES'}{$nonterminal}
+      if $grammar->{'TYPES'} && exists $grammar->{'TYPES'}{$nonterminal};
+  }
+
+  dprint "Specialized for the parser: " . scalar(keys %copies) .
+    " copies merged into " . scalar(keys %{{ reverse %name_of_class }}) .
+    " nonterminals, " . scalar(@all) . " rules (was " . scalar(@rules) . ")";
+
+  return 1;
+}
+
+# Copies in the order they were made: by run, then by their number
+
+sub Copy_Order
+{
+  my ($a, $b) = @_;
+  my ($ra, $na) = $a =~ /\0(\w+)\0(\d+)$/;
+  my ($rb, $nb) = $b =~ /\0(\w+)\0(\d+)$/;
+  return $ra cmp $rb || $na <=> $nb;
+}
+
+# --------------------------------------------------------------------------
+
+# Parse::Yapp's LALR(1) tables for the grammar, with the given start symbol
+# and the grammar's precedence. Returns the states, the conflict points
+# (state => { token => 1 }), and for each of Parse::Yapp's rule numbers the
+# index of the grammar's rule. Undef if Parse::Yapp can't build them.
+
+sub Parser_Tables
+{
+  my $grammar = shift;
+  my $start = shift;
+
+  my %term = %{ $grammar->{'TERM'} || {} };
+
+  my $text = '';
+  my @tokens = sort grep { !/^\0/ && $_ ne 'error' && !/^'/ } keys %term;
+  $text .= "%token @tokens\n" if @tokens;
+
+  # Precedence levels, lowest first, and a token for each level for %prec.
+  # %precedence has no associativity: bison shifts on a tie.
+  my %by_level;
+  foreach my $token (sort keys %term)
+  {
+    next unless defined $term{$token};
+    push @{ $by_level{ $term{$token}[1] } }, $token;
+  }
+  my %token_of_level;
+  foreach my $level (sort { $a <=> $b } keys %by_level)
+  {
+    my @level_tokens = @{ $by_level{$level} };
+    $token_of_level{$level} = $level_tokens[0];
+    my $assoc = $term{ $level_tokens[0] }[0];
+    $assoc = 'RIGHT' if $assoc eq 'PRECEDENCE';
+    $text .= '%' . lc($assoc) . " @level_tokens\n";
+  }
+
+  $text .= "%start $start\n%%\n";
+
+  # Parse::Yapp wants each nonterminal's rules together, so a nonterminal's
+  # rules all come where its first one is. That changes which rule wins a
+  # reduce/reduce conflict only when the rules of two nonterminals are
+  # interleaved.
+  my (%indices_of_rule, %alternatives, @order);
+  foreach my $i (0 .. $#{ $grammar->{'RULES'} })
+  {
+    my ($lhs, $rhs, $level) = @{ $grammar->{'RULES'}[$i] };
+    push @order, $lhs unless $alternatives{$lhs};
+    push @{ $alternatives{$lhs} }, "@$rhs" .
+      (defined $level ? " %prec $token_of_level{$level}" : '');
+    push @{ $indices_of_rule{ join ' ', $lhs, @$rhs } }, $i;
+  }
+  $text .= "$_ : " . join("\n  | ", @{ $alternatives{$_} }) . " ;\n"
+    foreach @order;
+  $text .= "%%\n";
+
+  require Parse::Yapp::Lalr;
+  my $parser = eval { Parse::Yapp::Lalr->new(input => $text) };
+  unless (defined $parser)
+  {
+    warn "yagg: warning: Parse::Yapp couldn't build the parser's tables, " .
+      "so strings that bison's parser rejects or parses differently may be " .
+      "generated: $@";
+    return undef;  ## no critic (ProhibitExplicitReturnUndef)
+  }
+
+  # Parse::Yapp drops useless rules, so its rules are matched to the
+  # grammar's by their symbols, in order
+  my @yapp_rule_of;
+  my $yapp_rules = $parser->{'GRAMMAR'}{'RULES'};
+  foreach my $n (1 .. $#$yapp_rules)
+  {
+    my ($lhs, $rhs) = @{ $yapp_rules->[$n] };
+    $yapp_rule_of[$n] = shift @{ $indices_of_rule{ join ' ', $lhs, @$rhs } };
+  }
+
+  my %cp;
+  my $conflicts = $parser->{'CONFLICTS'};
+  foreach my $state (keys %{ $conflicts->{'SOLVED'} })
+  {
+    $cp{$state}{ $_->[1] } = 1 foreach @{ $conflicts->{'SOLVED'}{$state} };
+  }
+  foreach my $state (keys %{ $conflicts->{'FORCED'}{'DETAIL'} })
+  {
+    $cp{$state}{ $_->[0] } = 1
+      foreach @{ $conflicts->{'FORCED'}{'DETAIL'}{$state}{'LIST'} || [] };
+  }
+
+  return [ $parser->{'STATES'}, \%cp, \@yapp_rule_of,
+    $yapp_rules->[0][1][-1] ];
+}
+
+# --------------------------------------------------------------------------
+
+# The copies of the nonterminals reachable from a start symbol, as
+# [ { copy name => [ [ rule index, [ symbols ] ], ... ] }, [ root copies ] ].
+# A copy's name is its nonterminal's, a NUL, the run and a NUL and its
+# number, in the order the copies are made.
+
+sub Specialized_Copies
+{
+  my ($grammar, $rules, $rules_of, $is_term, $start, $states, $cp,
+    $yapp_rule_of, $eof, $run) = @_;
+
+  # What the parser does in state s with lookahead t: 's' to shift, a rule
+  # index to reduce, or undef for an error
+  my $action = sub
+  {
+    my ($s, $t) = @_;
+    my $actions = $states->[$s]{'ACTIONS'};
+    my $a = exists $actions->{$t} ? $actions->{$t} : $actions->{''};
+    return undef unless defined $a;  ## no critic (ProhibitExplicitReturnUndef)
+    return 's' if $a > 0;
+    return $a == 0 ? 'accept' : $yapp_rule_of->[-$a];
+  };
+
+  # Whether the parser in state s, seeing t, does what the tree needs
+  my $ok = sub
+  {
+    my ($s, $t, $want) = @_;
+    return 1 unless $cp->{$s}{$t};
+    my $a = $action->($s, $t);
+    return defined $a && $a eq $want;
+  };
+
+  my $next_state = sub
+  {
+    my ($s, $x) = @_;
+    return undef unless defined $s;  ## no critic (ProhibitExplicitReturnUndef)
+    if ($is_term->{$x})
+    {
+      my $a = $states->[$s]{'ACTIONS'}{$x};
+      return defined $a && $a > 0 ? $a : undef;
+    }
+    return $states->[$s]{'GOTOS'}{$x};
+  };
+
+  # The states before each symbol of a rule, and after the last one
+  my $states_of = sub
+  {
+    my ($p, $r) = @_;
+    my @q = ($p);
+    push @q, $next_state->($q[-1], $_) foreach @{ $rules->[$r][1] };
+    return @q;
+  };
+
+  my @terms = sort grep { $_ ne 'error' } keys %$is_term, $eof;
+  my @cp_states = sort { $a <=> $b } keys %$cp;
+
+  # Tokens that act alike at every conflict point are one class, named by
+  # the first of them
+  my (%class_of_signature, %cls);
+  foreach my $t (@terms)
+  {
+    my $signature = join ',', map { $cp->{$_}{$t} ?
+      (defined $action->($_, $t) ? $action->($_, $t) : 'e') : '-' } @cp_states;
+    $class_of_signature{$signature} = $t
+      unless exists $class_of_signature{$signature};
+    $cls{$t} = $class_of_signature{$signature};
+  }
+  my @lookaheads = sort values %class_of_signature;
+
+  # The (nonterminal, state) pairs reachable from the start
+  my %reach;
+  my @work = ([$start, 0]);
+  while (my $w = shift @work)
+  {
+    my ($A, $p) = @$w;
+    next if $reach{$A}{$p}++;
+    foreach my $r (@{ $rules_of->{$A} || [] })
+    {
+      my $q = $p;
+      foreach my $x (@{ $rules->[$r][1] })
+      {
+        push @work, [$x, $q] unless $is_term->{$x};
+        $q = $next_state->($q, $x);
+        last unless defined $q;
+      }
+    }
+  }
+
+  my %nullable;
+  my $changed = 1;
+  while ($changed)
+  {
+    $changed = 0;
+    foreach my $rule (@$rules)
+    {
+      next if $nullable{ $rule->[0] };
+      next if grep { $is_term->{$_} || !$nullable{$_} } @{ $rule->[1] };
+      $nullable{ $rule->[0] } = 1;
+      $changed = 1;
+    }
+  }
+
+  # Whether the token after A's subtree from state p can change which trees
+  # the parser builds (Lrel): when a reduction along A's right edge, through
+  # children that can be empty, happens in a state with a conflict point.
+  # Whether A's first token can (Frel): when it is the token after an
+  # earlier sibling whose Lrel holds, or A starts a parent whose Frel holds.
+  my (%Lrel, %Frel);
+  $changed = 1;
+  while ($changed)
+  {
+    $changed = 0;
+    foreach my $A (keys %reach)
+    {
+      foreach my $p (keys %{ $reach{$A} })
+      {
+        next if $Lrel{$A}{$p};
+        RULE: foreach my $r (@{ $rules_of->{$A} })
+        {
+          my @q = $states_of->($p, $r);
+          next unless defined $q[-1];
+          if ($cp->{ $q[-1] })
+          {
+            $Lrel{$A}{$p} = 1;
+            $changed = 1;
+            last;
+          }
+          my @x = @{ $rules->[$r][1] };
+          for (my $k = $#x; $k >= 0; $k--)
+          {
+            last if $is_term->{ $x[$k] };
+            if ($Lrel{ $x[$k] }{ $q[$k] })
+            {
+              $Lrel{$A}{$p} = 1;
+              $changed = 1;
+              last RULE;
+            }
+            last unless $nullable{ $x[$k] };
+          }
+        }
+      }
+    }
+  }
+
+  $changed = 1;
+  while ($changed)
+  {
+    $changed = 0;
+    foreach my $A (keys %reach)
+    {
+      foreach my $p (keys %{ $reach{$A} })
+      {
+        foreach my $r (@{ $rules_of->{$A} })
+        {
+          my @q = $states_of->($p, $r);
+          next unless defined $q[-1];
+          my @x = @{ $rules->[$r][1] };
+          my $all_empty_before = 1;
+          for (my $k = 0; $k <= $#x; $k++)
+          {
+            my $need = $all_empty_before && $Frel{$A}{$p};
+            for (my $j = $k - 1; $j >= 0 && !$need; $j--)
+            {
+              last if $is_term->{ $x[$j] };
+              $need = 1 if $Lrel{ $x[$j] }{ $q[$j] };
+              last unless $nullable{ $x[$j] };
+            }
+            if (!$is_term->{ $x[$k] } && $need && !$Frel{ $x[$k] }{ $q[$k] })
+            {
+              $Frel{ $x[$k] }{ $q[$k] } = 1;
+              $changed = 1;
+            }
+            $all_empty_before = 0
+              if $is_term->{ $x[$k] } || !$nullable{ $x[$k] };
+          }
+        }
+      }
+    }
+  }
+
+  my $fkey = sub { my ($A, $p, $f) = @_; $Frel{$A}{$p} ? $f : '*' };
+  my $lkey = sub { my ($A, $p, $L) = @_; $Lrel{$A}{$p} ? $L : '*' };
+
+  # FL{A}{p}{f}{L}: A from state p has a tree whose yield starts with f (''
+  # if empty) that the parser builds when the next token is L
+  my %FL;
+
+  # The ways to finish rule r of A from state p, given the token L after
+  # A: [ first token class, [ symbols ] ], where a symbol is a terminal or
+  # a copy [ B, q, f, L ]. Without $want_symbols, only the distinct firsts.
+  my $suffixes = sub
+  {
+    my ($A, $p, $r, $L, $want_symbols) = @_;
+    my @x = @{ $rules->[$r][1] };
+    my @q = $states_of->($p, $r);
+    return () unless defined $q[-1];
+    return () unless $ok->($q[-1], $L, $r);
+
+    my @suffixes = ([ '', [] ]);
+    for (my $k = $#x; $k >= 0; $k--)
+    {
+      my (%seen, @new);
+      foreach my $suffix (@suffixes)
+      {
+        my ($first, $symbols) = @$suffix;
+        if ($is_term->{ $x[$k] })
+        {
+          next unless defined $cls{ $x[$k] } && $ok->($q[$k], $x[$k], 's');
+          my $f = $cls{ $x[$k] };
+          next if !$want_symbols && $seen{$f}++;
+          push @new, [ $f, $want_symbols ? [ $x[$k], @$symbols ] : [] ];
+        }
+        else
+        {
+          my $B = $x[$k];
+          my $lookahead = $first ne '' ? $first : $L;
+          my $fl = $FL{$B}{ $q[$k] } or next;
+          my $l = $lkey->($B, $q[$k], $lookahead);
+          foreach my $f (sort keys %$fl)
+          {
+            next unless $fl->{$f}{$l};
+            my $new_first = $f ne '' ? $f : $first;
+            next if !$want_symbols && $seen{$new_first}++;
+            push @new, [ $new_first,
+              $want_symbols ? [ [ $B, $q[$k], $f, $l ], @$symbols ] : [] ];
+          }
+        }
+      }
+      @suffixes = @new;
+      last unless @suffixes;
+    }
+
+    return @suffixes;
+  };
+
+  $changed = 1;
+  while ($changed)
+  {
+    $changed = 0;
+    foreach my $A (sort keys %reach)
+    {
+      foreach my $p (sort { $a <=> $b } keys %{ $reach{$A} })
+      {
+        foreach my $r (@{ $rules_of->{$A} })
+        {
+          foreach my $L ($Lrel{$A}{$p} ? @lookaheads : ('*'))
+          {
+            foreach my $suffix ($suffixes->($A, $p, $r, $L, 0))
+            {
+              my $f = $fkey->($A, $p, $suffix->[0]);
+              $changed = 1 unless $FL{$A}{$p}{$f}{$L}++;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  # Emit the productions of each copy reachable from the start, top down
+  my %name_of;
+  my $number = 0;
+  my $name = sub
+  {
+    my $key = join "\0", @_;
+    $name_of{$key} = "$_[0]\0$run\0" . $number++
+      unless exists $name_of{$key};
+    return $name_of{$key};
+  };
+
+  my (@todo, @roots, %copies);
+  my $end = $lkey->($start, 0, $cls{$eof});
+  foreach my $f (sort keys %{ $FL{$start}{0} || {} })
+  {
+    next unless $FL{$start}{0}{$f}{$end};
+    push @todo, [$start, 0, $f, $end];
+    push @roots, $name->($start, 0, $f, $end);
+  }
+
+  while (my $todo = shift @todo)
+  {
+    my ($A, $p, $F, $L) = @$todo;
+    my $copy = $name->(@$todo);
+    next if exists $copies{$copy};
+    $copies{$copy} = [];
+
+    foreach my $r (@{ $rules_of->{$A} })
+    {
+      foreach my $suffix ($suffixes->($A, $p, $r, $L eq '*' ? $cls{$eof} : $L, 1))
+      {
+        next unless $fkey->($A, $p, $suffix->[0]) eq $F;
+        my @symbols = map { ref $_ ? do { push @todo, $_; $name->(@$_) } : $_ }
+          @{ $suffix->[1] };
+        push @{ $copies{$copy} }, [ $r, \@symbols ];
+      }
+    }
+  }
+
+  return [ \%copies, \@roots ];
+}
+
+# --------------------------------------------------------------------------
 
 # A symbol's name in the user's grammar, and the same for each word of a
 # string of symbols. A mid-rule action's nonterminal is shown as bison
@@ -751,242 +1324,6 @@ sub User_Names
   }ge;
 
   return $text;
-}
-
-sub Apply_Precedence
-{
-  my $grammar = shift;
-
-  my %term = %{ $grammar->{'TERM'} || {} };
-
-  # The associativity of each precedence level, for %prec
-  my %assoc_of_level;
-  foreach my $symbol (keys %term)
-  {
-    next unless defined $term{$symbol};
-    $assoc_of_level{$term{$symbol}[1]} = $term{$symbol}[0];
-  }
-
-  return unless %assoc_of_level;
-
-  my %names = map { $_ => 1 } keys %{ $grammar->{'NTERM'} }, keys %term;
-
-  my @nonterminals;
-  my %seen;
-  foreach my $rule (@{ $grammar->{'RULES'} })
-  {
-    push @nonterminals, $rule->[0] unless $seen{$rule->[0]}++;
-  }
-
-  foreach my $nonterminal (@nonterminals)
-  {
-    my @rules = grep { $_->[0] eq $nonterminal } @{ $grammar->{'RULES'} };
-
-    # For each production: its kind (infix, prefix, postfix or other), and
-    # for an operator, its rank, 2 * level + 1, and associativity
-    my @info;
-    my %kinds;
-
-    foreach my $rule (@rules)
-    {
-      my @rhs = @{ $rule->[1] };
-
-      my $level = $rule->[2];
-      unless (defined $level)
-      {
-        foreach my $symbol (reverse @rhs)
-        {
-          next unless defined $term{$symbol};
-          $level = $term{$symbol}[1];
-          last;
-        }
-      }
-
-      my $first = @rhs >= 2 && $rhs[0] eq $nonterminal;
-      my $last = @rhs >= 2 && $rhs[-1] eq $nonterminal;
-
-      my $kind = 'other';
-      if (defined $level && ($first || $last) &&
-          !($first && $last && @rhs < 3))
-      {
-        $kind = $first && $last ? 'infix' : $last ? 'prefix' : 'postfix';
-      }
-
-      $kinds{$kind} = 1;
-      # With %precedence, a tie is a conflict that bison resolves by
-      # shifting, as if right-associative
-      my $assoc = defined $level ? $assoc_of_level{$level} : undef;
-      $assoc = 'RIGHT' if defined $assoc && $assoc eq 'PRECEDENCE';
-
-      push @info, { kind => $kind,
-        rank => defined $level ? 2 * $level + 1 : undef, assoc => $assoc };
-    }
-
-    next unless $kinds{'infix'} || $kinds{'prefix'} && $kinds{'postfix'};
-
-    # A state is the limit on its left edge and on its right edge. An
-    # operator of rank r is allowed under a limit v if r > v. A limit of 2l
-    # allows level l, and 2l+1 doesn't. -1 allows everything.
-    my $state_key = sub { "$_[0],$_[1]" };
-    my %productions_of;
-    my @queue = ([-1, -1]);
-    my %queued = ($state_key->(-1, -1) => 1);
-
-    while (my $state = shift @queue)
-    {
-      my ($left, $right) = @$state;
-      my @productions;
-
-      foreach my $i (0..$#rules)
-      {
-        my ($kind, $rank, $assoc) = @{ $info[$i] }{'kind', 'rank', 'assoc'};
-        my @children;
-
-        if ($kind ne 'other')
-        {
-          my $open_left = $kind eq 'infix' || $kind eq 'postfix';
-          my $open_right = $kind eq 'infix' || $kind eq 'prefix';
-          next if $open_left && $rank <= $left;
-          next if $open_right && $rank <= $right;
-
-          # What this operator allows along the right edge of its left
-          # operand, and along the left edge of its right operand
-          my $for_left_operand = $assoc eq 'LEFT' ? $rank - 1 : $rank;
-          my $for_right_operand = $assoc eq 'RIGHT' ? $rank - 1 : $rank;
-
-          my $last = $#{ $rules[$i][1] };
-          push @children, [0, $left, $for_left_operand] if $open_left;
-          push @children, [$last, $for_right_operand, $right] if $open_right;
-        }
-
-        foreach my $child (@children)
-        {
-          my $key = $state_key->(@{$child}[1,2]);
-          next if $queued{$key}++;
-          push @queue, [ @{$child}[1,2] ];
-        }
-
-        push @productions, [ $i, \@children ];
-      }
-
-      $productions_of{$state_key->($left, $right)} = \@productions;
-    }
-
-    # Merge states that derive the same trees: start from which productions
-    # they allow, and split until the operands' classes agree too
-    my @states = sort keys %productions_of;
-    my %class;
-    my $signature = sub
-    {
-      my $state = shift;
-      return join ';', map {
-        my ($i, $children) = @$_;
-        "$i:" . join(',', map { defined $class{$_} ?
-          $class{$_} : '' } map { $state_key->(@{$_}[1,2]) } @$children)
-      } @{ $productions_of{$state} };
-    };
-
-    %class = map { $_ => 0 } @states;
-    my $classes = 0;
-    while (1)
-    {
-      my %number;
-      my %new_class;
-      foreach my $state (@states)
-      {
-        my $key = "$class{$state}|" . $signature->($state);
-        $number{$key} = scalar keys %number unless exists $number{$key};
-        $new_class{$state} = $number{$key};
-      }
-      my $count = scalar keys %number;
-      %class = %new_class;
-      last if $count == $classes;
-      $classes = $count;
-    }
-
-    # One nonterminal per class, with the nonterminal itself for the
-    # unlimited state, which allows every production
-    my $start_class = $class{$state_key->(-1, -1)};
-    my %name_of_class = ($start_class => $nonterminal);
-    my @class_order = ($start_class);
-    my $count = 0;
-    foreach my $state (@states)
-    {
-      my $class = $class{$state};
-      next if exists $name_of_class{$class};
-      my $name = "${nonterminal}_prec_" . ++$count;
-      $name .= '_' while $names{$name};
-      $names{$name} = 1;
-      $name_of_class{$class} = $name;
-      push @class_order, $class;
-    }
-
-    my %state_of_class;
-    foreach my $state (@states)
-    {
-      $state_of_class{$class{$state}} = $state
-        unless exists $state_of_class{$class{$state}};
-    }
-    $state_of_class{$start_class} = $state_key->(-1, -1);
-
-    my @new_rules;
-    foreach my $class (@class_order)
-    {
-      my $name = $name_of_class{$class};
-
-      foreach my $production (@{ $productions_of{$state_of_class{$class}} })
-      {
-        my ($i, $children) = @$production;
-        my $rule = $rules[$i];
-
-        my @rhs = @{ $rule->[1] };
-        foreach my $child (@$children)
-        {
-          $rhs[$child->[0]] =
-            $name_of_class{$class{$state_key->(@{$child}[1,2])}};
-        }
-
-        if ($class == $start_class)
-        {
-          # Changed in place, because a mid-rule action's rule refers to its
-          # enclosing rule
-          @{ $rule->[1] } = @rhs;
-          push @new_rules, $rule;
-        }
-        else
-        {
-          push @new_rules, [ $name, \@rhs, @{$rule}[2..$#$rule] ];
-        }
-      }
-    }
-
-    # Put the new rules where the nonterminal's first rule was
-    my %old_rule = map { $_ => 1 } @rules;
-    my @all;
-    my $placed = 0;
-    foreach my $rule (@{ $grammar->{'RULES'} })
-    {
-      if ($old_rule{$rule})
-      {
-        push @all, @new_rules unless $placed++;
-        next;
-      }
-      push @all, $rule;
-    }
-    @{ $grammar->{'RULES'} } = @all;
-
-    my @new_names = map { $name_of_class{$_} } @class_order[1..$#class_order];
-    foreach my $name (@new_names)
-    {
-      $precedence_original{$name} = $nonterminal;
-      $grammar->{'NTERM'}{$name} = [];
-      $grammar->{'TYPES'}{$name} = $grammar->{'TYPES'}{$nonterminal}
-        if $grammar->{'TYPES'} && exists $grammar->{'TYPES'}{$nonterminal};
-    }
-
-    dprint "Precedence for $nonterminal: " . scalar(@states) . " states, " .
-      scalar(@class_order) . " nonterminals";
-  }
 }
 
 # --------------------------------------------------------------------------
@@ -2556,7 +2893,7 @@ EOF
 # report is a strong hint, and its unifying counterexamples are proof: strings
 # with two parse trees, which the generator prints more than once. Bison
 # gets the grammar as written, with its precedence declarations, which
-# Apply_Precedence follows. Skipped when bison isn't installed.
+# Specialize_For_Parser follows. Skipped when bison isn't installed.
 
 sub Check_For_Ambiguity
 {
@@ -2627,15 +2964,18 @@ sub Check_For_Ambiguity
   if (@examples)
   {
     my $shown = @examples > 5 ? 5 : @examples;
-    $message .= " The grammar is ambiguous, so the generator will print " .
-      "some strings more than once. Each of these has two parse trees:\n" . join('', map { "  $_\n" } @examples[0..$shown-1]);
+    $message .= " The grammar is ambiguous. Like bison's parser, the " .
+      "generator follows bison's choice in each conflict, a shift or the " .
+      "earlier rule, and leaves out the other parse trees. Each of these " .
+      "strings has two:\n" . join('', map { "  $_\n" } @examples[0..$shown-1]);
     $message .= "  (and " . (@examples - $shown) . " more)\n"
       if @examples > $shown;
   }
   else
   {
-    $message .= " The grammar may be ambiguous, in which case the generator " .
-      "will print some strings more than once.\n";
+    $message .= " The grammar may be ambiguous. Like bison's parser, the " .
+      "generator follows bison's choice in each conflict, a shift or the " .
+      "earlier rule.\n";
   }
 
   warn $message;
@@ -2675,7 +3015,7 @@ sub Run_Bison
 # --------------------------------------------------------------------------
 
 # The grammar as bison sees it: the rules as written, before
-# Apply_Precedence, with their precedence declarations, but without actions.
+# Specialize_For_Parser, with their precedence declarations, but without actions.
 # A named terminal with one constant value is declared with the value as its
 # alias, so that bison's examples show the value.
 
@@ -3973,43 +4313,46 @@ last rule, but deeper nonterminals in that position still cost one.
 
 If a nonterminal can derive itself without using up any input, as in
 C<a : b ; b : a | "x" ;>, or through symbols that can all be empty, every
-string has infinitely many derivations. B<yagg> warns about such a grammar,
-naming the cycle, and the generator may print strings many times or never
-finish. Fix the grammar instead: bison reports conflicts for these rules too.
+string has infinitely many derivations. Bison reports conflicts for these
+rules, and B<yagg> follows its parser, which never goes around such a cycle,
+so each string is generated once, as bison parses it. If B<yagg> can't build
+the parser's tables, it warns about such a grammar instead, naming the
+cycle, and the generator may print strings many times or never finish.
 Recursion through a symbol that always uses up input, as in
 C<list : item list | ;>, is fine.
 
-=item Ambiguous grammars
+=item Ambiguous grammars and precedence
 
-An ambiguous grammar has strings with more than one parse tree, and the
-generator prints such a string once for each. Whether a grammar is ambiguous
-can't be decided in general, but when bison is installed, B<yagg> runs it on
-the grammar, without actions, and warns if bison reports conflicts that the
-precedence declarations don't resolve. When there are at most ten conflicts,
-Bison 3.7 and later also look for strings with two parse trees, which prove
-the grammar ambiguous, and B<yagg> prints the first few, such as
-C<"if" "(" expression ")" "if" "(" expression ")" statement "else"
-statement> for C's dangling else. Without such a string a conflict only
-hints at ambiguity: some unambiguous grammars have conflicts too. Set
-YAGG_BISON to an empty value to skip the check.
+B<yagg> generates the parse trees that bison's parser builds, and no others.
+Where the grammar allows several parses, bison chooses one: by precedence and
+associativity (C<%left>, C<%right>, C<%nonassoc>, C<%precedence> and
+C<%prec>), and in a conflict that they don't resolve, by shifting or by
+reducing the earlier rule. So each string is generated once, C<a == b == c>
+isn't generated when C<==> is C<%nonassoc>, a low-precedence prefix operator
+such as Perl's C<not> can start a right operand, as in C<a == not b>, and for
+C's dangling else only the tree that attaches the C<else> to the inner C<if>
+is generated.
 
-=item Precedence and associativity
+To do this, B<yagg> builds the parser's LALR(1) tables with Parse::Yapp, and
+makes copies of nonterminals for the parser states and tokens around them
+that change which trees bison builds, so that the grammar derives exactly
+those trees. The copies are named after the original, such as C<exp_parse_1>,
+messages use the original name, and actions see the same C<$n>. The start
+symbol keeps its name, and so does one copy of each other nonterminal,
+which is what C<generate E<lt>ruleE<gt> E<lt>lengthE<gt>> generates for it.
+A grammar without conflicts is unchanged. One difference from bison: when the
+rules of two nonterminals are interleaved, a reduce/reduce conflict between
+them is resolved as if each nonterminal's rules were together.
 
-Bison uses C<%left>, C<%right>, C<%nonassoc>, C<%precedence> and C<%prec> to
-choose one parse of an ambiguous grammar, such as C<exp : exp "+" exp | exp
-"*" exp | NUMBER ;>. B<yagg> rewrites such a nonterminal's operator
-productions so that it derives exactly the parse trees that bison builds, so
-each string is generated once, C<a == b == c> isn't generated when C<==> is
-C<%nonassoc>, and a low-precedence prefix operator such as Perl's C<not> can
-start a right operand, as in C<a == not b>. A production's precedence is
-that of its C<%prec> symbol, or of its last terminal that has one.
-Productions that start and end with the nonterminal are infix operators,
-ones that only end with it are prefix operators, and ones that only start
-with it are postfix operators. The new nonterminals are named after the
-original, such as C<exp_prec_1>, and messages use the original name. Actions
-see the same C<$n>. Precedence between different nonterminals isn't applied,
-nor to productions such as C<exp : exp exp>. As in bison, C<%precedence>
-without associativity resolves a tie as right-associative.
+Whether a grammar is ambiguous can't be decided in general, but when bison is
+installed, B<yagg> runs it on the grammar, without actions, and warns if
+bison reports conflicts that the precedence declarations don't resolve.
+When there are at most ten conflicts, Bison 3.7 and later also look for
+strings with two parse trees, which prove the grammar ambiguous, and B<yagg>
+prints the first few, such as C<"if" "(" expression ")" "if" "(" expression
+")" statement "else" statement> for C's dangling else. Without such a string
+a conflict only hints at ambiguity: some unambiguous grammars have conflicts
+too. Set YAGG_BISON to an empty value to skip the check.
 
 =item Two action blocks in a row are an action and an unaction
 

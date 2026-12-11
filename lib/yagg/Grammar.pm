@@ -344,7 +344,8 @@ sub _ReduceGrammar {
                    TYPES => $values->{TYPES},
                    UNION => $values->{UNION},
                    VALUE_TYPE => $values->{VALUE_TYPE},
-                   OTHER_STARTS => $values->{OTHER_STARTS} };
+                   OTHER_STARTS => $values->{OTHER_STARTS},
+                   TERMINAL_VALUES => $values->{TERMINAL_VALUES} };
     my($rules,$nterm,$term) =  @$values {'RULES', 'NTERM', 'TERM'};
 
     ($ufrules,$ufnterm) = _UsefulRules($rules,$nterm);

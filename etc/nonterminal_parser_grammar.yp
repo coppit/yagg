@@ -24,6 +24,7 @@ use Carp;
 
 my($input,$lexlevel,@lineno,$nberr,$prec,$precedences,$labelno);
 my($syms,$declarations,$epilogue,$token,$term,$nterm,$rules,$precterm,$start,$nullable,$aliases);
+my $terminal_values;
 my ($expect, $first_lhs, $types, $union, $value_type, $ignored,
     $other_starts);
 
@@ -306,6 +307,66 @@ token_decl:
     };
     $_[1]
     }
+/* yagg's own: a token's values, as in the .lg file, so that the grammar
+   needs no .lg file for it. ( "a" | "b" ) is an alternation, [ "x" | "y" ]
+   an equivalence class, [ "id_#" ] an equivalence generator, and
+   ( class Name ) and [ class Name ] take their values from a C++ class.
+   Plain words need no quotes. */
+| id int_opt terminal_values
+    {
+        exists($$terminal_values{$_[1][0]})
+    and _SyntaxError(1,"Values for token $_[1][0] given twice",$_[1][1]);
+
+    $$terminal_values{$_[1][0]} = $_[3];
+    $_[1]
+    }
+;
+
+terminal_values:
+  '(' terminal_value_list ')'
+    {
+      @{$_[2]} == 1
+        ? { data => $_[2][0], type => 'simple' }
+        : { data => $_[2], type => 'alternation' };
+    }
+| '[' terminal_value_list ']'
+    {
+      @{$_[2]} == 1 && $_[2][0] =~ /^".*[^\\]#/
+        ? { data => $_[2][0], type => 'equivalence generator' }
+        : { data => $_[2], type => 'equivalence alternation' };
+    }
+| BRACKETED_ID
+    {
+      { data => [ "\"$_[1][0]\"" ], type => 'equivalence alternation' };
+    }
+| '(' IDENT IDENT ')'
+    {
+          $_[2][0] eq 'class'
+      or  _SyntaxError(2,"Expected ( class Name ), found ( $_[2][0] $_[3][0] )",
+            $_[2][1]);
+
+      { data => [], class => $_[3][0], type => 'class' };
+    }
+| '[' IDENT IDENT ']'
+    {
+          $_[2][0] eq 'class'
+      or  _SyntaxError(2,"Expected [ class Name ], found [ $_[2][0] $_[3][0] ]",
+            $_[2][1]);
+
+      { data => [], class => $_[3][0], type => 'equivalence class' };
+    }
+;
+
+terminal_value_list:
+  terminal_value                            { [ $_[1] ] }
+| terminal_value_list PIPE terminal_value   { push(@{$_[1]},$_[3]); $_[1] }
+;
+
+terminal_value:
+  STRING    { $_[1][0] }
+| CHAR      { $_[1][0] }
+| INT       { $_[1][0] }
+| IDENT     { "\"$_[1][0]\"" }
 ;
 
 id:
@@ -1328,6 +1389,7 @@ sub Parse {
     $start="";
     $nullable={};
     $aliases={};
+    $terminal_values={};
     $expect=0;
     $first_lhs=undef;
     $types={};
@@ -1346,10 +1408,10 @@ sub Parse {
 
     @$parsed{ 'HEAD', 'TAIL', 'RULES', 'NTERM', 'TERM',
               'NULL', 'PREC', 'SYMS',  'START', 'EXPECT', 'TYPES', 'UNION',
-              'VALUE_TYPE', 'OTHER_STARTS' }
+              'VALUE_TYPE', 'OTHER_STARTS', 'TERMINAL_VALUES' }
     =       (  $declarations,  $epilogue,  $rules,  $nterm,  $term,
                $nullable, $precterm, $syms, $start, $expect, $types, $union,
-               $value_type, $other_starts);
+               $value_type, $other_starts, $terminal_values);
 
     undef($input);
     undef($lexlevel);

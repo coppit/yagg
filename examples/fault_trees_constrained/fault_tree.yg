@@ -58,14 +58,14 @@ set<string> declarations;
 }
 
 %type  <text>        system_event
-%type  <text>        node_list
+%type  <text>        top_node
 
 %type  <text_list>   ands_list_opt
 %type  <text_list>   ors_list_opt
 %type  <text_list>   pands_list_opt
 %type  <text_list>   thresholds_list_opt
 %type  <text_list>   spares_list_opt
-%type  <text_list>   basic_events_list
+%type  <text_list>   basic_events_list_opt
 %type  <text_list>   fdeps_list_opt
 %type  <text_list>   seqs_list_opt
 
@@ -102,8 +102,12 @@ set<string> declarations;
 
 %% 
 
+// The system event's definition comes first, and the other definitions
+// follow in type order. Requiring the type order for every definition would
+// reject every tree whose system event is not of the first type used, such as
+// an OR gate over an AND gate.
 fault_tree:
-  system_event node_list eof {
+  system_event top_node node_list eof {
     if (*$1 != *$2)
       fault_tree_textual_parser_error("The first defined event " + *$2 + " is not the system event " + *$1);
 
@@ -170,24 +174,20 @@ eof:
 
 // ---------------------------------------------------------------------------
 
+top_node:
+  and_gate { $$ = $1; } %pure |
+  or_gate { $$ = $1; } %pure |
+  pand_gate { $$ = $1; } %pure |
+  threshold_gate { $$ = $1; } %pure |
+  spare_gate { $$ = $1; } %pure |
+  basic_event { $$ = $1; } %pure;
+
+// ---------------------------------------------------------------------------
+
 node_list:
   ands_list_opt ors_list_opt pands_list_opt thresholds_list_opt
-  spares_list_opt basic_events_list fdeps_list_opt seqs_list_opt
+  spares_list_opt basic_events_list_opt fdeps_list_opt seqs_list_opt
   {
-    list<string> merged_list;
-    merged_list.insert(merged_list.end(),$1->begin(),$1->end());
-    merged_list.insert(merged_list.end(),$2->begin(),$2->end());
-    merged_list.insert(merged_list.end(),$3->begin(),$3->end());
-    merged_list.insert(merged_list.end(),$4->begin(),$4->end());
-    merged_list.insert(merged_list.end(),$5->begin(),$5->end());
-    merged_list.insert(merged_list.end(),$6->begin(),$6->end());
-
-    if (merged_list.size() > 0)
-      *$$ = merged_list.front();
-    else
-      fault_tree_textual_parser_error(
-        "You must be at least one gate or basic event in the fault tree\n");
-
     delete $1;
     delete $2;
     delete $3;
@@ -835,14 +835,11 @@ seq_constraint :
 
 // ---------------------------------------------------------------------------
 
-basic_events_list :
-  basic_event {
+basic_events_list_opt :
+  /* NOTHING */ {
     $$ = new list<string>;
-    $$->push_back(*$1);
-
-    delete $1;
   } %pure |
-  basic_events_list basic_event {
+  basic_events_list_opt basic_event {
     $$ = $1;
 
     // Check for out-of-order definition.

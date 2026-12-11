@@ -52,6 +52,10 @@ my %tests = (
     ['nullable','none'],
   "yagg -c -r 5 -o $TEMPDIR/output t/grammars/nullable.yg t/grammars/nullable.lg" =>
     ['nullable','none'],
+  "yagg -r 5 -o $TEMPDIR/output t/grammars/mid_rule_values.yg" =>
+    ['mid_rule_values','none'],
+  "yagg -c -r 5 -o $TEMPDIR/output t/grammars/mid_rule_values.yg" =>
+    ['mid_rule_values','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/pure.yg" =>
     ['pure','none'],
   # -F ignores %pure and unaction blocks, so the result must not change when

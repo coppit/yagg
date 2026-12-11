@@ -14,7 +14,7 @@ using namespace std;
 // The strings of this terminal's values, shared by its instances. A deque,
 // so that adding one doesn't move the others. A local static, so that it
 // exists before any instance does.
-deque<string>& ::yagg_[[[$terminal]]]::Tokens()
+deque<string>& yagg_[[[$terminal]]]::Tokens()
 {
   static deque<string> tokens;
 
@@ -27,9 +27,7 @@ if ($equivalence)
 
 // ---------------------------------------------------------------------------
 
-// Through a typedef: a leading :: would continue the map type
-typedef ::yagg_${terminal} This_Terminal_Rule;
-map<unsigned int, unsigned int> This_Terminal_Rule::counts;
+map<unsigned int, unsigned int> yagg_${terminal}::counts;
 EOF
 }
 
@@ -66,7 +64,7 @@ if (defined $class)
 
 // ---------------------------------------------------------------------------
 
-$class& ::yagg_${terminal}::Values()
+$class& yagg_${terminal}::Values()
 {
   static $class values;
 
@@ -81,7 +79,7 @@ chomp $OUT;
 
 // ---------------------------------------------------------------------------
 
-const string* ::yagg_[[[$terminal]]]::Set_Value(const unsigned int in_index)
+const string* yagg_[[[$terminal]]]::Set_Value(const unsigned int in_index)
 {
 [[[
 if (defined $class)

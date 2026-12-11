@@ -37,11 +37,6 @@
 
 using namespace std;
 
-// Rule class names are qualified with :: so that a nonterminal named like a
-// standard library name, such as initializer_list, isn't ambiguous. A class
-// definition can't start with ::, hence this typedef.
-typedef ::yagg_[[[$nonterminal]]] This_Nonterminal_Rule;
-
 // ---------------------------------------------------------------------------
 
 [[[
@@ -51,9 +46,9 @@ foreach my $i (1..$#productions+1)
 
 // ---------------------------------------------------------------------------
 
-class This_Nonterminal_Rule::match_$i : public Rule_List
+class yagg_${nonterminal}::match_$i : public Rule_List
 {
-  friend class ::yagg_${nonterminal};
+  friend class yagg_${nonterminal};
 EOF
 
     $OUT .= "\n  $return_type dollar_dollar;\n"
@@ -73,7 +68,7 @@ EOF
 
     foreach my $rule (@{$productions[$i-1]{'rules'}})
     {
-      $OUT .= "    push_back(new ::yagg_${rule});\n";
+      $OUT .= "    push_back(new yagg_${rule});\n";
     }
 
     $OUT .=<<EOF;
@@ -159,7 +154,7 @@ EOF
 ]]]
 // ---------------------------------------------------------------------------
 
-::yagg_[[[$nonterminal]]]::yagg_[[[$nonterminal]]]() : Nonterminal_Rule()
+yagg_[[[$nonterminal]]]::yagg_[[[$nonterminal]]]() : Nonterminal_Rule()
 {
 [[[
   foreach my $i (1..$#productions+1)
@@ -175,7 +170,7 @@ EOF
 
 // ---------------------------------------------------------------------------
 
-::yagg_[[[$nonterminal]]]::~yagg_[[[$nonterminal]]]()
+yagg_[[[$nonterminal]]]::~yagg_[[[$nonterminal]]]()
 {
 [[[
   foreach my $i (1..$#productions+1)
@@ -189,7 +184,7 @@ EOF
 
 // ---------------------------------------------------------------------------
 
-void ::yagg_[[[$nonterminal]]]::Initialize(const unsigned int in_allowed_length, const Rule *in_previous_rule)
+void yagg_[[[$nonterminal]]]::Initialize(const unsigned int in_allowed_length, const Rule *in_previous_rule)
 {
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
   // The strings come from the forest, so the productions aren't needed
@@ -267,7 +262,7 @@ EOF
 ]]]
 // ---------------------------------------------------------------------------
 
-void ::yagg_[[[$nonterminal]]]::Reset_String()
+void yagg_[[[$nonterminal]]]::Reset_String()
 {
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
 #ifdef SHORT_RULE_TRACE
@@ -298,7 +293,7 @@ void ::yagg_[[[$nonterminal]]]::Reset_String()
 
 // ---------------------------------------------------------------------------
 
-const bool ::yagg_[[[$nonterminal]]]::Check_For_String()
+const bool yagg_[[[$nonterminal]]]::Check_For_String()
 {
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
   if (!Rule::Check_For_String() || m_exhausted)
@@ -329,7 +324,7 @@ const bool ::yagg_[[[$nonterminal]]]::Check_For_String()
 
 // ---------------------------------------------------------------------------
 
-void ::yagg_[[[$nonterminal]]]::Append_Tokens(string &out_string) const
+void yagg_[[[$nonterminal]]]::Append_Tokens(string &out_string) const
 {
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
   // While rendering, keep the start that hasn't changed since last time

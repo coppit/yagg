@@ -1920,7 +1920,7 @@ sub Generate_Nonterminals
             $grammar->{'RETURN_TYPES'}{$first_rule} eq $return_type)
         {
           $productions[-1]{'default value'} =
-            "((::yagg_${first_rule}*)(*this)[0])->Get_Value()";
+            "((yagg_${first_rule}*)(*this)[0])->Get_Value()";
         }
 
         # An action with side effects needs a way to be undone. Without an
@@ -2094,7 +2094,7 @@ EOF
           'm_previous_rule' . ('->Get_Previous_Rule()' x ($distance - 1));
       }
 
-      $code =~ s/\$$i\b/((::yagg_$rules[$i-1]*)($rule_expression))->Get_Value()/g;
+      $code =~ s/\$$i\b/((yagg_$rules[$i-1]*)($rule_expression))->Get_Value()/g;
     }
   }
 
@@ -2365,7 +2365,7 @@ sub Forest_Code
   my %terminals = map { $_ => 1 } @{$grammar->{'TERMINALS'}};
 
   my $code = <<"END_CODE";
-const Forest_Node* ::yagg_${nonterminal}::Get_Forest(const unsigned int in_length)
+const Forest_Node* yagg_${nonterminal}::Get_Forest(const unsigned int in_length)
 {
   static map<unsigned int, const Forest_Node*> nodes;
 
@@ -2375,7 +2375,7 @@ const Forest_Node* ::yagg_${nonterminal}::Get_Forest(const unsigned int in_lengt
     return found->second;
 
   Forest::Frame frame;
-  if (!Forest::Enter(typeid(::yagg_$nonterminal), in_length, frame))
+  if (!Forest::Enter(typeid(yagg_$nonterminal), in_length, frame))
     return Forest::Empty();
 
   Forest_Node *node = Forest::New_Node();
@@ -2387,8 +2387,8 @@ END_CODE
     my $operator = $production->{'length constraint'} =~ /^=/ ? '==' : '>=';
     my ($number) = $production->{'length constraint'} =~ /(\d+)/;
 
-    my @getters = map { $terminals{$_} ? "&Terminal_Forest< ::yagg_$_ >" :
-      "&::yagg_${_}::Get_Forest" } @{ $production->{'rules'} };
+    my @getters = map { $terminals{$_} ? "&Terminal_Forest<yagg_$_>" :
+      "&yagg_${_}::Get_Forest" } @{ $production->{'rules'} };
 
     $code .= <<"END_CODE";
 

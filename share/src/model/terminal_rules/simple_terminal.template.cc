@@ -16,7 +16,7 @@ using namespace std;
 // The strings of this terminal's values, shared by its instances. A deque,
 // so that adding one doesn't move the others. A local static, so that it
 // exists before any instance does.
-deque<string>& ::yagg_[[[$terminal]]]::Tokens()
+deque<string>& yagg_[[[$terminal]]]::Tokens()
 {
   static deque<string> tokens;
 
@@ -25,7 +25,7 @@ deque<string>& ::yagg_[[[$terminal]]]::Tokens()
 
 // ---------------------------------------------------------------------------
 
-::yagg_[[[$terminal]]]::yagg_[[[$terminal]]]()
+yagg_[[[$terminal]]]::yagg_[[[$terminal]]]()
 {
   return_value = [[[ $strings[0] ]]];
 

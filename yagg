@@ -1180,8 +1180,9 @@ sub Post_Process_Terminals
   }
 
 
-  # Make all the terminal strings arrays
-  foreach my $terminal (@{$grammar->{'TERMINALS'}})
+  # Make all the terminal strings arrays, including those of tokens that the
+  # grammar uses only to name a precedence level for %prec
+  foreach my $terminal (keys %{$terminal_data->{'TERMINALS'}})
   {
     $terminal_data->{'TERMINALS'}{$terminal}{'data'} =
       [ $terminal_data->{'TERMINALS'}{$terminal}{'data'} ]

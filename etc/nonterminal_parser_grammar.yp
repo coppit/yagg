@@ -24,14 +24,14 @@ use Carp;
 
 my($input,$lexlevel,@lineno,$nberr,$prec,$precedences,$labelno);
 my($syms,$declarations,$epilogue,$token,$term,$nterm,$rules,$precterm,$start,$nullable,$aliases);
-my($expect,$first_lhs,$types,$union,$value_type,$ignored);
+my ($expect, $first_lhs, $types, $union, $value_type, $ignored);
 
 # Bison's identifiers, which can have dots and dashes
-my($id_re)=qr/[A-Za-z_.][-A-Za-z0-9_.]*/;
+my $id_re = qr/[A-Za-z_.][-A-Za-z0-9_.]*/;
 
 # Bison's directives, by the token yagg's parser uses for each. Like bison,
 # _ and - are the same in them.
-my(%directives)=(
+my %directives = (
     (map { $_ => 'PERCENT_OPTION' } qw(
       debug locations glr-parser nondeterministic-parser no-lines
       pure-parser token-table verbose yacc error-verbose fixed-output-files)),
@@ -151,8 +151,7 @@ params_opt:
 
 grammar_declaration:
   symbol_declaration
-# Bison 3.8 allows several start symbols. yagg starts from the first, and
-# generate can be given another.
+# Bison 3.8 allows several start symbols. yagg generates from the first.
 | PERCENT_START symbols_1
     {
       # The first that isn't a literal: a token can't be the start
@@ -193,7 +192,7 @@ symbol_declaration:
 | PERCENT_TOKEN token_decls
             {
                 for (@{$_[2]}) {
-                    my($symbol,$lineno,$type)=@$_;
+                    my ($symbol, $lineno, $type) = @$_;
 
                     _SetType($symbol, $type);
 
@@ -220,7 +219,7 @@ symbol_declaration:
 | precedence_declarator token_decls_for_prec
     {
       for (@{$_[2]}) {
-          my($symbol,$lineno,$type)=@$_;
+          my ($symbol, $lineno, $type) = @$_;
 
           _SetType($symbol, $type);
 
@@ -687,7 +686,7 @@ sub _Lexer {
     and return('TAG_NONE',[ '', $lineno[0] ]);
         $$input=~/\G<((?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)+)>/gc
     and do {
-        my($type)=$1;
+        my $type = $1;
         $lineno[1]+= $type=~tr/\n//;
         $type =~ s/^\s+|\s+$//g;
         return('TYPE',[ $type, $lineno[0] ]);
@@ -717,8 +716,8 @@ sub _Lexer {
                      :        # colon
                  }xsgc
     and do {
-        my($name,$ref)=($1,$3);
-        my($blanks)=$2.(defined($4) ? $4 : '');
+        my ($name, $ref) = ($1,$3);
+        my $blanks = $2.(defined($4) ? $4 : '');
 
         $lineno[1]+= $blanks=~tr/\n//;
 
@@ -795,7 +794,7 @@ sub _Lexer {
 
         $$input=~/\G%\{/gc
     and do {
-        my($code);
+        my $code;
 
         my $from=pos($$input);
         my $to;
@@ -839,7 +838,7 @@ sub _Lexer {
     # a name, so that %token doesn't match the start of %token-table.
         $$input=~/\G%([A-Za-z][-\w]*)/gc
     and do {
-        my($name)=$1;
+        my $name = $1;
         (my $canonical = $name) =~ tr/_/-/;
 
             exists($directives{$canonical})
@@ -943,8 +942,8 @@ sub _SyntaxError {
 
 # Warns once for each directive that only changes the parser bison writes
 sub _Ignored {
-    my($directive)=@_;
-    my($name,$lineno)=@$directive;
+    my $directive = shift;
+    my ($name, $lineno) = @$directive;
 
         $$ignored{$name}++
     or  _SyntaxError(0,"Parser option \"$name\" is not supported. ".
@@ -954,7 +953,7 @@ sub _Ignored {
 
 # %define variable value. Only api.value.type matters to yagg.
 sub _Define {
-    my($variable,$value)=@_;
+    my ($variable, $value) = @_;
 
         $$variable[0] eq 'api.value.type'
     and $value_type = $$value[2] eq 'code' ? "{$$value[0]}" : $$value[0];
@@ -963,7 +962,7 @@ sub _Define {
 
 # %code [qualifier] { code }: like %{ %}, but %code top goes first
 sub _Code {
-    my($qualifier,$code)=@_;
+    my ($qualifier, $code) = @_;
 
         defined($qualifier)
     and $$qualifier[0] eq 'top'
@@ -978,14 +977,14 @@ sub _Code {
 
 # [ [ symbol, line ], ... ] to [ [ symbol, line, type ], ... ]
 sub _Typed {
-    my($symbols,$type)=@_;
+    my ($symbols, $type) = @_;
 
     [ map { [ @$_[0,1], defined($type) ? $$type[0] : undef ] } @$symbols ]
 }
 
 # Bison names can have dots and dashes, which C++ names can't
 sub _Mangle {
-    my($name)=@_;
+    my $name = shift;
 
     $name =~ s/\./_dot_/g;
     $name =~ s/-/_dash_/g;
@@ -996,17 +995,17 @@ sub _Mangle {
 # named references in the code, checks %empty, makes predicates into actions,
 # and drops names and types.
 sub _Resolve_Rhs {
-    my($lhs,$rhs)=@_;
-    my($lhs_name,$lhs_line,$lhs_ref)=@$lhs;
+    my ($lhs, $rhs) = @_;
+    my ($lhs_name, $lhs_line, $lhs_ref) = @$lhs;
 
     # Bison's named references: explicit names from [name], and the names of
     # the symbols themselves
-    my(%explicit,%implicit);
-    my($position)=0;
-    my($has_symbols)=0;
+    my (%explicit, %implicit);
+    my $position = 0;
+    my $has_symbols = 0;
 
     for my $item (@$rhs) {
-        my($kind)=$$item[0];
+        my $kind = $$item[0];
 
             $kind eq 'SYMB'
         and do {
@@ -1027,9 +1026,9 @@ sub _Resolve_Rhs {
     }
 
     my $resolve = sub {
-        my($sigil,$tag,$name,$line)=@_;
+        my ($sigil, $tag, $name, $line) = @_;
 
-        my(@found);
+        my @found;
         if (exists $explicit{$name}) {
             @found = @{$explicit{$name}};
         }
@@ -1048,13 +1047,13 @@ sub _Resolve_Rhs {
     };
 
     my $translate = sub {
-        my($code)=@_;
+        my $code = shift;
 
             defined($code)
         or  return $code;
 
-        my($line)=$$code[1];
-        my($text)=$$code[0];
+        my $line = $$code[1];
+        my $text = $$code[0];
 
         # Skip strings, characters and comments
         $text =~ s{
@@ -1072,11 +1071,11 @@ sub _Resolve_Rhs {
         return [ $text, @$code[1..$#$code] ];
     };
 
-    my(@result);
-    my($position_now)=0;
+    my @result;
+    my $position_now = 0;
 
     for my $item (@$rhs) {
-        my($kind)=$$item[0];
+        my $kind = $$item[0];
 
             $kind eq 'SYMB'
         and do {
@@ -1103,7 +1102,7 @@ sub _Resolve_Rhs {
             ++$position_now;
             # yagg drops a string as soon as its predicate is false. A
             # predicate changes nothing, so it needs no fork.
-            my($code,$line)=@{$$item[1]};
+            my ($code, $line) = @{$$item[1]};
             push(@result,[ 'BRACED_CODE',
                            [ "if (!($code)) yyerror(\"semantic predicate failed\");",
                              $line, undef, undef, 1 ] ]);
@@ -1126,9 +1125,9 @@ sub _Resolve_Rhs {
 # Whether a code item is the last action or predicate in the rhs, with no
 # symbol after it
 sub _Is_Last_Action {
-    my($rhs,$item)=@_;
+    my ($rhs, $item) = @_;
 
-    my($seen)=0;
+    my $seen = 0;
     for my $other (@$rhs) {
         if ($other == $item) { $seen = 1; next }
             $seen

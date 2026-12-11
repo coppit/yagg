@@ -10,7 +10,7 @@ use File::Find;
 use File::Spec::Functions qw( :ALL );
 use yagg::Config;
 
-plan tests => 9;
+plan tests => 10;
 
 my $output_dir = catdir($TEMPDIR, 'output');
 
@@ -48,6 +48,20 @@ SKIP:
   Run_Yagg("-f -o $output_dir t/grammars/ambiguous.yg")
     and is(read_text(catfile($TEMPDIR, 'generate.stderr')), '',
       'YAGG_BISON set to empty turns off the ambiguity check');
+}
+
+# A terminal can't get values from both the .yg and the .lg file
+{
+  my $lg = catfile($TEMPDIR, 'twice.lg');
+  open my $lg_fh, '>', $lg or die "Can't write $lg: $!";
+  print $lg_fh "%%\n\"-\" return OP;\n";
+  close $lg_fh;
+
+  my $stderr = catfile($TEMPDIR, 'generate.stderr');
+  system Yagg_Command() .
+    " -f -o $output_dir t/grammars/grammar_values.yg $lg 2>$stderr >/dev/null";
+  like(read_text($stderr), qr/Terminal OP has values in both the \.yg and the \.lg file/,
+    'Error for values given in both files');
 }
 
 # A file that yagg didn't generate, outside src

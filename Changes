@@ -10,6 +10,10 @@ Revision history for yagg
     with lower precedence than an infix one is the exception: with "!"
     below "+", a + ! b isn't generated. Tokens that only name a precedence
     level for %prec no longer need a value in the .lg file. (GitHub #23)
+  - A grammar can give a terminal's values in its %token declaration, with
+    the terminal file's syntax, so that it needs no .lg file:
+    %token VARIABLE [ x | y ], %token OP ( "+" | "-" ), [ "id_#" ] and
+    ( class Name ) or [ class Name ]. (GitHub #31)
   - Mid-rule actions can read the values of the symbols before them ($1 and
     so on) and set their own $$, typed with <type>{ ... }, $<type>$, or
     $<type>n in a later action. (GitHub #42)

@@ -985,6 +985,17 @@ sub Post_Process_Terminals
   $terminal_data->{'OPTIONS'}{'prefix'} = "yy"
     unless defined $terminal_data->{'OPTIONS'}{'prefix'};
 
+  # Values given with %token in the grammar file, as in %token VAR [x|y]
+  my $grammar_values = delete $grammar->{'TERMINAL_VALUES'} || {};
+  foreach my $terminal (sort keys %$grammar_values)
+  {
+    report_and_exit "Terminal $terminal has values in both the .yg and the " .
+      ".lg file\n" if exists $terminal_data->{'TERMINALS'}{$terminal};
+
+    $terminal_data->{'TERMINALS'}{$terminal} = $grammar_values->{$terminal};
+    $terminal_data->{'TERMINALS'}{$terminal}{'in_grammar_file'} = 1;
+  }
+
   ($grammar,$terminal_data) =
     Create_Virtual_Terminals($grammar, $terminal_data);
 
@@ -993,7 +1004,8 @@ sub Post_Process_Terminals
   # file
   foreach my $terminal (@{$grammar->{'TERMINALS'}})
   {
-    report_and_exit "Terminal $terminal is not defined in the .lg file\n"
+    report_and_exit "Terminal $terminal is not defined in the .lg file, " .
+      "or with values in a %token declaration\n"
       unless exists $terminal_data->{'TERMINALS'}{$terminal};
   }
 
@@ -1616,6 +1628,8 @@ sub Generate_Terminals
       nonpointer_return_type => Get_Nonpointer_Type($return_type),
       equivalence => $terminal_type =~ /^equivalence/ ? 1 : 0,
       class => $terminal_data->{'TERMINALS'}{$terminal}{'class'},
+      # A class named in the .yg file is defined in its code
+      class_in_grammar_file => $terminal_data->{'TERMINALS'}{$terminal}{'in_grammar_file'} ? 1 : 0,
       generator_prefix => undef,
       generator_suffix => undef,
     );
@@ -3586,6 +3600,25 @@ In square brackets, the values form an equivalence class, as above, and there
 may be infinitely many of them: the generator only ever asks for one more
 value than the string already uses. Without them, the class must run out of
 values.
+
+=head3 Values in the Grammar File
+
+A grammar can give a terminal's values in its C<%token> declaration instead
+of in the terminal file, with the same syntax. A grammar whose terminals are
+all given this way, or written as constants in its rules, needs no terminal
+file at all:
+
+  %token OPERATOR ( "+" | "-" )
+  %token VARIABLE [ x | y | z ]
+  %token IDENTIFIER [ "id_#" ]
+  %token NOUN ( class Nouns )
+  %token NAME [ class Names ]
+
+These are an alternation, an equivalence class, an equivalence generator,
+and classes of values, as described above. Plain words need no quotes. A
+class named in C<%token> is defined in the grammar file's C<%{ %}> code. A
+terminal can't get values from both files. As in bison, a single string after
+a token name, as in C<%token PLUS "+">, is the token's alias, not its value.
 
 =head1 BUGS, LIMITATIONS, POSSIBLE IMPROVEMENTS
 

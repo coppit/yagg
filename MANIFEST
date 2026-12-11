@@ -100,6 +100,7 @@ t/grammars/caching.yg
 t/grammars/empty_action.yg
 t/grammars/equivalence_reset.lg
 t/grammars/equivalence_reset.yg
+t/grammars/grammar_values.yg
 t/grammars/infinite_loop.yg
 t/grammars/left_recursion.yg
 t/grammars/mid_rule_values.yg
@@ -130,6 +131,7 @@ t/results/default_action
 t/results/class_terminal
 t/results/empty_action
 t/results/equivalence_reset
+t/results/grammar_values
 t/results/infinite_loop
 t/results/left_recursion
 t/results/left_recursion_limited

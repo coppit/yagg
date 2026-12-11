@@ -680,9 +680,15 @@ STALE_BUILD_FILES = $(filter-out $(OBJFILES) $(addsuffix .d,$(OBJFILES)), \
 
 .PHONY: remove_stale_build_files
 remove_stale_build_files :
-	@if test '$(STALE_BUILD_FILES)' != ''; then \
-	   $(RM) -f $(STALE_BUILD_FILES); \
-	 fi
+	$(if $(STALE_BUILD_FILES),@$(RM) -f $(STALE_BUILD_FILES))
+
+# A large grammar has more objects than fit on one command line, so they're
+# added to the archive a few hundred at a time, one command per line.
+define newline
+
+
+endef
+archive_in_chunks = $(if $(2),$(AR) q $(1) $(wordlist 1,200,$(2)) 2>&1$(newline)$(call archive_in_chunks,$(1),$(wordlist 201,$(words $(2)),$(2))))
 
 # Rule to create the library. It's made afresh, so that it doesn't keep the
 # objects of source files that are gone.
@@ -691,10 +697,7 @@ $(LIBDIR)/lib$(LIBRARY_NAME).a : $(call compute_ofiles,$(SRC_DIRS_PATTERN)) \
 	@$(call sub_step_msg,Making library $@)
 	@$(call make_directory,$(shell $(DIRNAME) $@))
 	@$(RM) -f $@
-	@if test '$^' != ''; then \
-	   $(AR) rv $@ $^ 2>&1; \
-	   ranlib $@; \
-	 fi
+	$(if $^,@$(call archive_in_chunks,$@,$^)ranlib $@)
 
 # Rule to generate parser .$(CCFILEEXT) files from .$(YACCFILEEXT) files
 $(BUILDDIR)/%.$(CCFILEEXT) $(BUILDDIR)/%.h : $(SRCDIR)/%.$(YACCFILEEXT)

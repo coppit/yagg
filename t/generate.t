@@ -38,9 +38,17 @@ SKIP:
   skip('bison is not installed', 2)
     unless defined $yagg::Config{'programs'}{'bison'};
 
+  # Bison 3.7 and later print a string with two parse trees. Older ones,
+  # such as macOS's bison 2.3, only report the conflict.
+  my ($major, $minor) =
+    `$yagg::Config{'programs'}{'bison'} --version` =~ /(\d+)\.(\d+)/;
+  my $counterexamples = $major > 3 || ($major == 3 && $minor >= 7);
+
   Run_Yagg("-f -o $output_dir t/grammars/ambiguous.yg")
     and like(read_text(catfile($TEMPDIR, 'generate.stderr')),
-      qr/warning: bison reports 1 shift\/reduce conflict .*\n  expression '\+' expression '\+' expression\n/,
+      $counterexamples ?
+        qr/warning: bison reports 1 shift\/reduce conflict .*\n  expression '\+' expression '\+' expression\n/ :
+        qr/warning: bison reports 1 shift\/reduce conflict/,
       'Warning for an ambiguous grammar');
 
   local $ENV{'YAGG_BISON'} = '';

@@ -3166,7 +3166,8 @@ can use the original names.
 
 With several start symbols (C<%start a b>), F<generate> prints the strings
 of each in turn, each group under a C<Start symbol a:> line, and skips one
-whose shortest string is longer than the length asked for. C<-n> limits
+whose shortest string is longer than the length asked for. Each start
+symbol with no strings of that length gets a warning on standard error. C<-n> limits
 the strings of each. C<generate b 5> generates from C<b> alone.
 
 =back

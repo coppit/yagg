@@ -129,6 +129,7 @@ t/results/infinite_loop
 t/results/left_recursion
 t/results/left_recursion_limited
 t/results/multiple_starts
+t/results/multiple_starts_stderr
 t/results/nullable
 t/results/none
 t/results/pure

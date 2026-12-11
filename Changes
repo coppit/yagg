@@ -323,6 +323,8 @@ Revision history for yagg
     YAGG_CXX and so on to use other programs.
   - On a BSD find, such as macOS's, adapt the generated makefile at run time
   - Report bugs on GitHub Issues instead of RT
+  - The dist's metadata gives the repository, the bug tracker and the
+    license (gpl_2). (Suggested by Paul Howarth.)
   - The generated code's utilities no longer need File::Slurper, which was never
     a prerequisite. Also fix a syntax error in compute_coverage.pl.
     https://rt.cpan.org/Ticket/Display.html?id=130526

@@ -40,7 +40,7 @@ SKIP:
 
   Run_Yagg("-f -o $output_dir t/grammars/ambiguous.yg")
     and like(read_text(catfile($TEMPDIR, 'generate.stderr')),
-      qr/warning: bison reports 1 shift\/reduce conflict .*\n  expression "\+" expression "\+" expression\n/,
+      qr/warning: bison reports 1 shift\/reduce conflict .*\n  expression '\+' expression '\+' expression\n/,
       'Warning for an ambiguous grammar');
 
   local $ENV{'YAGG_BISON'} = '';

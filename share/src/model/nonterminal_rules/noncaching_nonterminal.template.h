@@ -26,7 +26,7 @@ if (defined $return_type)
 }
 
 # Built for the nonterminals above it that keep a forest
-$OUT .= "\n  static const Forest_Node* Get_Forest(const unsigned int in_length);\n"
+$OUT .= "\n  static const Forest_Symbol& Symbol();\n"
   if $has_forest;
 ]]]
 protected:

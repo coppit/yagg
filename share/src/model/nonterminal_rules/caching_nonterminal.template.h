@@ -34,8 +34,8 @@ if (defined $return_type)
   virtual const bool Check_For_String();
   virtual void Append_Tokens(string &out_string) const;
 
-  // This nonterminal's strings at a length, built once and shared
-  static const Forest_Node* Get_Forest(const unsigned int in_length);
+  // This nonterminal's productions, for the lazy shared forest
+  static const Forest_Symbol& Symbol();
 
 protected:
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION

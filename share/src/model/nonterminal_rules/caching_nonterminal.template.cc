@@ -280,15 +280,12 @@ void yagg_[[[$nonterminal]]]::Reset_String()
   // been invalidated at another length
   Rule::Reset_String();
 
-  const Forest_Node *forest = Get_Forest(m_allowed_length);
-
   m_first_string = true;
   m_exhausted = false;
 
-  if (forest->count == 0)
+  if (!Forest::Has_Strings(Symbol(), m_allowed_length) ||
+      !m_cursor.Reset(&Symbol(), m_allowed_length))
     Invalidate();
-  else
-    m_cursor.Reset(forest);
 
   return;
 #endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION

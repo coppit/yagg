@@ -1,6 +1,17 @@
 Revision history for yagg
 
 1.4301  Not Released
+  - The shared forest is lazy: it works out each next string from the
+    grammar as it goes, like a generator in Python, instead of building
+    every alternative of every nonterminal at every length before the
+    first string. It keeps only whether each symbol has strings at each
+    length, and the first derivation of each one it has used. The string
+    counts are gone, as nothing used them. PostgreSQL's first string at
+    length 6 (generate -n 1 6) took 55 s and 10.8 GB, and now takes
+    0.01 s and 19 MB, as do lengths up to 50; its first 100,000 strings
+    took 53 s and now take 0.04 s. Generating every string
+    costs about the same as before, up to a third more on the test
+    grammars with the most alternatives, and the output is unchanged.
   - Generate exactly the parse trees that bison's parser builds. yagg
     used to apply precedence only to the operator productions of one
     nonterminal, so jq, PHP and PostgreSQL got strings twice and strings

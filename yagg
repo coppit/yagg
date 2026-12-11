@@ -2672,8 +2672,8 @@ sub Find_Forest_Nonterminals
 
 # --------------------------------------------------------------------------
 
-# The Get_Forest function of a nonterminal that keeps its strings as a shared
-# forest. It adds the productions in the order Initialize adds their rule
+# The Symbol function of a nonterminal that keeps its strings as a lazy
+# shared forest: its productions, in the order Initialize adds their rule
 # lists, with the same length constraints.
 
 sub Forest_Code
@@ -2685,63 +2685,52 @@ sub Forest_Code
   my %terminals = map { $_ => 1 } @{$grammar->{'TERMINALS'}};
 
   my $code = <<"END_CODE";
-const Forest_Node* yagg_${nonterminal}::Get_Forest(const unsigned int in_length)
+const Forest_Symbol& yagg_${nonterminal}::Symbol()
 {
-  static map<unsigned int, const Forest_Node*> nodes;
+  static Forest_Symbol symbol((type_index(typeid(yagg_$nonterminal))));
+  // Its rules' symbols may need this one while their productions are added
+  static bool adding = false;
 
-  map<unsigned int, const Forest_Node*>::const_iterator found =
-    nodes.find(in_length);
-  if (found != nodes.end())
-    return found->second;
+  if (symbol.filled || adding)
+    return symbol;
 
-  Forest::Frame frame;
-  if (!Forest::Enter(typeid(yagg_$nonterminal), in_length, frame))
-    return Forest::Empty();
-
-  Forest_Node *node = Forest::New_Node();
+  adding = true;
 END_CODE
 
-  foreach my $i (1..@productions)
+  foreach my $production (@productions)
   {
-    my $production = $productions[$i-1];
-    my $operator = $production->{'length constraint'} =~ /^=/ ? '==' : '>=';
+    my $exact = $production->{'length constraint'} =~ /^=/ ? 'true' : 'false';
     my ($number) = $production->{'length constraint'} =~ /(\d+)/;
 
-    my @getters = map { $terminals{$_} ? "&Terminal_Forest<yagg_$_>" :
-      "&yagg_${_}::Get_Forest" } @{ $production->{'rules'} };
+    my @symbols = map { $terminals{$_} ? "&Terminal_Symbol<yagg_$_>()" :
+      "&yagg_${_}::Symbol()" } @{ $production->{'rules'} };
+
+    local $" = ",\n      ";
+    my ($declaration, $children) = @symbols ?
+      ("    const Forest_Symbol *children[] = {\n      @symbols };\n",
+       'vector<const Forest_Symbol*>(children, children + ' .
+         scalar(@symbols) . ')') :
+      ('', 'vector<const Forest_Symbol*>()');
 
     $code .= <<"END_CODE";
 
-#ifndef DISABLE_PRODUCTION_LENGTH_OPTIMIZATION
-  if (in_length $operator $number)
-#endif // DISABLE_PRODUCTION_LENGTH_OPTIMIZATION
-END_CODE
-
-    if (@getters)
-    {
-      local $" = ', ';
-      my $count = scalar @getters;
-      $code .= <<"END_CODE";
   {
-    static const Forest::Child_Getter children[] = { @getters };
-    Forest::Add_Production(*node, in_length, children, $count);
+$declaration    symbol.Add_Production(
+#ifndef DISABLE_PRODUCTION_LENGTH_OPTIMIZATION
+      $exact, $number,
+#else
+      false, 0,
+#endif // DISABLE_PRODUCTION_LENGTH_OPTIMIZATION
+      $children);
   }
 END_CODE
-    }
-    else
-    {
-      $code .= "    Forest::Add_Production(*node, in_length, NULL, 0);\n";
-    }
   }
 
   $code .= <<"END_CODE";
 
-  Forest::Finish(*node);
+  symbol.filled = true;
 
-  if (Forest::Leave(frame))
-    nodes[in_length] = node;
-
-  return node;
+  return symbol;
 }
 END_CODE
 
@@ -2870,6 +2859,7 @@ sub Generate_Grammar_Properties
   }
 
   my $replay = @cycle ? 'false' : 'true';
+  my $cycle = @cycle ? 'true' : 'false';
 
   mkpath "$tempdir/src/model/utility";
 
@@ -2877,11 +2867,15 @@ sub Generate_Grammar_Properties
 // Written by yagg: facts about the grammar that the generator needs
 
 #include "generator/rule_list/rule_list.h"
+#include "generator/forest/forest.h"
 
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
 // See Rule_List::Find_Next_Valid_Allocation
 const bool Rule_List::m_replay_allocations = $replay;
 #endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
+
+// See Forest::Has_Same_Length_Cycle
+const bool Forest::s_same_length_cycle = $cycle;
 EOF
 
   return @cycle;
@@ -4305,9 +4299,10 @@ fastest. In a left-recursive rule such as C<list : item | list "," item>,
 the last rule is short, so the generator often moves on to the next
 alternative of a nonterminal, and then rebuilds the whole derivation below
 it. Such grammars gain less from the forest than right-recursive ones. A
-nonterminal whose alternatives are each one terminal, such as C<item : "a" |
-"b">, is kept as one list of tokens, which avoids the rebuild when it is the
-last rule, but deeper nonterminals in that position still cost one.
+nonterminal whose alternatives at a length are each one terminal, such as
+C<item : "a" | "b"> or C<factor : "x" | "(" expr ")"> at length 1, is kept
+there as one list of tokens, which avoids the rebuild when it is the last
+rule, but deeper nonterminals in that position still cost one.
 
 =item Grammars that derive a nonterminal from itself without input
 

@@ -26,11 +26,13 @@ Run_Yagg("-f -o $output_dir t/grammars/pure.yg")
 is(read_text(catfile($TEMPDIR, 'generate.stderr')), '',
   'No warnings for t/grammars/pure.yg');
 
-# A grammar where a nonterminal derives itself without using up any input
+# A grammar where a nonterminal derives itself without using up any input.
+# The conflicts that this causes are resolved as bison's parser resolves
+# them, which leaves no cycle.
 Run_Yagg("-f -o $output_dir t/grammars/same_length_cycle.yg")
-  and like(read_text(catfile($TEMPDIR, 'generate.stderr')),
-    qr/warning: a can derive itself without using up any input \(a -> b -> a\)/,
-    'Warning for a grammar with a same-length cycle');
+  and unlike(read_text(catfile($TEMPDIR, 'generate.stderr')),
+    qr/can derive itself/,
+    'No same-length cycle once the grammar follows the parser');
 
 # An ambiguous grammar, which bison can prove ambiguous
 SKIP:

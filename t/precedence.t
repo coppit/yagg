@@ -1,13 +1,20 @@
 #!/usr/bin/perl
 
-# yagg honors %left, %right, %nonassoc and %prec by rewriting the grammar
-# into one nonterminal per precedence level. t/grammars/precedence.yg must
+# yagg generates the trees that bison's parser builds, so it honors %left,
+# %right, %nonassoc and %prec and bison's default choices in unresolved
+# conflicts. t/grammars/precedence.yg must
 # give the same strings as t/grammars/precedence_levels.yg, which has the
 # levels written out by hand, with no string twice. The counts are those of
 # the strings that a bison parser built from precedence.yg accepts with a
 # value that isn't negative, found by trying every string of that length.
 # precedence_low.yg has a low-precedence prefix operator, which can't be
 # written as levels by hand, so it's only compared with bison's counts.
+# parser_choices.yg has conflicts outside operator productions: %prec on a
+# production without an operator, a prefix operator in another
+# nonterminal's operand, the dangling else, a shift/reduce and a
+# reduce/reduce conflict left to bison's defaults. Its counts are those of
+# the distinct strings that bison's parser accepts, among all the trees of
+# the grammar without its precedence.
 
 use strict;
 use warnings;
@@ -26,7 +33,10 @@ my %bison_counts = ( 5 => 243, 7 => 3357 );
 # The same for precedence_low.yg, which has no .lg file
 my %low_counts = ( 3 => 5, 5 => 31, 7 => 224 );
 
-plan tests => 4 * scalar(keys %bison_counts) + 1 + 2 * scalar(keys %low_counts);
+my %choices_counts = ( 3 => 10, 4 => 45, 5 => 191, 6 => 824, 7 => 3576 );
+
+plan tests => 4 * scalar(keys %bison_counts) + 1 + 2 * scalar(keys %low_counts) +
+  2 * scalar(keys %choices_counts) + 2;
 
 diag "Generating, compiling, and running test generators. Please be patient...";
 
@@ -78,6 +88,36 @@ foreach my $length (sort keys %low_counts)
     my @twice = grep { $seen{$_}++ } @strings;
     is(scalar @twice, 0, "No string twice at length $length");
   }
+}
+
+my $choices = Build('t/grammars/parser_choices.yg', 'choices',
+  't/grammars/parser_choices.lg');
+
+foreach my $length (sort keys %choices_counts)
+{
+  SKIP:
+  {
+    skip("Couldn't build the generator", 2) unless defined $choices;
+
+    my @strings = Strings($choices, $length);
+
+    is(scalar @strings, $choices_counts{$length},
+      "parser_choices.yg gives bison's $choices_counts{$length} strings at length $length");
+
+    my %seen;
+    my @twice = grep { $seen{$_}++ } @strings;
+    is(scalar @twice, 0, "No string twice at length $length");
+  }
+}
+
+SKIP:
+{
+  skip("Couldn't build the generator", 2) unless defined $choices;
+
+  # Bison shifts x after n, so r is never reduced, and reduces q to u, not v
+  my %strings = map { $_ => 1 } Strings($choices, 3);
+  ok(!$strings{'n x y'}, 'n x y is not generated: bison shifts x instead of reducing n to r');
+  ok(!$strings{'q z w'}, 'q z w is not generated: bison reduces q to u, the earlier rule');
 }
 
 # ---------------------------------------------------------------------------

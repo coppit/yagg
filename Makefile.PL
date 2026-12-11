@@ -77,6 +77,8 @@ WriteMakefile(
     'IPC::Cmd'            => 0,
     'IPC::Open3'          => 0,
     'Parse::Yapp::Driver' => '1.05',
+    # Builds the parser's tables, to generate only the trees it builds
+    'Parse::Yapp::Lalr'   => '1.05',
     'Text::Template'      => 0,
     'URI'                 => 0,
   },

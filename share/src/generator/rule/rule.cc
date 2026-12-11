@@ -94,8 +94,11 @@ void Rule::Append_Token(const string &in_token, string &out_string)
 void Rule::Render(string &out_string) const
 {
   // Unchanged since it was rendered where the output has got to, so its
-  // tokens are still there
+  // tokens are still there. A rule that rendered no tokens and was then
+  // marked changed has m_output_start == s_output_unchanged, and must be
+  // rendered again: it may have tokens now.
   if (s_output_reusing && m_output_start == s_output_position &&
+      m_output_start < s_output_unchanged &&
       m_output_end <= s_output_unchanged)
   {
     s_output_position = m_output_end;

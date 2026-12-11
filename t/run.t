@@ -44,6 +44,10 @@ my %tests = (
     ['std_names','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/bison_syntax.yg t/grammars/bison_syntax.lg" =>
     ['bison_syntax','none'],
+  "yagg -r 5 -o $TEMPDIR/output t/grammars/nullable.yg t/grammars/nullable.lg" =>
+    ['nullable','none'],
+  "yagg -c -r 5 -o $TEMPDIR/output t/grammars/nullable.yg t/grammars/nullable.lg" =>
+    ['nullable','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/pure.yg" =>
     ['pure','none'],
   # -F ignores %pure and unaction blocks, so the result must not change when

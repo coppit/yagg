@@ -56,6 +56,20 @@ Revision history for yagg
     shortest length when that is longer.
   - generate given an unknown rule name lists the rules instead of
     crashing.
+  - Read yacc grammars like the old pltplp.net lex and yacc tutorial's
+    calculator (GitHub #24):
+    - Without %union or api.value.type, nonterminals whose values actions
+      use get type YYSTYPE, which is int unless the grammar's code defines
+      it (#define YYSTYPE double)
+    - Any token that no rule uses needs no definition in the .lg file, not
+      only one that names a precedence level
+    - A main() at the end of the grammar is renamed instead of clashing
+      with generate's, and yyparse() is given a stub. A yyerror() there,
+      such as int yyerror(const char *s), now drops the string when an
+      action calls it instead of being called in place of yagg's.
+    - .lg files accept return(NAME);
+    - A number terminal with a decimal point, such as ( 1 | 2.5 ), is a
+      double instead of "unsigned double", which didn't compile
   - Fix strings with identifiers out of order, such as "id_2 id_2 id_1
     id_1" for s : ID ID ID ID with ID = ["id_#"], when an action fails.
     The generator then skips back to the last rule the action looked at,

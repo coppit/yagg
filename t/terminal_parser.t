@@ -39,13 +39,14 @@ my @tests = (
     'equivalence class', [] ],
 );
 
-plan tests => 2 * @tests + 2;
+plan tests => 4 * @tests + 2;
 
 foreach my $test (@tests)
 {
   my ($name, $pattern, $type, $values) = @$test;
 
-  foreach my $return ('return T;', '{ return T; }')
+  foreach my $return ('return T;', '{ return T; }', 'return(T);',
+    '{ return(T); }')
   {
     my $parsed = yagg::TerminalParser->new->Parse("%%\n$pattern $return\n");
     is_deeply([ @{ $parsed->{TERMINALS}{T} }{'type', 'data'} ],

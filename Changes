@@ -1,6 +1,9 @@
 Revision history for yagg
 
 1.4301  Not Released
+  - Fix a crash ("Can't use string as an ARRAY ref") when a token that
+    only names a precedence level for %prec has a value in the .lg file.
+    Found in the grammars of jq, PHP, PostgreSQL and awk.
   - YYERROR in an action drops the string, as a call to yyerror() does,
     and skips the rest of the action, as in yacc and bison.
   - Honor %left, %right, %nonassoc, %precedence and %prec. yagg used to

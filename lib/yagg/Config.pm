@@ -10,7 +10,7 @@ use File::Basename ();
 use Cwd ();
 use File::ShareDir ();
 
-our $VERSION = '0.0102';
+our $VERSION = '0.0103';
 
 our %Config;
 

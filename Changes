@@ -1,6 +1,6 @@
 Revision history for yagg
 
-1.4301  Not Released
+1.4400  2026-12-11
   - A production without an action whose value is its first symbol's (the
     default $$ = $1) no longer declares an unused $$, which clang warns
     about (-Wunused-private-field) and which broke the tests on macOS.
@@ -160,7 +160,8 @@ Revision history for yagg
     as the range is written with: 0.3, not 0.30000000000000004. The end is
     a value when a whole number of steps reaches it. A range's values are
     long long or double, or the terminal's %token type. See "Numeric
-    Ranges" in the yagg documentation. (GitHub #27)
+    Ranges" in the yagg documentation. (Requested by Casiano Rodriguez
+    Leon.) (GitHub #27)
   - Each kind of terminal now has a base class in the generator
     (Simple_Terminal_Rule, Alternation_Terminal_Rule,
     Equivalence_Terminal_Rule), so the generated terminal classes only say
@@ -173,9 +174,9 @@ Revision history for yagg
   - Other values in the .lg file need no quotes either, unless they have
     spaces, double quotes or | ( ) [ ] { }: ( foo-bar | += | 3d ),
     [ id_# ], class and return in lists, and a value on its own, as in
-    -> return ARROW;. Numbers stay numbers. A "#" in an alternation or equivalence class is
-    now just a "#" instead of a syntax error; it makes a generator only
-    alone in square brackets. (GitHub #32)
+    -> return ARROW;. Numbers stay numbers. A "#" in an alternation or
+    equivalence class is now just a "#" instead of a syntax error; it makes
+    a generator only alone in square brackets. (GitHub #32)
   - When bison is installed, yagg runs it on the grammar, without actions,
     and warns about conflicts that precedence doesn't resolve, which hint
     that the generator will print some strings more than once. With bison

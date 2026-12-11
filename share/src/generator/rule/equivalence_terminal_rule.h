@@ -14,6 +14,7 @@ class Equivalence_Terminal_Rule : public Alternation_Terminal_Rule
 public:
   virtual void Reset_String();
   virtual const bool Check_For_String();
+  virtual void Release_Claims();
 
 protected:
   // in_counts is the generated class's own map, shared by its instances:

@@ -64,7 +64,7 @@ my @errors = (
   [ 'float[1..]', qr/Malformed range/ ],
 );
 
-plan tests => 2 * @ranges + 9 + @errors;
+plan tests => 2 * @ranges + 9 + 2 + @errors;
 
 foreach my $test (@ranges)
 {
@@ -103,6 +103,15 @@ foreach my $test (@ranges)
 
   ($range) = Parse_Range('float[0 .. 0.001]');
   is($range->{'decimals'}, 5, 'a narrow range gets more decimals');
+}
+
+# Without a range, int and float are bare values
+{
+  my $parsed = yagg::TerminalParser->new->Parse(
+    "%%\nint return A;\n( int | float ) return B;\n");
+  is_deeply($parsed->{'TERMINALS'}{'A'}{'data'}, '"int"', 'int alone');
+  is_deeply($parsed->{'TERMINALS'}{'B'}{'data'}, [ '"int"', '"float"' ],
+    'int and float in a list');
 }
 
 foreach my $test (@errors)

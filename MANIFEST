@@ -84,6 +84,7 @@ t/generate.t
 t/run.t
 
 # Test input files
+t/grammars/ambiguous.yg
 t/grammars/cached_reset.yg
 t/grammars/cached_value.yg
 t/grammars/default_action.yg

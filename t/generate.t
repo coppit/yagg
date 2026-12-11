@@ -8,8 +8,9 @@ use Test::Utils;
 use Test::More;
 use File::Find;
 use File::Spec::Functions qw( :ALL );
+use yagg::Config;
 
-plan tests => 7;
+plan tests => 9;
 
 my $output_dir = catdir($TEMPDIR, 'output');
 
@@ -30,6 +31,24 @@ Run_Yagg("-f -o $output_dir t/grammars/same_length_cycle.yg")
   and like(read_text(catfile($TEMPDIR, 'generate.stderr')),
     qr/warning: a can derive itself without using up any input \(a -> b -> a\)/,
     'Warning for a grammar with a same-length cycle');
+
+# An ambiguous grammar, which bison can prove ambiguous
+SKIP:
+{
+  skip('bison is not installed', 2)
+    unless defined $yagg::Config{'programs'}{'bison'};
+
+  Run_Yagg("-f -o $output_dir t/grammars/ambiguous.yg")
+    and like(read_text(catfile($TEMPDIR, 'generate.stderr')),
+      qr/warning: bison reports 1 shift\/reduce conflict .*\n  expression "\+" expression "\+" expression\n/,
+      'Warning for an ambiguous grammar');
+
+  local $ENV{'YAGG_BISON'} = '';
+
+  Run_Yagg("-f -o $output_dir t/grammars/ambiguous.yg")
+    and is(read_text(catfile($TEMPDIR, 'generate.stderr')), '',
+      'YAGG_BISON set to empty turns off the ambiguity check');
+}
 
 # A file that yagg didn't generate, outside src
 my $other_file = catfile($output_dir, 'notes.txt');

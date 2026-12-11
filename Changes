@@ -1,6 +1,8 @@
 Revision history for yagg
 
 1.4301  Not Released
+  - YYERROR in an action drops the string, as a call to yyerror() does,
+    and skips the rest of the action, as in yacc and bison.
   - Honor %left, %right, %nonassoc, %precedence and %prec. yagg used to
     ignore them, generating each string once for every parse, so a string
     such as 1 + 2 * 3 came out twice, and strings that bison rejects, such

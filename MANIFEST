@@ -287,3 +287,5 @@ xt/author/pod.t
 t/results/logical_expressions_simple_files
 t/grammars/error_rule.yg
 t/results/error_rule
+t/grammars/yyerror_macro.yg
+t/results/yyerror_macro

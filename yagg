@@ -28,6 +28,9 @@ our %opts;
 
 my $AUTO_GENERATED_ENUM_VALUE = 257;
 my $VIRTUAL_TERMINAL_NUMBER = 1;
+# Bison searches for counterexamples only when it reports this many conflicts
+# or fewer, since the search can take seconds per conflict
+my $MAX_COUNTEREXAMPLE_CONFLICTS = 10;
 
 ############################################################################
 
@@ -634,11 +637,7 @@ sub Post_Process_Grammar
 
   dprint "Computing lengths of nodes\n";
 
-  foreach my $nonterminal (@{$grammar->{'NONTERMINALS'}})
-  {
-    $grammar->{'PRODUCTION_LENGTHS'}{$nonterminal} =
-      [ Compute_Lengths_For_Node($nonterminal,$grammar) ];
-  }
+  Compute_Production_Lengths($grammar);
 
   # Sort everything so that it's easier to compare the grammars during
   # debugging
@@ -992,114 +991,92 @@ sub Apply_Precedence
 
 # --------------------------------------------------------------------------
 
-my %lengths;
+# The lengths of the strings of each nonterminal's productions, in the order
+# of its rules, as PRODUCTION_LENGTHS: "=n" when all the strings of a
+# production have n tokens, and ">=n" otherwise, where n is the length of its
+# shortest string. The generator skips a production at lengths where it has
+# no strings. Both are computed to a fixed point, so recursion through other
+# nonterminals is handled exactly: expr : expr '*' expr | NUMBER gives ">=3"
+# for the first production.
 
-# TODO: This function computes weak expressions for the different productions
-# when they are recursive in nature. For example: A -> xAx | y should have an
-# expression such as "(length-1)%2==0 && length >= 1", but this function
-# computes the weaker statement "length>=1".
-
-sub Compute_Lengths_For_Node
+sub Compute_Production_Lengths
 {
-  my $node = shift;
   my $grammar = shift;
 
-  local $" = ", " if $opts{'d'};
-  dprint "  $node: Computing length";
+  my %shortest = map { $_ => 1 } @{ $grammar->{'TERMINALS'} };
+  # The one length of all of a nonterminal's strings, if they have one
+  my %exact = %shortest;
 
-  if(exists $lengths{$node})
+  my %rules_of;
+  push @{ $rules_of{ $_->[0] } }, $_ foreach @{ $grammar->{'RULES'} };
+
+  # The sum of the symbols' lengths, or undef if one isn't known (yet)
+  my $sum = sub
   {
-    dprint "  $node: FINISHED: Using cached value of \"@{ $lengths{$node} }\"";
-    return @{ $lengths{$node} };
-  }
-
-  $lengths{$node} = [ '>=0' ];
-
-  if(grep { $node eq $_ } @{ $grammar->{'TERMINALS'} })
-  {
-    $lengths{$node} = [ '=1' ];
-    dprint "  $node: FINISHED: Using terminal value \"=1\"";
-    return ( '=1' );
-  }
-
-  my @lengths;
-
-  foreach my $rule (grep { $_->[0] eq $node } @{ $grammar->{'RULES'} })
-  {
-    my $rule_length = undef;
-
-    dprint "  $node: Adding up lengths for productions \"@{$rule->[1]}\"";
-
-    foreach my $product (@{$rule->[1]})
+    my ($length_of, $symbols) = @_;
+    my $total = 0;
+    foreach my $symbol (@$symbols)
     {
-      my $most_permissive_product_length = undef;
+      return undef unless defined $length_of->{$symbol};  ## no critic (ProhibitExplicitReturnUndef)
+      $total += $length_of->{$symbol};
+    }
+    return $total;
+  };
 
-      foreach my $product_length (Compute_Lengths_For_Node($product,$grammar))
+  my $changed = 1;
+  while ($changed)
+  {
+    $changed = 0;
+
+    foreach my $rule (@{ $grammar->{'RULES'} })
+    {
+      my $length = $sum->(\%shortest, $rule->[1]);
+      next unless defined $length;
+
+      if (!defined $shortest{ $rule->[0] } || $length < $shortest{ $rule->[0] })
       {
-        $most_permissive_product_length = $product_length, next
-          unless defined $most_permissive_product_length;
-
-        my ($product_modifier) = $product_length =~ /^(=|>=)/;
-        my ($most_permissive_product_modifier) =
-          $most_permissive_product_length =~ /^(=|>=)/;
-
-        $most_permissive_product_length =~ s/^(=|>=)//;
-        $product_length =~ s/^(=|>=)//;
-
-        if ($most_permissive_product_modifier eq '=' &&
-            $product_modifier eq '=' &&
-            $most_permissive_product_length == $product_length)
-        {
-          $most_permissive_product_length = "=$product_length";
-        }
-        else
-        {
-          if ($most_permissive_product_length < $product_length)
-          {
-            $most_permissive_product_length =
-              ">=$most_permissive_product_length";
-          }
-          else
-          {
-            $most_permissive_product_length = ">=$product_length";
-          }
-        }
-      }
-
-      $rule_length = $most_permissive_product_length, next
-        unless defined $rule_length;
-
-      my ($rule_modifier) = $rule_length =~ /^(=|>=)/;
-      my ($most_permissive_product_modifier) =
-        $most_permissive_product_length =~ /^(=|>=)/;
-
-      $rule_length =~ s/^(=|>=)//;
-      $most_permissive_product_length =~ s/^(=|>=)//;
-
-      if ($rule_modifier eq '=')
-      {
-        $rule_length = $most_permissive_product_modifier .
-          ($rule_length + $most_permissive_product_length);
-      }
-      else
-      {
-        $rule_length = '>=' .
-          ($rule_length + $most_permissive_product_length);
+        $shortest{ $rule->[0] } = $length;
+        $changed = 1;
       }
     }
 
-    $rule_length = '=0' unless @{$rule->[1]};
+    # A nonterminal has one length once all its productions are known to
+    # have the same one. Recursion through a token never gets there.
+    foreach my $nonterminal (keys %rules_of)
+    {
+      next if defined $exact{$nonterminal};
 
-    dprint "  $node: Productions sum is \"$rule_length\"";
+      my %lengths = map { my $length = $sum->(\%exact, $_->[1]);
+        (defined $length ? $length : 'unknown') => 1 } @{ $rules_of{$nonterminal} };
+      my @lengths = keys %lengths;
+      next unless @lengths == 1 && $lengths[0] ne 'unknown';
 
-    push @lengths, $rule_length;
+      $exact{$nonterminal} = $lengths[0];
+      $changed = 1;
+    }
   }
 
-  $lengths{$node} = \@lengths;
+  foreach my $nonterminal (@{ $grammar->{'NONTERMINALS'} })
+  {
+    my @lengths;
+    foreach my $rule (@{ $rules_of{$nonterminal} || [] })
+    {
+      my $exact = $sum->(\%exact, $rule->[1]);
+      if (defined $exact)
+      {
+        push @lengths, "=$exact";
+        next;
+      }
 
-  dprint "  $node: FINISHED: Lengths are \"@lengths\"";
+      # A production with a symbol that has no strings has none either: any
+      # bound is right for it
+      my $shortest = 0;
+      $shortest += $shortest{$_} || 0 foreach @{ $rule->[1] };
+      push @lengths, ">=$shortest";
+    }
 
-  return @lengths;
+    $grammar->{'PRODUCTION_LENGTHS'}{$nonterminal} = \@lengths;
+  }
 }
 
 # --------------------------------------------------------------------------
@@ -1792,6 +1769,11 @@ sub Generate_Terminals
     my $terminal_type = $terminal_data->{'TERMINALS'}{$terminal}{'type'};
     my $return_type = ${$grammar->{'RETURN_TYPES'}}{$terminal};
     my @strings = @{ $terminal_data->{'TERMINALS'}{$terminal}{'data'} };
+
+    # Under -std=c++11, "??=" in a string literal is the trigraph for "#",
+    # so PHP's "'??='" would print as '#'. Escaping the second question
+    # mark of each pair keeps the text as written.
+    s/\?(?=\?)/?\\/g foreach grep { /^"/ } @strings;
 
     local $" = ', ';
     dprint "  $terminal => @strings";
@@ -2588,9 +2570,7 @@ sub Check_For_Ambiguity
 
   Write_File("$dir/grammar.y", Bison_Grammar($grammar, $terminal_data));
 
-  # Bison 3.7 and later can search for counterexamples
-  my $output = Run_Bison($bison, $dir, '-Wcounterexamples');
-  $output = Run_Bison($bison, $dir) unless defined $output;
+  my $output = Run_Bison($bison, $dir);
 
   unless (defined $output)
   {
@@ -2608,6 +2588,18 @@ sub Check_For_Ambiguity
     @conflicts = $1 =~ /(\d+ (?:shift|reduce)\/reduce)/g;
   }
   return unless @conflicts;
+
+  my $total = 0;
+  $total += $_ foreach map { /^(\d+)/ } @conflicts;
+
+  # Bison 3.7 and later can search for counterexamples. The search can take
+  # seconds a conflict, and hours for a grammar with hundreds of conflicts,
+  # so only a few conflicts get one.
+  if ($total <= $MAX_COUNTEREXAMPLE_CONFLICTS)
+  {
+    my $examples_output = Run_Bison($bison, $dir, '-Wcounterexamples');
+    $output = $examples_output if defined $examples_output;
+  }
 
   # A unifying counterexample is one "Example:" line with two derivations
   # from the same nonterminal. Nonunifying ones have "First example:" and
@@ -2628,8 +2620,6 @@ sub Check_For_Ambiguity
     push @examples, $example unless $seen{$example}++;
   }
 
-  my $total = 0;
-  $total += $_ foreach map { /^(\d+)/ } @conflicts;
 
   my $message = "yagg: warning: bison reports " . join(' and ', @conflicts) .
     ($total == 1 ? ' conflict' : ' conflicts') . " in the grammar.";
@@ -3995,8 +3985,9 @@ An ambiguous grammar has strings with more than one parse tree, and the
 generator prints such a string once for each. Whether a grammar is ambiguous
 can't be decided in general, but when bison is installed, B<yagg> runs it on
 the grammar, without actions, and warns if bison reports conflicts that the
-precedence declarations don't resolve. Bison 3.7 and later also look for strings with two parse trees,
-which prove the grammar ambiguous, and B<yagg> prints the first few, such as
+precedence declarations don't resolve. When there are at most ten conflicts,
+Bison 3.7 and later also look for strings with two parse trees, which prove
+the grammar ambiguous, and B<yagg> prints the first few, such as
 C<"if" "(" expression ")" "if" "(" expression ")" statement "else"
 statement> for C's dangling else. Without such a string a conflict only
 hints at ambiguity: some unambiguous grammars have conflicts too. Set

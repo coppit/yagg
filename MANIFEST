@@ -131,6 +131,8 @@ t/grammars/skip_releases_claims.lg
 t/grammars/skip_releases_claims.yg
 t/grammars/skipped_unaction.yg
 t/grammars/std_names.yg
+t/grammars/trigraphs.lg
+t/grammars/trigraphs.yg
 t/grammars/bare_values.lg
 t/grammars/bare_values.yg
 t/grammars/unquoted_words.lg
@@ -166,6 +168,7 @@ t/results/skip_after_success
 t/results/skip_releases_claims
 t/results/skipped_unaction
 t/results/std_names
+t/results/trigraphs
 t/results/bare_values
 t/results/unquoted_words
 

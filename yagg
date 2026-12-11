@@ -504,6 +504,13 @@ sub Post_Process_Grammar
     }
   }
 
+  # Drop tokens that no rule uses, such as one declared only for %prec, as
+  # in "%left NEG". They are never generated, so they need no .lg definition.
+  {
+    my %used = map { map { $_ => 1 } @{ $_->[1] } } @{ $grammar->{'RULES'} };
+    $grammar->{'TERMINALS'} = [grep { $used{$_} } @{ $grammar->{'TERMINALS'} }];
+  }
+
   # Delete old stuff we don't need
   delete $grammar->{'TERM'};
   delete $grammar->{'NTERM'};
@@ -573,6 +580,20 @@ sub Post_Process_Grammar
   $default_type = $1
     if defined $value_type && $value_type =~ /^\{\s*(.*?)\s*\}$/s;
 
+  # Without %union or %define api.value.type, every value has type YYSTYPE,
+  # as in yacc: int, unless the grammar's code says "#define YYSTYPE double"
+  # or the like. The generated code defines it as int if the code doesn't.
+  # Only nonterminals whose values are used get it, since one without a
+  # type can share its strings (see Generate_Nonterminals).
+  if (!defined $value_type && !defined $union)
+  {
+    foreach my $nonterminal (Nonterminals_With_Used_Values($grammar))
+    {
+      ${$grammar->{'RETURN_TYPES'}}{$nonterminal} = 'YYSTYPE'
+        unless exists ${$grammar->{'RETURN_TYPES'}}{$nonterminal};
+    }
+  }
+
   foreach my $nonterminal (@{$grammar->{'NONTERMINALS'}})
   {
     ${$grammar->{'RETURN_TYPES'}}{$nonterminal} = $default_type
@@ -627,6 +648,57 @@ sub Post_Process_Grammar
   }
 
   return $grammar;
+}
+
+# --------------------------------------------------------------------------
+
+# The nonterminals whose values an action uses: as $$ in their own rules, as
+# $n in a rule that uses them, or through the default action $$ = $1 of one
+# of those.
+
+sub Nonterminals_With_Used_Values
+{
+  my $grammar = shift;
+
+  my %is_nonterminal = map { $_ => 1 } @{ $grammar->{'NONTERMINALS'} };
+  my %used;
+
+  foreach my $rule (@{ $grammar->{'RULES'} })
+  {
+    my ($lhs, $rhs, undef, $action) = @$rule;
+    my $code = ref $action ? $action->[0] : undef;
+
+    next unless defined $code;
+
+    $used{$lhs} = 1 if $code =~ /\$(<[^>]*>)?\$/;
+
+    while ($code =~ /\$(?:<[^>]*>)?(\d+)/g)
+    {
+      my $symbol = $rhs->[$1 - 1];
+      $used{$symbol} = 1 if defined $symbol && $is_nonterminal{$symbol};
+    }
+  }
+
+  # The default action passes the first symbol's value up
+  my $changed = 1;
+  while ($changed)
+  {
+    $changed = 0;
+
+    foreach my $rule (@{ $grammar->{'RULES'} })
+    {
+      my ($lhs, $rhs, undef, $action) = @$rule;
+
+      next if ref $action && defined $action->[0];
+      next unless $used{$lhs} && @$rhs && $is_nonterminal{$rhs->[0]};
+      next if $used{$rhs->[0]};
+
+      $used{$rhs->[0]} = 1;
+      $changed = 1;
+    }
+  }
+
+  return grep { $used{$_} } @{ $grammar->{'NONTERMINALS'} };
 }
 
 # --------------------------------------------------------------------------
@@ -1187,7 +1259,7 @@ sub Infer_Terminal_Return_Types
     # is cheap
     elsif (scalar(grep { /^(?=\d|\.\d)\d*(\.\d*)?([Ee]([+-]?\d+))?$/ } @strings) == scalar(@strings))
     {
-      ${$grammar->{'RETURN_TYPES'}}{$terminal} = 'unsigned double';
+      ${$grammar->{'RETURN_TYPES'}}{$terminal} = 'double';
     }
     # We could check the length and assign a smaller data type, but memory
     # is cheap
@@ -2934,6 +3006,35 @@ EOF
 using namespace std;
 EOF
 
+  # A yacc grammar's epilogue often has a main() that calls yyparse(). The
+  # generator has its own main, so rename the grammar's, and give it a
+  # yyparse that does nothing.
+  if ($file_type eq 'nonterminal')
+  {
+    $tail =~ s/^((?:\w+[\s*]+)+)main(\s*\()/$1yagg_grammar_main$2/mg;
+
+    if ($tail =~ /\byyparse\b/ &&
+      $tail !~ /^(?:\w+[\s*]+)+yyparse\s*\([^;{]*\)\s*\{/m)
+    {
+      $append_to_head .= "int yyparse();\n";
+      $prepend_to_tail .= "int yyparse() { return 0; }\n";
+    }
+
+    # Its yyerror, such as yyerror(const char *s), would be called instead of
+    # the generator's yyerror(string), so make it reject the string too, and
+    # return before it prints anything
+    if ($tail =~ /^\s*((?:\w+[\s*]+)+?)yyerror\s*\([^;{]*\)\s*\{/mg)
+    {
+      my $return_type = $1;
+      my $return = $return_type =~ /^\s*(static\s+)?void\s*$/ ?
+        'return;' : 'return 0;';
+
+      substr($tail, pos $tail, 0) = " Utility::yyerror(); $return";
+
+      $prepend_to_tail .= "#include \"generator/utility/utility.h\"\n";
+    }
+  }
+
   # Make any function definitions extern
   {
     while($tail =~ /^((\w+ )+\w+\(.*\))\s*{/mg)
@@ -3576,7 +3677,24 @@ C<%token>, C<%nterm>, C<%type> and the precedence declarations give symbols
 types with C<< <type> >>. With C<%union>, a type names one of its members.
 With C<%define api.value.type variant> (or C<union>), the type is a C++ type,
 such as C<< <std::string> >>. With C<%define api.value.type {type}>,
-nonterminals without a type of their own have that one.
+nonterminals without a type of their own have that one. With neither
+C<%union> nor C<api.value.type>, as in yacc, a nonterminal whose value an
+action uses has type C<YYSTYPE>: C<int>, unless the grammar's code has
+something like C<#define YYSTYPE double>. A terminal's type still comes
+from its values in the terminal generator file.
+
+=item *
+
+A token that no rule uses, such as C<NEG> in C<%left NEG> for
+C<%prec NEG>, needs no definition in the terminal generator file.
+
+=item *
+
+If the code at the end of the grammar has a C<main()>, as a yacc grammar's
+often does, it is renamed so that it doesn't clash with F<generate>'s, and
+C<yyparse()> does nothing. If it has its own C<yyerror()>, such as
+C<int yyerror(const char *s)>, a call to it from an action drops the string
+being generated, and the rest of its body is skipped.
 
 =item *
 
@@ -3653,6 +3771,7 @@ If there are several possibilities for a terminal, you can use the syntax
   }
 
 This example also demonstrates an alternative form for the return statement.
+As in many LEX files, the name can also be in parentheses: C<return(OPERATOR);>.
 During generation, the C<OPERATOR> terminal will be replaced with each of the
 alternatives, creating four times as many output strings.
 

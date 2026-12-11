@@ -60,6 +60,11 @@ my %tests = (
     ['nullable','none'],
   "yagg -c -r 5 -o $TEMPDIR/output t/grammars/nullable.yg t/grammars/nullable.lg" =>
     ['nullable','none'],
+  # A yacc grammar: no %union, YYSTYPE double, a %prec-only token, main()
+  "yagg -r 4 -o $TEMPDIR/output t/grammars/yacc_calc.yg t/grammars/yacc_calc.lg" =>
+    ['yacc_calc','none'],
+  "yagg -r 2 -o $TEMPDIR/output t/grammars/yystype_int.yg" =>
+    ['yystype_int','none'],
   "yagg -r 5 -o $TEMPDIR/output t/grammars/mid_rule_values.yg" =>
     ['mid_rule_values','none'],
   "yagg -c -r 5 -o $TEMPDIR/output t/grammars/mid_rule_values.yg" =>

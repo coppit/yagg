@@ -65,7 +65,7 @@ rules    	:
 		;
 
 rule		:  
-		   pattern '{' RETURN terminal_name ';' '}'
+		   pattern '{' RETURN returned_name ';' '}'
 			{
                           if (exists $TERMINALS{$_[4][0]})
                           {
@@ -77,7 +77,7 @@ rule		:
                           $TERMINALS{$_[4][0]} = $_[1];
 			}
 
-		|  pattern RETURN terminal_name ';'
+		|  pattern RETURN returned_name ';'
 			{
                           if (exists $TERMINALS{$_[3][0]})
                           {
@@ -87,6 +87,15 @@ rule		:
                           }
 
                           $TERMINALS{$_[3][0]} = $_[1];
+			}
+		;
+
+/* Lex files often write return(NAME); */
+returned_name	:
+		   terminal_name
+		|  '(' terminal_name ')'
+			{
+                          $_[2]
 			}
 		;
 
@@ -217,7 +226,8 @@ sub _Lexer {
     {
       my $type = $token[0];
 
-      $in_list = 1 if $type eq '(' || $type eq '[';
+      # Not the parentheses of return(NAME);
+      $in_list = 1 if ($type eq '(' && $last_token ne 'RETURN') || $type eq '[';
       $in_list = 0 if $type eq ')' || $type eq ']';
       $at_pattern = ($type eq ';' || $type eq '}' || $type eq '%%') ? 1 : 0;
       $last_token = $type;

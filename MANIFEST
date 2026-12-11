@@ -286,6 +286,11 @@ xt/author/critic.t
 xt/author/pod.t
 t/results/logical_expressions_simple_files
 t/grammars/error_rule.yg
+t/grammars/yacc_calc.lg
+t/grammars/yacc_calc.yg
+t/grammars/yystype_int.yg
 t/results/error_rule
+t/results/yacc_calc
+t/results/yystype_int
 t/grammars/yyerror_macro.yg
 t/results/yyerror_macro

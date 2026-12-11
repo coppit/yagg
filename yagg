@@ -804,6 +804,16 @@ sub Infer_Terminal_Return_Types
       next;
     }
 
+    # A range's values are numbers of the kind it names
+    if ($terminal_data->{'TERMINALS'}{$terminal}{'type'} eq 'range')
+    {
+      ${$grammar->{'RETURN_TYPES'}}{$terminal} =
+        $terminal_data->{'TERMINALS'}{$terminal}{'kind'} eq 'int' ?
+        'long long' : 'double';
+      dprint "  $terminal => ${$grammar->{'RETURN_TYPES'}}{$terminal} (a range)";
+      next;
+    }
+
     # Try to infer the return type from the strings given by the user. See
     # the Perl FAQ
     if (scalar(grep { /^'([^'\\]|\\.)'$/ } @strings) == scalar(@strings))
@@ -1379,6 +1389,9 @@ sub Generate_Terminals
       nonpointer_return_type => Get_Nonpointer_Type($return_type),
       equivalence => $terminal_type =~ /^equivalence/ ? 1 : 0,
       class => $terminal_data->{'TERMINALS'}{$terminal}{'class'},
+      # A reference to a reference: Text::Template makes a hash of a plain one
+      range => \($terminal_type eq 'range' ?
+        $terminal_data->{'TERMINALS'}{$terminal} : undef),
       generator_prefix => undef,
       generator_suffix => undef,
     );
@@ -1390,7 +1403,7 @@ sub Generate_Terminals
     }
 
     report_and_exit "Unknown terminal type \"$terminal_type\" for template."
-      unless $terminal_type =~ /^(simple|alternation|class|equivalence (alternation|generator|class))$/;
+      unless $terminal_type =~ /^(simple|alternation|class|range|equivalence (alternation|generator|class))$/;
 
     foreach my $extension ('h', 'cc')
     {
@@ -3266,6 +3279,38 @@ With the equivalence generator, the following strings will be generated:
   var_1+var_2
 
 You can think of this feature as an "infinite equivalence class".
+
+=head3 Numeric Ranges
+
+A terminal whose values are numbers in a range can name the range:
+
+  int[1..1000] return NUMBER;
+  int[0 .. 100 by 5] return PERCENT;
+  float[0.0 .. 10.0 by 0.5] return WEIGHT;
+  float[0.0 .. 1.0] return PROBABILITY;
+
+The values start at the first number and go up by the step, or down when the
+step is negative, as far as the end. The end is one of the values when a whole
+number of steps reaches it, so C<int[0..10 by 4]> is 0, 4 and 8. Without a
+step, an C<int> range counts by 1, and a C<float> range has 100 evenly
+spaced values, the first and last exactly the ends of the range.
+
+The values are exact decimals, and print with as many decimals as the range
+is written with: C<float[0.0..1.0 by 0.1]> prints 0.3 and not
+0.30000000000000004, and C<float[0..1 by 0.25]> prints 0.00, 0.25, 0.50 and
+so on. A C<float> range without a step uses more decimals if its values need
+them to differ: C<float[0..1]> prints 0.00, 0.01, 0.02 and so on, rounded to
+the nearest hundredth.
+
+The terminal's value in actions is a C<long long> for C<int> and a
+C<double> for C<float>, unless the terminal has a C<%token> type in the
+language grammar file, which must be a numeric type. A float value is the
+C<double> nearest the decimal printed, so C<$1 == 0.3> is true for the
+value printed as 0.3.
+
+Every value is a separate string, so a terminal used twice in a string with
+a range of 1000 values makes a million strings. Keep the ranges small, or
+the strings short.
 
 =head3 Classes of Values
 

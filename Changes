@@ -83,6 +83,13 @@ Revision history for yagg
     class Nouns return NOUN; in the .lg file, or [ class Names ] for an
     equivalence class, which may have unboundedly many values. See "Classes
     of Values" in the yagg documentation. (GitHub #28)
+  - Numeric ranges in the .lg file: int[1..1000], int[0..100 by 5],
+    float[0.0..10.0 by 0.5], and float[0.0..1.0], which has 100 evenly
+    spaced values. Values are exact decimals, printed with as many decimals
+    as the range is written with: 0.3, not 0.30000000000000004. The end is
+    a value when a whole number of steps reaches it. A range's values are
+    long long or double, or the terminal's %token type. See "Numeric
+    Ranges" in the yagg documentation. (GitHub #27)
   - Each kind of terminal now has a base class in the generator
     (Simple_Terminal_Rule, Alternation_Terminal_Rule,
     Equivalence_Terminal_Rule), so the generated terminal classes only say

@@ -9,6 +9,11 @@ Revision history for yagg
     <length>" to generate a rule's strings. File names are unchanged. The
     fault_trees examples' identifier_list tests now run the generator
     instead of using the class.
+  - Honor precedence given through a token's alias, as in %left "+" with
+    %token PLUS "+", in either order. yagg used to ignore it, so it
+    printed strings such as n + n + n twice. Also, a precedence
+    declaration before a token's %token no longer warns "Token redefined".
+    Found in Bison's bistromathic example and the grammars of jq and PHP.
   - Fix a crash ("Can't use string as an ARRAY ref") when a token that
     only names a precedence level for %prec has a value in the .lg file.
     Found in the grammars of jq, PHP, PostgreSQL and awk.

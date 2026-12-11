@@ -4912,7 +4912,7 @@ RSYNC_RSH sets the remote shell used with a remote B<-o> output location.
 
 =head1 LICENSE
 
-This code is distributed under the GNU General Public License (GPL) Version 2.
+This code is distributed under the GNU General Public License (GPL) Version 3.
 See the file LICENSE in the distribution for details.
 
 =head1 AUTHOR

@@ -16,6 +16,7 @@ Revision history for yagg
     the one true awk, PHP and PostgreSQL are in xt/bison_grammars, without
     their actions, for testing yagg with yagg_check. Each keeps its own
     license.
+  - yagg is now distributed under the GNU General Public License, version 3.
 
 1.4400  2026-12-11
   - The shared forest is lazy: it computes each next string from the

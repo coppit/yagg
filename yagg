@@ -643,6 +643,8 @@ sub Post_Process_Grammar
       [ Compute_Lengths_For_Node($nonterminal,$grammar) ];
   }
 
+  Raise_Minimum_Lengths($grammar);
+
   # Sort everything so that it's easier to compare the grammars during
   # debugging
   {
@@ -1103,6 +1105,67 @@ sub Compute_Lengths_For_Node
   dprint "  $node: FINISHED: Lengths are \"@lengths\"";
 
   return @lengths;
+}
+
+# --------------------------------------------------------------------------
+
+# Compute_Lengths_For_Node takes ">=0" for a nonterminal it is still working
+# on, so a recursive rule such as expr : expr '*' expr gets ">=1" though its
+# shortest string has 3 tokens. The generator then looks for strings of expr
+# at lengths where there are none, through every nonterminal that expr can
+# start with. With many such nonterminals, as when precedence makes copies of
+# them, the search grows exponentially. This raises each ">=" constraint to
+# the shortest length that its production can derive, which is computed
+# exactly by iterating to a fixed point.
+
+sub Raise_Minimum_Lengths
+{
+  my $grammar = shift;
+
+  my %shortest = map { $_ => 1 } @{ $grammar->{'TERMINALS'} };
+
+  my $production_shortest = sub
+  {
+    my $rule = shift;
+
+    my $sum = 0;
+    foreach my $product (@{ $rule->[1] })
+    {
+      return undef unless defined $shortest{$product};  ## no critic (ProhibitExplicitReturnUndef)
+      $sum += $shortest{$product};
+    }
+    return $sum;
+  };
+
+  my $changed = 1;
+  while ($changed)
+  {
+    $changed = 0;
+    foreach my $rule (@{ $grammar->{'RULES'} })
+    {
+      my $length = $production_shortest->($rule);
+      next unless defined $length;
+
+      if (!defined $shortest{$rule->[0]} || $length < $shortest{$rule->[0]})
+      {
+        $shortest{$rule->[0]} = $length;
+        $changed = 1;
+      }
+    }
+  }
+
+  foreach my $nonterminal (@{$grammar->{'NONTERMINALS'}})
+  {
+    my @rules = grep { $_->[0] eq $nonterminal } @{ $grammar->{'RULES'} };
+    my $lengths = $grammar->{'PRODUCTION_LENGTHS'}{$nonterminal};
+
+    foreach my $i (0 .. $#rules)
+    {
+      my ($bound) = $lengths->[$i] =~ /^>=(\d+)$/ or next;
+      my $length = $production_shortest->($rules[$i]);
+      $lengths->[$i] = ">=$length" if defined $length && $length > $bound;
+    }
+  }
 }
 
 # --------------------------------------------------------------------------

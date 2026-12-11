@@ -83,6 +83,8 @@ t/compile.t
 t/generate.t
 t/run.t
 t/parse.t
+t/ranges.t
+t/precedence.t
 t/terminal_parser.t
 
 # Test input files
@@ -109,6 +111,12 @@ t/grammars/nullable.lg
 t/grammars/nullable.yg
 t/grammars/pure.yg
 t/grammars/posix_calc.y
+t/grammars/ranges.lg
+t/grammars/ranges.yg
+t/grammars/precedence.lg
+t/grammars/precedence.yg
+t/grammars/precedence_levels.yg
+t/grammars/precedence_low.yg
 t/grammars/same_length_cycle.yg
 t/grammars/side_effects.yg
 t/grammars/skip_after_success.lg
@@ -142,6 +150,7 @@ t/results/multiple_starts_stderr
 t/results/nullable
 t/results/none
 t/results/pure
+t/results/ranges
 t/results/side_effects
 t/results/side_effects_limited
 t/results/skip_after_success

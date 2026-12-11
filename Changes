@@ -1,6 +1,16 @@
 Revision history for yagg
 
 1.4301  Not Released
+  - Honor %left, %right, %nonassoc, %precedence and %prec. yagg used to
+    ignore them, generating each string once for every parse, so a string
+    such as 1 + 2 * 3 came out twice, and strings that bison rejects, such
+    as a < b < c for a %nonassoc "<". yagg now rewrites each nonterminal's
+    operator productions so that it derives exactly the parse trees that
+    bison builds, including low-precedence prefix operators that start a
+    right operand (a == not b). Checked against bison by trying every
+    string up to length 9 on several grammars. Tokens that only name a
+    precedence level for %prec no longer need a value in the .lg file.
+    (GitHub #23)
   - A grammar can give a terminal's values in its %token declaration, with
     the terminal file's syntax, so that it needs no .lg file:
     %token VARIABLE [ x | y ], %token OP ( "+" | "-" ), [ "id_#" ] and
@@ -101,7 +111,7 @@ Revision history for yagg
     - Grammar declarations in the rules section, followed by ";".
     - Another alternative after a rule's ";" (a : x ; | y ;).
     - %prec with a symbol that has no precedence is a warning, not an
-      error, since yagg ignores precedence anyway.
+      error, as in bison.
   - Faster generation for grammars whose actions read values or that have
     long productions: basic_event_models at length 24 runs 56% fewer
     instructions (0.41 s -> 0.21 s), logical_expressions_constrained at
@@ -121,6 +131,13 @@ Revision history for yagg
     class Nouns return NOUN; in the .lg file, or [ class Names ] for an
     equivalence class, which may have unboundedly many values. See "Classes
     of Values" in the yagg documentation. (GitHub #28)
+  - Numeric ranges in the .lg file: int[1..1000], int[0..100 by 5],
+    float[0.0..10.0 by 0.5], and float[0.0..1.0], which has 101 values,
+    every hundredth. Values are exact decimals, printed with as many decimals
+    as the range is written with: 0.3, not 0.30000000000000004. The end is
+    a value when a whole number of steps reaches it. A range's values are
+    long long or double, or the terminal's %token type. See "Numeric
+    Ranges" in the yagg documentation. (GitHub #27)
   - Each kind of terminal now has a base class in the generator
     (Simple_Terminal_Rule, Alternation_Terminal_Rule,
     Equivalence_Terminal_Rule), so the generated terminal classes only say
@@ -136,8 +153,8 @@ Revision history for yagg
     -> return ARROW;. Numbers stay numbers. A "#" in an alternation or equivalence class is
     now just a "#" instead of a syntax error; it makes a generator only
     alone in square brackets. (GitHub #32)
-  - When bison is installed, yagg runs it on the grammar's rules, without
-    precedence (which yagg ignores), and warns about conflicts, which hint
+  - When bison is installed, yagg runs it on the grammar, without actions,
+    and warns about conflicts that precedence doesn't resolve, which hint
     that the generator will print some strings more than once. With bison
     3.7 or later it also prints strings that have two parse trees, which
     prove the grammar ambiguous, such as C's dangling else. Set YAGG_BISON

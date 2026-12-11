@@ -214,10 +214,12 @@ symbol_declaration:
 
                         exists($$token{$symbol})
                     and do {
+                        # As in bison, a precedence declaration can come first
                         _SyntaxError(0,
                                 "Token $symbol redefined: ".
                                 "Previously defined line $$token{$symbol}",
-                                $lineno);
+                                $lineno)
+                          unless defined($$precedences{$symbol});
                         next;
                     };
                     $$token{$symbol}=$lineno;
@@ -303,6 +305,14 @@ token_decl:
         defined($_[3])
     and do {
         $$aliases{$_[3][0]} = $_[1][0];
+        # Precedence declared on the alias before this, as in %left "+"
+        # before %token PLUS "+", belongs to the token
+            defined($$precedences{$_[3][0]})
+        and do {
+            $$term{$_[1][0]} = $$term{$_[3][0]};
+            $$precedences{$_[1][0]} = delete $$precedences{$_[3][0]};
+            $$token{$_[1][0]} = $_[1][1];
+        };
         delete $$term{$_[3][0]};
     };
     $_[1]
@@ -405,7 +415,13 @@ token_decl_for_prec_1:
 
 token_decl_for_prec:
   id int_opt       { $_[1] }
-| STRING           { _StringAsId($_[1]) }
+| STRING
+    {
+      # A token's alias, as in %left "+", stands for the token
+      my $string = _StringAsId($_[1]);
+      exists($$aliases{$$string[0]})
+        ? [ $$aliases{$$string[0]}, $$string[1] ] : $string
+    }
 ;
 
 /* %type */

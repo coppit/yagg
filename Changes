@@ -28,6 +28,20 @@ Revision history for yagg
       symbol prints as before.
   - generate given an unknown rule name lists the rules instead of
     crashing.
+  - Fix strings with identifiers out of order, such as "id_2 id_2 id_1
+    id_1" for s : ID ID ID ID with ID = ["id_#"], when an action fails.
+    The generator then skips back to the last rule the action looked at,
+    but the rules it skipped kept their equivalence values, so the rule it
+    skipped to could take a value that no earlier terminal held. Found with
+    the fixed fault_trees_constrained example below, which printed 180
+    fault trees of length 16 for 81 different ones. (GitHub #33)
+  - fault_trees_constrained example: generate every fault tree. The
+    definitions had to be both in type order and start with the system
+    event, so a tree whose system event isn't of the first type used, such
+    as an OR gate over an AND gate, was never generated. The system event's
+    definition now comes first, then the rest in type order. At lengths up
+    to 19, it generates every fault tree that the fault_trees example does,
+    up to renaming and reordering. (GitHub #33)
   - Fix missing tokens in generated strings when a nonterminal can derive
     the empty string: exp : t | exp PLUS t ; t : | NUM ; gave "+ + + 1"
     twice at length 5, instead of "+ + + + 1" and "1 + + + 1". A rule that

@@ -23,7 +23,7 @@ use Carp;
 
 my($input,$lexlevel,@lineno,$nberr,$prec,$precedences,$labelno);
 my($syms,$declarations,$epilogue,$token,$term,$nterm,$rules,$precterm,$start,$nullable,$aliases);
-my($expect);
+my($expect,$first_lhs,$types,$union);
 
 %}
 
@@ -62,6 +62,7 @@ my($expect);
 %token PERCENT_TOKEN_TABLE
 %token PERCENT_VERBOSE
 %token PERCENT_YACC
+%token PERCENT_EXPECT_RR
 
 
 %token EQUAL
@@ -74,8 +75,10 @@ my($expect);
 input:
   declarations '%%' grammar epilogue_opt
             {
+                # As in bison, the default start symbol is the first rule's
+                # left-hand side, not a mid-rule action's nonterminal
                     $start
-                or  $start=$$rules[1][0];
+                or  $start=$first_lhs;
 
                     ref($$nterm{$start})
                 or  _SyntaxError(2,"Start symbol $start not found ".
@@ -104,12 +107,16 @@ declaration:
       _SyntaxError(0,"Parser option \"\%debug\" is not supported. ".
                      "It will be ignored",$_[1][1]);
                                            }
-| PERCENT_DEFINES                          {
+| PERCENT_DEFINES string_content_opt       {
       _SyntaxError(0,"Parser option \"\%defines\" is not supported. ".
                      "It will be ignored",$_[1][1]);
                                            }
 | PERCENT_EXPECT INT                       { $expect=$_[2][0]; undef }
-| PERCENT_FILE_PREFIX EQUAL string_content {
+| PERCENT_EXPECT_RR INT                    {
+      _SyntaxError(0,"Parser option \"\%expect-rr\" is not supported. ".
+                     "It will be ignored",$_[1][1]);
+                                           }
+| PERCENT_FILE_PREFIX equal_opt string_content {
       _SyntaxError(0,"Parser option \"\%file-prefix\" is not supported. ".
                      "It will be ignored",$_[1][1]);
                                            }
@@ -117,7 +124,7 @@ declaration:
       _SyntaxError(0,"Parser option \"\%locations\" is not supported. ".
                      "It will be ignored",$_[1][1]);
                                            }
-| PERCENT_NAME_PREFIX EQUAL string_content {
+| PERCENT_NAME_PREFIX equal_opt string_content {
       _SyntaxError(0,"Parser option \"\%name-prefix\" is not supported. ".
                      "It will be ignored",$_[1][1]);
                                            }
@@ -125,12 +132,12 @@ declaration:
       _SyntaxError(0,"Parser option \"\%no-lines\" is not supported. ".
                      "It will be ignored",$_[1][1]);
                                            }
-| PERCENT_OUTPUT                         {
+| PERCENT_OUTPUT equal_opt string_content_opt {
       _SyntaxError(0,"Parser option \"\%output\" is not supported. ".
                      "It will be ignored",$_[1][1]);
                                            }
-| PERCENT_PARSE_PARAM                    {
-      _SyntaxError(0,"Parser option \"\%parse-param\" is not supported. ".
+| PERCENT_PARSE_PARAM params_opt         {
+      _SyntaxError(0,"Parser option \"$_[1][0]\" is not supported. ".
                      "It will be ignored",$_[1][1]);
                                            }
 | PERCENT_PURE_PARSER                    {
@@ -161,34 +168,25 @@ grammar_declaration:
     }
 | PERCENT_UNION BRACED_CODE
     {
+      $union = $_[2][0];
       undef
-    } #ignore
+    }
+# The name only matters to the parser bison writes
+| PERCENT_UNION ID BRACED_CODE
+    {
+      $union = $_[3][0];
+      undef
+    }
 ;    
 
 symbol_declaration:
-  PERCENT_TOKEN symbol_defs_1
-            {
-                for (@{$_[2]}) {
-                    my($symbol,$lineno)=@$_;
-
-                        exists($$token{$symbol})
-                    and do {
-                        _SyntaxError(0,
-                                "Token $symbol redefined: ".
-                                "Previously defined line $$token{$symbol}",
-                                $lineno);
-                        next;
-                    };
-                    $$token{$symbol}=$lineno;
-                    $$term{$symbol} = [ ];
-                }
-                undef
-            }
-| PERCENT_TOKEN TYPE symbol_defs_1
+  PERCENT_TOKEN type_opt symbol_defs_1
             {
                 for (@{$_[3]}) {
                     my($symbol,$lineno)=@$_;
 
+                    _SetType($symbol, $_[2]);
+
                         exists($$token{$symbol})
                     and do {
                         _SyntaxError(0,
@@ -202,30 +200,22 @@ symbol_declaration:
                 }
                 undef
             }
-| PERCENT_TYPE TYPE symbols_1
+# As in bison, %type only gives symbols a type. Whether a symbol is a
+# nonterminal depends on whether it has rules, so %type can name tokens too.
+| PERCENT_TYPE type_opt symbols_1
             {
-                for ( @{$_[3]} ) {
-                    my($symbol,$lineno)=@$_;
-
-                        exists($$nterm{$symbol})
-                    and do {
-                        _SyntaxError(0,
-                                "Non-terminal $symbol redefined: ".
-                                "Previously defined line $$nterm{$symbol}",
-                                $lineno);
-                        next;
-                    };
-                    delete($$term{$symbol});   #not a terminal
-                    $$nterm{$symbol}=undef;    #is a non-terminal
-                }
+                _SetType($$_[0], $_[2]) for @{$_[3]};
+                undef
             }
 ;
 
 precedence_declaration:
-  precedence_declarator type_opt symbols_1
+  precedence_declarator type_opt precedence_symbols_1
     {
       for (@{$_[3]}) {
           my($symbol,$lineno)=@$_;
+
+          _SetType($symbol, $_[2]);
 
               defined($$precedences{$symbol})
           and do {
@@ -262,22 +252,47 @@ symbols_1:
 | symbols_1 symbol  { push(@{$_[1]},$_[2]); $_[1] }
 ;
 
-/* One token definition.  */
-symbol_def:
-  ID
+/* One or more symbols in a precedence declaration, which can have token
+   numbers like %token */
+precedence_symbols_1:
+  precedence_symbol                       { [ $_[1] ] }
+| precedence_symbols_1 precedence_symbol  { push(@{$_[1]},$_[2]); $_[1] }
+;
+
+precedence_symbol:
+  symbol
 | ID INT
     {
       _SyntaxError(0,"User-defined numeric token codes are not supported. ".
                      "The value \"$_[2][0]\" will be ignored",$_[2][1]);
       $_[1];
     }
-| ID string_as_id
+;
+
+/* One token definition. As in bison, a character literal is a token of its
+   own, and only a string can be a token's alias. */
+symbol_def:
+  ID
+| char_as_id
+| char_as_id string_alias
     {
       $$aliases{$_[2][0]} = $_[1][0];
       delete $$term{$_[2][0]};
       $_[1];
     }
-| ID INT string_as_id
+| ID INT
+    {
+      _SyntaxError(0,"User-defined numeric token codes are not supported. ".
+                     "The value \"$_[2][0]\" will be ignored",$_[2][1]);
+      $_[1];
+    }
+| ID string_alias
+    {
+      $$aliases{$_[2][0]} = $_[1][0];
+      delete $$term{$_[2][0]};
+      $_[1];
+    }
+| ID INT string_alias
     {
       $$aliases{$_[3][0]} = $_[1][0];
       delete $$term{$_[3][0]};
@@ -295,6 +310,23 @@ symbol_defs_1:
     { push(@{$_[1]},$_[2]); $_[1]; }
 ;
 
+/* Optional pieces of parser options that yagg ignores */
+equal_opt:
+  /* Nothing. */
+| EQUAL
+;
+
+string_content_opt:
+  /* Nothing. */
+| string_content
+;
+
+params_opt:
+  /* Nothing. */
+| params_opt BRACED_CODE
+| params_opt BRACED_CODE_WITH_BRACED_CODE_FOLLOWING
+;
+
 
 	/*------------------------------------------.
 	| The grammar section: between the two %%.  |
@@ -307,15 +339,8 @@ grammar:
 
 rules_or_grammar_declaration:
   rules
-# Yapp::Parse doesn't support the Bison extension which allows use of
-# the grammar declarations in the body of the grammar. Should we enable this?
-#| grammar_declaration
-#    {
-#      if (yacc_flag)
-#      {
-#        _SyntaxError(2, "POSIX forbids declarations in the grammar", $_[0][1]);
-#      }
-#    }
+# A Bison extension: grammar declarations in the rules section
+| grammar_declaration SEMICOLON
 | ERROR symbol SEMICOLON
     {
       $_[0]->YYErrok
@@ -324,12 +349,13 @@ rules_or_grammar_declaration:
     {
       $_[0]->YYErrok
     }
-| SEMICOLON
 ;
 
 rules:
   ID_COLON rhses_1
     {
+      $first_lhs = $_[1][0] unless defined $first_lhs;
+
       # For some reason Parse::Yapp treats the last code array as a
       # non-reference. i.e. instead of
       # [ ['SYMB',...], ['BRACED_CODE',...], ['SYMB',...], ['BRACED_CODE',['x',4]] ]
@@ -420,6 +446,8 @@ rules:
 rhses_1:
   rhs               { [ $_[1] ] }
 | rhses_1 PIPE rhs   { push(@{$_[1]},$_[3]); $_[1] }
+# As in bison, semicolons can end a rule, and another alternative can follow
+| rhses_1 SEMICOLON  { $_[1] }
 ;
 
 rhs:
@@ -449,12 +477,10 @@ rhs:
     }
 | rhs PERCENT_PREC symbol
     {
+                    # yagg ignores precedence, so like bison, only warn
                        	defined($$precedences{$_[3][0]})
-                    or  do {
-                        _SyntaxError(1,"No precedence for symbol $_[3][0]",
+                    or  _SyntaxError(0,"No precedence for symbol $_[3][0]",
                                          $_[3][1]);
-                        return;
-                    }; ## no critic (ProhibitExplicitReturnUndef)
 
                     ++$$precterm{$_[3][0]};
                     my $temp = $$precedences{$_[3][0]};
@@ -491,26 +517,17 @@ action:
 
 /* A string used as an ID: we have to keep the quotes. */
 string_as_id:
+  STRING      { _StringAsId($_[1]) }
+| char_as_id
+;
+
+char_as_id:
+  CHAR        { _StringAsId($_[1]) }
+;
+
+/* A token's alias */
+string_alias:
   STRING
-    {
-        if (exists $$aliases{$_[1][0]})
-        {
-              exists($$syms{$$aliases{$_[1][0]}})
-          or  do {
-              $$syms{$$aliases{$_[1][0]}} = $_[1][1];
-              $$term{$$aliases{$_[1][0]}} = undef;
-          };
-        }
-        else
-        {
-              exists($$syms{$_[1][0]})
-          or  do {
-              $$syms{$_[1][0]} = $_[1][1];
-              $$term{$_[1][0]} = undef;
-          };
-        }
-        $_[1]
-    }
 ;
 
 /* A string used for its contents.  Strip the quotes. */
@@ -623,7 +640,7 @@ sub _Lexer {
                            "will be treated as error token",$lineno[0]);
             return('IDENT',[ 'error', $lineno[0] ]);
         };
-        return('STRING',[ $1, $lineno[0] ]);
+        return('CHAR',[ $1, $lineno[0] ]);
     };
 
         $$input=~/\G("(?:[^"\\]|\\\\|\\"|\\)+?")/gc
@@ -708,16 +725,30 @@ sub _Lexer {
         }
     };
 
+    # Like bison, a directive's name must not run on into more of a name, so
+    # that %token doesn't match the start of %token-table.
+    # Declarations allowed in both sections, as in bison
+        $$input=~/\G%left(?![-\w])/gc
+    and return('PERCENT_LEFT',[ 'LEFT', $lineno[0] ]);
+        $$input=~/\G%right(?![-\w])/gc
+    and return('PERCENT_RIGHT',[ 'RIGHT', $lineno[0] ]);
+        $$input=~/\G%nonassoc(?![-\w])/gc
+    and return('PERCENT_NONASSOC',[ 'NONASSOC', $lineno[0] ]);
+        $$input=~/\G%start(?![-\w])/gc
+    and return('PERCENT_START',[ undef, $lineno[0] ]);
+        $$input=~/\G%token(?![-\w])/gc
+    and return('PERCENT_TOKEN',[ undef, $lineno[0] ]);
+        $$input=~/\G%type(?![-\w])/gc
+    and return('PERCENT_TYPE',[ undef, $lineno[0] ]);
+        $$input=~/\G%union(?![-\w])/gc
+    and return('PERCENT_UNION',[ undef, $lineno[0] ]);
+        $$input=~/\G([0-9]+)/gc
+    and return('INT',[ $1, $lineno[0] ]);
+
     if($lexlevel == 0) {# In declarations section
-            $$input=~/\G%left/gc
-        and return('PERCENT_LEFT',[ 'LEFT', $lineno[0] ]);
-            $$input=~/\G%right/gc
-        and return('PERCENT_RIGHT',[ 'RIGHT', $lineno[0] ]);
-            $$input=~/\G%nonassoc/gc
-        and return('PERCENT_NONASSOC',[ 'NONASSOC', $lineno[0] ]);
-            $$input=~/\G%(start)/gc
-        and return('PERCENT_START',[ undef, $lineno[0] ]);
-            $$input=~/\G%(expect)/gc
+            $$input=~/\G%expect-rr(?![-\w])/gc
+        and return('PERCENT_EXPECT_RR',[ undef, $lineno[0] ]);
+            $$input=~/\G%expect(?![-\w])/gc
         and return('PERCENT_EXPECT',[ undef, $lineno[0] ]);
             $$input=~/\G%\{/gc
         and do {
@@ -757,43 +788,33 @@ sub _Lexer {
             return('PROLOGUE',[ $code, $lineno[0] ]);
         };
 
-            $$input=~/\G%(token)/gc
-        and return('PERCENT_TOKEN',[ undef, $lineno[0] ]);
-            $$input=~/\G%(type)/gc
-        and return('PERCENT_TYPE',[ undef, $lineno[0] ]);
-            $$input=~/\G%(union)/gc
-        and return('PERCENT_UNION',[ undef, $lineno[0] ]);
-            $$input=~/\G%(debug)/gc
+            $$input=~/\G%debug(?![-\w])/gc
         and return('PERCENT_DEBUG',[ undef, $lineno[0] ]);
-            $$input=~/\G%(defines)/gc
+            $$input=~/\G%defines(?![-\w])/gc
         and return('PERCENT_DEFINES',[ undef, $lineno[0] ]);
-            $$input=~/\G%(file-prefix)/gc
+            $$input=~/\G%file-prefix(?![-\w])/gc
         and return('PERCENT_FILE_PREFIX',[ undef, $lineno[0] ]);
-            $$input=~/\G%(locations)/gc
+            $$input=~/\G%locations(?![-\w])/gc
         and return('PERCENT_LOCATIONS',[ undef, $lineno[0] ]);
-            $$input=~/\G%(name-prefix)/gc
+            $$input=~/\G%name-prefix(?![-\w])/gc
         and return('PERCENT_NAME_PREFIX',[ undef, $lineno[0] ]);
-            $$input=~/\G%(no-lines)/gc
+            $$input=~/\G%no-lines(?![-\w])/gc
         and return('PERCENT_NO_LINES',[ undef, $lineno[0] ]);
-            $$input=~/\G%(output)/gc
+            $$input=~/\G%output(?![-\w])/gc
         and return('PERCENT_OUTPUT',[ undef, $lineno[0] ]);
-            $$input=~/\G%(parse-param)/gc
-        and return('PERCENT_PARSE_PARAM',[ undef, $lineno[0] ]);
-            $$input=~/\G%(pure[-_]parser)/gc
+            $$input=~/\G%((?:parse-|lex-)?param)(?![-\w])/gc
+        and return('PERCENT_PARSE_PARAM',[ "%$1", $lineno[0] ]);
+            $$input=~/\G%pure[-_]parser(?![-\w])/gc
         and return('PERCENT_PURE_PARSER',[ undef, $lineno[0] ]);
-            $$input=~/\G%(token-table)/gc
+            $$input=~/\G%token-table(?![-\w])/gc
         and return('PERCENT_TOKEN_TABLE',[ undef, $lineno[0] ]);
-            $$input=~/\G%(verbose)/gc
+            $$input=~/\G%verbose(?![-\w])/gc
         and return('PERCENT_VERBOSE',[ undef, $lineno[0] ]);
-            $$input=~/\G%(yacc)/gc
+            $$input=~/\G%yacc(?![-\w])/gc
         and return('PERCENT_YACC',[ undef, $lineno[0] ]);
-
-            $$input=~/\G([0-9]+)/gc
-        and return('INT',[ $1, $lineno[0] ]);
-
     }
     else {# In rule section
-            $$input=~/\G%(prec)/gc
+            $$input=~/\G%prec(?![-\w])/gc
         and return('PERCENT_PREC',[ undef, $lineno[0] ]);
             $$input=~/\G%pure(?![-_\w])/gc
         and return('PERCENT_PURE',[ undef, $lineno[0] ]);
@@ -838,16 +859,30 @@ sub _SyntaxError {
     and die "*Fatal* Too many errors detected.\n"
 }
 
+# A string or character literal used as a symbol: we have to keep the quotes
+sub _StringAsId {
+    my($string)=@_;
+    my($name)=exists($$aliases{$$string[0]}) ? $$aliases{$$string[0]}
+                                              : $$string[0];
+        exists($$syms{$name})
+    or  do {
+        $$syms{$name} = $$string[1];
+        $$term{$name} = undef;
+    };
+    $string
+}
+
+# Records a <type> from %token, %type, %left, %right or %nonassoc
+sub _SetType {
+    my($symbol,$type)=@_;
+        defined($type)
+    or  return;
+    $$types{$symbol}=$$type[0];
+}
+
 sub _AddRules {
     my($lhs,$lineno)=@{$_[0]};
     my($rhss)=$_[1];
-
-        ref($$nterm{$lhs})
-    and do {
-        _SyntaxError(1,"Non-terminal $lhs redefined: ".
-                       "Previously declared line $$syms{$lhs}",$lineno);
-        return;
-    };
 
         ref($$term{$lhs})
     and do {
@@ -857,12 +892,14 @@ sub _AddRules {
         return;
     };
 
-        ref($$nterm{$lhs})      #declared through %type
+    # As in yacc and bison, a nonterminal's rules can be split into several
+    # groups: a : x ; b : y ; a : z ;
+        ref($$nterm{$lhs})
     or  do {
             $$syms{$lhs}=$lineno;   #Say it's declared here
             delete($$term{$lhs});   #No more a terminal
+            $$nterm{$lhs}=[];       #It's a non-terminal now
     };
-    $$nterm{$lhs}=[];       #It's a non-terminal now
 
     my($epsrules)=0;        #To issue a warning if more than one epsilon rule
 
@@ -880,7 +917,12 @@ sub _AddRules {
 
                 $what eq 'CODE'
             and do {
-                my($name)='@'.++$labelno."-$_";
+                # The name of a mid-rule action's nonterminal becomes a C++
+                # class name, so it must be an identifier
+                my($name)='yagg_mid_rule_'.++$labelno."_$_";
+                    $$value[0] =~ /\$(\$|<|-?\d)|\@(\$|-?\d)/
+                and _SyntaxError(2,"Mid-rule actions that use \$\$, \$n or ".
+                                   "\@n are not supported",$$value[1]);
                 push(@$rules,[ $name, [], undef, $value ]);
                 push(@{$$tmprule[1]},$name);
                 next;
@@ -926,6 +968,9 @@ sub Parse {
     $nullable={};
     $aliases={};
     $expect=0;
+    $first_lhs=undef;
+    $types={};
+    $union=undef;
 
     pos($$input)=0;
 
@@ -936,9 +981,9 @@ sub Parse {
     and _SyntaxError(2,"Errors detected: No output",-1);
 
     @$parsed{ 'HEAD', 'TAIL', 'RULES', 'NTERM', 'TERM',
-              'NULL', 'PREC', 'SYMS',  'START', 'EXPECT' }
+              'NULL', 'PREC', 'SYMS',  'START', 'EXPECT', 'TYPES', 'UNION' }
     =       (  $declarations,  $epilogue,  $rules,  $nterm,  $term,
-               $nullable, $precterm, $syms, $start, $expect);
+               $nullable, $precterm, $syms, $start, $expect, $types, $union);
 
     undef($input);
     undef($lexlevel);
@@ -962,6 +1007,9 @@ sub Parse {
     undef($nullable);
     undef($aliases);
     undef($expect);
+    undef($first_lhs);
+    undef($types);
+    undef($union);
 
     $parsed
 }

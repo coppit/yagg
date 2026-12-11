@@ -53,8 +53,8 @@ Revision history for yagg
     - Without %union or api.value.type, nonterminals whose values actions
       use get type YYSTYPE, which is int unless the grammar's code defines
       it (#define YYSTYPE double)
-    - A token used by no rule, such as one declared only for %prec, needs
-      no definition in the .lg file
+    - Any token that no rule uses needs no definition in the .lg file, not
+      only one that names a precedence level
     - A main() at the end of the grammar is renamed instead of clashing
       with generate's, and yyparse() is given a stub. A yyerror() there,
       such as int yyerror(const char *s), now drops the string when an

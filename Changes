@@ -5,8 +5,10 @@ Revision history for yagg
     list, size_t, printf, EOF, NULL or Rule. Each one's C++ class is now
     its name with a yagg_ prefix (yagg_expr for expr), so it can't clash
     with C++ keywords, the standard library, macros or yagg's own classes.
-    User code that names a rule's class must add the prefix. File names
-    are unchanged.
+    These class names are internal to the generator; use "generate <rule>
+    <length>" to generate a rule's strings. File names are unchanged. The
+    fault_trees examples' identifier_list tests now run the generator
+    instead of using the class.
   - YYERROR in an action drops the string, as a call to yyerror() does,
     and skips the rest of the action, as in yacc and bison.
   - Honor %left, %right, %nonassoc, %precedence and %prec. yagg used to

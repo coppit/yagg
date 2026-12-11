@@ -3462,7 +3462,9 @@ F<src/progs/generate.cc> file for the main program.
 The class for each rule and token is its name with a C<yagg_> prefix, so a
 rule named C<expr> is the class C<yagg_expr> in
 F<src/model/nonterminal_rules/expr.h>. That way no grammar symbol can clash
-with a C++ keyword, a library name or one of yagg's own classes.
+with a C++ keyword, a library name or one of yagg's own classes. The
+classes are internal to the generator and may change; to test a rule, run
+C<generate> with the rule's name, as the fault_trees example's tests do.
 
 =item B<-X>
 

@@ -10,9 +10,12 @@ Revision history for yagg
     with lower precedence than an infix one is the exception: with "!"
     below "+", a + ! b isn't generated. Tokens that only name a precedence
     level for %prec no longer need a value in the .lg file. (GitHub #23)
+  - Mid-rule actions can read the values of the symbols before them ($1 and
+    so on) and set their own $$, typed with <type>{ ... }, $<type>$, or
+    $<type>n in a later action. (GitHub #42)
   - Read Bison 3.8 grammar syntax (GitHub #41). yagg's grammar parser now
     follows Bison's own grammar (src/parse-gram.y), and reads Bison's own
-    grammar file, except for two mid-rule actions that use $1 (#42):
+    grammar file:
     - %code blocks (all go in the generated code like %{ %}; %code top
       first), and several %{ %} blocks, of which only the first was used
     - %define api.value.type variant, union and {type}: <type> is a C++
@@ -35,6 +38,9 @@ Revision history for yagg
       under "Start symbol <name>:", with -n counting each one's strings;
       "generate b 5" generates from b alone. A grammar with one start
       symbol prints as before.
+  - With several %start symbols, generate warns on stderr about each start
+    symbol that has no strings of the length asked for, and gives its
+    shortest length when that is longer.
   - generate given an unknown rule name lists the rules instead of
     crashing.
   - Fix missing tokens in generated strings when a nonterminal can derive

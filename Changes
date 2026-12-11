@@ -28,6 +28,12 @@ Revision history for yagg
       symbol prints as before.
   - generate given an unknown rule name lists the rules instead of
     crashing.
+  - Fix missing tokens in generated strings when a nonterminal can derive
+    the empty string: exp : t | exp PLUS t ; t : | NUM ; gave "+ + + 1"
+    twice at length 5, instead of "+ + + + 1" and "1 + + + 1". A rule that
+    had printed no tokens kept reusing its empty output after it changed.
+    This happened for nonterminals with actions, which are never cached,
+    and for all of them with -c. (GitHub #45)
   - Accept more bison and yacc grammar syntax. Found by generating every
     Bison grammar of up to 7 tokens from Bison's own grammar and comparing
     what bison and yagg accept:

@@ -28,6 +28,9 @@ our %opts;
 
 my $AUTO_GENERATED_ENUM_VALUE = 257;
 my $VIRTUAL_TERMINAL_NUMBER = 1;
+# Bison searches for counterexamples only when it reports this many conflicts
+# or fewer, since the search can take seconds per conflict
+my $MAX_COUNTEREXAMPLE_CONFLICTS = 10;
 
 ############################################################################
 
@@ -1793,6 +1796,11 @@ sub Generate_Terminals
     my $return_type = ${$grammar->{'RETURN_TYPES'}}{$terminal};
     my @strings = @{ $terminal_data->{'TERMINALS'}{$terminal}{'data'} };
 
+    # Under -std=c++11, "??=" in a string literal is the trigraph for "#",
+    # so PHP's "'??='" would print as '#'. Escaping the second question
+    # mark of each pair keeps the text as written.
+    s/\?(?=\?)/?\\/g foreach grep { /^"/ } @strings;
+
     local $" = ', ';
     dprint "  $terminal => @strings";
 
@@ -2588,9 +2596,7 @@ sub Check_For_Ambiguity
 
   Write_File("$dir/grammar.y", Bison_Grammar($grammar, $terminal_data));
 
-  # Bison 3.7 and later can search for counterexamples
-  my $output = Run_Bison($bison, $dir, '-Wcounterexamples');
-  $output = Run_Bison($bison, $dir) unless defined $output;
+  my $output = Run_Bison($bison, $dir);
 
   unless (defined $output)
   {
@@ -2608,6 +2614,18 @@ sub Check_For_Ambiguity
     @conflicts = $1 =~ /(\d+ (?:shift|reduce)\/reduce)/g;
   }
   return unless @conflicts;
+
+  my $total = 0;
+  $total += $_ foreach map { /^(\d+)/ } @conflicts;
+
+  # Bison 3.7 and later can search for counterexamples. The search can take
+  # seconds a conflict, and hours for a grammar with hundreds of conflicts,
+  # so only a few conflicts get one.
+  if ($total <= $MAX_COUNTEREXAMPLE_CONFLICTS)
+  {
+    my $examples_output = Run_Bison($bison, $dir, '-Wcounterexamples');
+    $output = $examples_output if defined $examples_output;
+  }
 
   # A unifying counterexample is one "Example:" line with two derivations
   # from the same nonterminal. Nonunifying ones have "First example:" and
@@ -2628,8 +2646,6 @@ sub Check_For_Ambiguity
     push @examples, $example unless $seen{$example}++;
   }
 
-  my $total = 0;
-  $total += $_ foreach map { /^(\d+)/ } @conflicts;
 
   my $message = "yagg: warning: bison reports " . join(' and ', @conflicts) .
     ($total == 1 ? ' conflict' : ' conflicts') . " in the grammar.";
@@ -3995,8 +4011,9 @@ An ambiguous grammar has strings with more than one parse tree, and the
 generator prints such a string once for each. Whether a grammar is ambiguous
 can't be decided in general, but when bison is installed, B<yagg> runs it on
 the grammar, without actions, and warns if bison reports conflicts that the
-precedence declarations don't resolve. Bison 3.7 and later also look for strings with two parse trees,
-which prove the grammar ambiguous, and B<yagg> prints the first few, such as
+precedence declarations don't resolve. When there are at most ten conflicts,
+Bison 3.7 and later also look for strings with two parse trees, which prove
+the grammar ambiguous, and B<yagg> prints the first few, such as
 C<"if" "(" expression ")" "if" "(" expression ")" statement "else"
 statement> for C's dangling else. Without such a string a conflict only
 hints at ambiguity: some unambiguous grammars have conflicts too. Set

@@ -54,6 +54,9 @@ public:
   // Undo this rule list's action and those of its rules, latest first
   virtual void Undo_Live_Actions();
 
+  // Give up the equivalence terminal values held by this rule list's rules
+  virtual void Release_Claims();
+
   friend ostream& operator<< (ostream& in_ostream, const Rule_List& in_rule_list);
   friend void Utility::yyerror();
 

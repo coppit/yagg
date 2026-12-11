@@ -52,6 +52,20 @@ Revision history for yagg
     - .lg files accept return(NAME);
     - A number terminal with a decimal point, such as ( 1 | 2.5 ), is a
       double instead of "unsigned double", which didn't compile
+  - Fix strings with identifiers out of order, such as "id_2 id_2 id_1
+    id_1" for s : ID ID ID ID with ID = ["id_#"], when an action fails.
+    The generator then skips back to the last rule the action looked at,
+    but the rules it skipped kept their equivalence values, so the rule it
+    skipped to could take a value that no earlier terminal held. Found with
+    the fixed fault_trees_constrained example below, which printed 180
+    fault trees of length 16 for 81 different ones. (GitHub #33)
+  - fault_trees_constrained example: generate every fault tree. The
+    definitions had to be both in type order and start with the system
+    event, so a tree whose system event isn't of the first type used, such
+    as an OR gate over an AND gate, was never generated. The system event's
+    definition now comes first, then the rest in type order. At lengths up
+    to 19, it generates every fault tree that the fault_trees example does,
+    up to renaming and reordering. (GitHub #33)
   - Fix missing tokens in generated strings when a nonterminal can derive
     the empty string: exp : t | exp PLUS t ; t : | NUM ; gave "+ + + 1"
     twice at length 5, instead of "+ + + + 1" and "1 + + + 1". A rule that
@@ -116,6 +130,12 @@ Revision history for yagg
     its first ";", so it didn't compile).
   - Alternations and equivalence classes in the .lg file accept plain words
     without quotes: ( red | green ) and [ x | y ]. (GitHub #32)
+  - Other values in the .lg file need no quotes either, unless they have
+    spaces, double quotes or | ( ) [ ] { }: ( foo-bar | += | 3d ),
+    [ id_# ], class and return in lists, and a value on its own, as in
+    -> return ARROW;. Numbers stay numbers. A "#" in an alternation or equivalence class is
+    now just a "#" instead of a syntax error; it makes a generator only
+    alone in square brackets. (GitHub #32)
   - When bison is installed, yagg runs it on the grammar's rules, without
     precedence (which yagg ignores), and warns about conflicts, which hint
     that the generator will print some strings more than once. With bison

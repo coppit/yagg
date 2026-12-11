@@ -71,7 +71,7 @@ bool Forest::Leave(const Frame &in_frame)
 {
   s_building.pop_back();
 
-  // Cut at a nonterminal being worked out outside this one: the answer
+  // Cut at a nonterminal being computed outside this one: the answer
   // depends on that, and the cut carries on outward
   const bool keep = s_lowest_cut >= in_frame.depth;
 
@@ -85,7 +85,7 @@ bool Forest::Leave(const Frame &in_frame)
 
 // ---------------------------------------------------------------------------
 
-bool Forest::Work_Out_Has_Strings(const Forest_Symbol &in_symbol,
+bool Forest::Compute_Has_Strings(const Forest_Symbol &in_symbol,
   const unsigned int in_length)
 {
   if (in_symbol.is_terminal)
@@ -127,7 +127,7 @@ bool Forest::Work_Out_Has_Strings(const Forest_Symbol &in_symbol,
 
 // ---------------------------------------------------------------------------
 
-bool Forest::Work_Out_Suffix_Has_Strings(
+bool Forest::Compute_Suffix_Has_Strings(
   const Forest_Symbol::Production &in_production,
   const unsigned int in_index, const unsigned int in_length)
 {
@@ -135,7 +135,7 @@ bool Forest::Work_Out_Suffix_Has_Strings(
 
   vector<signed char> &known = in_production.suffix[in_index];
 
-  // An answer that met a nonterminal being worked out depends on it
+  // An answer that met a nonterminal being computed depends on it
   const Symbol_Stack::size_type saved_cut = s_lowest_cut;
   s_lowest_cut = NO_CUT;
 
@@ -486,7 +486,7 @@ bool Forest_Cursor::Append_First(const Forest_Symbol *in_symbol,
   }
 
   // Without a same-length cycle the first derivation doesn't depend on the
-  // nonterminals above, so it is worked out once
+  // nonterminals above, so it is computed once
   const bool keep = !Forest::Has_Same_Length_Cycle();
 
   if (keep && in_length < in_symbol->first_known.size() &&

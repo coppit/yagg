@@ -1,7 +1,7 @@
 Revision history for yagg
 
 1.4301  Not Released
-  - The shared forest is lazy: it works out each next string from the
+  - The shared forest is lazy: it computes each next string from the
     grammar as it goes, like a generator in Python, instead of building
     every alternative of every nonterminal at every length before the
     first string. It keeps only whether each symbol has strings at each

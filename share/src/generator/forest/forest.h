@@ -12,11 +12,11 @@ using namespace std;
 // The strings of nonterminals with no actions and no equivalence terminals
 // below them, as a lazy shared forest. Each such nonterminal and each
 // terminal is described once by a Forest_Symbol: its productions and their
-// rules. The only thing worked out ahead is whether a symbol has any strings
+// rules. The only thing computed ahead is whether a symbol has any strings
 // at a length, which is kept per symbol and length, and shared by every
 // rule that uses it. A string is never stored: it is the choice of a
 // production and length allocation at each node of a derivation, which
-// Forest_Cursor works out from the grammar as it goes, like a generator in
+// Forest_Cursor computes from the grammar as it goes, like a generator in
 // Python. These nonterminals use it instead of searching: it gives the same
 // strings, in the same order.
 //
@@ -88,7 +88,7 @@ struct Forest_Symbol
   // Whether it has strings at a length: -1 when not yet known
   mutable vector<signed char> has_strings;
   // Whether, at a length, every production with strings there is one leaf:
-  // -1 when not yet known, 2 while being worked out
+  // -1 when not yet known, 2 while being computed
   mutable vector<signed char> leaf;
   // A leaf's tokens at a length, kept in a map so that they stay where they
   // are, and found by length in leaf_tokens_at: NULL when not yet known
@@ -114,7 +114,7 @@ public:
   // Whether the symbol has strings at the length. A nonterminal that needs
   // itself at the same length, directly or not, gets no strings that way, as
   // when the generator searches (see Nonterminal_Rule::Reset_String). An
-  // answer that depends on which nonterminals were being worked out isn't
+  // answer that depends on which nonterminals were being computed isn't
   // kept.
   static bool Has_Strings(const Forest_Symbol &in_symbol,
     const unsigned int in_length)
@@ -122,7 +122,7 @@ public:
     if (in_length < in_symbol.has_strings.size() &&
         in_symbol.has_strings[in_length] >= 0)
       return in_symbol.has_strings[in_length] != 0;
-    return Work_Out_Has_Strings(in_symbol, in_length);
+    return Compute_Has_Strings(in_symbol, in_length);
   }
 
   // A terminal, or a nonterminal whose productions with strings at the
@@ -161,7 +161,9 @@ private:
     const unsigned int in_length, Frame &out_frame);
   static bool Leave(const Frame &in_frame);
 
-  static bool Work_Out_Has_Strings(const Forest_Symbol &in_symbol,
+  // The slow paths of Has_Strings and Suffix_Has_Strings: compute the
+  // answer when it isn't memoized yet, and memoize it when it can be kept
+  static bool Compute_Has_Strings(const Forest_Symbol &in_symbol,
     const unsigned int in_length);
 
   static bool Suffix_Has_Strings(const Forest_Symbol::Production &in_production,
@@ -172,9 +174,9 @@ private:
     const vector<signed char> &known = in_production.suffix[in_index];
     if (in_length < known.size() && known[in_length] >= 0)
       return known[in_length] != 0;
-    return Work_Out_Suffix_Has_Strings(in_production, in_index, in_length);
+    return Compute_Suffix_Has_Strings(in_production, in_index, in_length);
   }
-  static bool Work_Out_Suffix_Has_Strings(
+  static bool Compute_Suffix_Has_Strings(
     const Forest_Symbol::Production &in_production,
     const unsigned int in_index, const unsigned int in_length);
   // The largest length that rule in_index can have, when it and the ones

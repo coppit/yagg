@@ -1,13 +1,13 @@
 Revision history for yagg
 
 1.4301  Not Released
-  - Faster generation for grammars with mutually recursive rules. Each
-    production's lower bound on length, which the generator uses to skip
-    productions that can't fit, is now its true shortest length. A
-    recursive production such as expr : expr '*' expr used to get 1
-    instead of 3, so the generator searched for strings at lengths where
-    there were none. On PostgreSQL's grammar after precedence, a_expr at
-    length 2 took 54 s and now takes 0.01 s. The output is unchanged.
+  - Faster generation for grammars with mutually recursive rules. The
+    shortest length of each production, which the generator uses to skip
+    productions that can't fit, was computed wrongly for recursive rules:
+    expr : expr '*' expr got 1 instead of 3, so the generator searched for
+    strings at lengths where there were none. It is now computed exactly.
+    On PostgreSQL's grammar after precedence, a_expr at length 2 took 54 s
+    and now takes 0.01 s. The output is unchanged.
   - A terminal value with two question marks in a row, such as PHP's
     "??=", prints as written. The C++ compiler used to read it as a
     trigraph, so "??=" printed as "#" and "??/" broke the build. Found in

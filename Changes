@@ -1,6 +1,11 @@
 Revision history for yagg
 
 1.4301  Not Released
+  - Honor precedence given through a token's alias, as in %left "+" with
+    %token PLUS "+", in either order. yagg used to ignore it, so it
+    printed strings such as n + n + n twice. Also, a precedence
+    declaration before a token's %token no longer warns "Token redefined".
+    Found in Bison's bistromathic example and the grammars of jq and PHP.
   - YYERROR in an action drops the string, as a call to yyerror() does,
     and skips the rest of the action, as in yacc and bison.
   - Honor %left, %right, %nonassoc, %precedence and %prec. yagg used to

@@ -50,6 +50,8 @@ my %tests = (
     ['grammar_values','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/std_names.yg" =>
     ['std_names','none'],
+  "yagg -r 5 -o $TEMPDIR/output t/grammars/precedence_alias.yg t/grammars/precedence_alias.lg" =>
+    ['precedence_alias','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/bison_syntax.yg t/grammars/bison_syntax.lg" =>
     ['bison_syntax','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/bison3.yg t/grammars/bison3.lg" =>

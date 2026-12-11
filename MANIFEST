@@ -95,6 +95,8 @@ t/grammars/bison_syntax.lg
 t/grammars/bison_syntax.yg
 t/grammars/cached_reset.yg
 t/grammars/cached_value.yg
+t/grammars/precedence_alias.lg
+t/grammars/precedence_alias.yg
 t/grammars/default_action.yg
 t/grammars/class_terminal.lg
 t/grammars/class_terminal.yg
@@ -136,6 +138,7 @@ t/results/cached_reset
 t/results/bison3
 t/results/bison_syntax
 t/results/cached_value
+t/results/precedence_alias
 t/results/default_action
 t/results/class_terminal
 t/results/empty_action

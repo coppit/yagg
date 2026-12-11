@@ -540,7 +540,7 @@ rhs:
     }
 | rhs PERCENT_PREC symbol
     {
-                    # yagg ignores precedence, so like bison, only warn
+                    # Like bison, only warn
                        	defined($$precedences{$_[3][0]})
                     or  _SyntaxError(0,"No precedence for symbol $_[3][0]",
                                          $_[3][1]);

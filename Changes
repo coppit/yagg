@@ -1,6 +1,15 @@
 Revision history for yagg
 
 1.4301  Not Released
+  - Honor %left, %right, %nonassoc, %precedence and %prec. yagg used to
+    ignore them, generating each string once for every parse, so a string
+    such as 1 + 2 * 3 came out twice, and strings that bison rejects, such
+    as a < b < c for a %nonassoc "<". yagg now rewrites each nonterminal's
+    operator productions into one nonterminal per precedence level, and
+    generates the strings that bison accepts, each once. A prefix operator
+    with lower precedence than an infix one is the exception: with "!"
+    below "+", a + ! b isn't generated. Tokens that only name a precedence
+    level for %prec no longer need a value in the .lg file. (GitHub #23)
   - Read Bison 3.8 grammar syntax (GitHub #41). yagg's grammar parser now
     follows Bison's own grammar (src/parse-gram.y), and reads Bison's own
     grammar file, except for two mid-rule actions that use $1 (#42):
@@ -63,7 +72,7 @@ Revision history for yagg
     - Grammar declarations in the rules section, followed by ";".
     - Another alternative after a rule's ";" (a : x ; | y ;).
     - %prec with a symbol that has no precedence is a warning, not an
-      error, since yagg ignores precedence anyway.
+      error, as in bison.
   - Faster generation for grammars whose actions read values or that have
     long productions: basic_event_models at length 24 runs 56% fewer
     instructions (0.41 s -> 0.21 s), logical_expressions_constrained at

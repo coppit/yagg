@@ -475,8 +475,14 @@ sub Post_Process_Grammar
     $grammar->{'STARTING_RULE'} = $starting_rule;
   }
 
+  Apply_Precedence($grammar);
+
   # Compute the terminals and nonterminals
-  $grammar->{'TERMINALS'} = [grep { !/(^\0|^error$)/ } keys %{$grammar->{'TERM'}}];
+  # A token that no rule uses, such as one that only names a precedence level
+  # for %prec, needs no values
+  my %used = map { $_ => 1 } map { @{ $_->[1] } } @{ $grammar->{'RULES'} };
+  $grammar->{'TERMINALS'} = [grep { !/(^\0|^error$)/ && $used{$_} }
+    keys %{$grammar->{'TERM'}}];
   $grammar->{'NONTERMINALS'} = [sort keys %{$grammar->{'NTERM'}}];
 
   # Remove any error rules, and any rules with empty productions that result
@@ -581,6 +587,179 @@ sub Post_Process_Grammar
   }
 
   return $grammar;
+}
+
+# --------------------------------------------------------------------------
+
+# Bison uses %left, %right, %nonassoc, %precedence and %prec to pick one parse
+# of an ambiguous grammar. yagg generates every derivation, so instead it
+# rewrites the operator productions of each nonterminal into one nonterminal
+# per precedence level, the textbook way:
+#
+#   %left '+'    %left '*'    e : e '+' e | e '*' e | NUM ;
+#
+# becomes
+#
+#   e : e '+' e_prec_1 | e_prec_1 ;
+#   e_prec_1 : e_prec_1 '*' e_prec_2 | e_prec_2 ;
+#   e_prec_2 : NUM ;
+#
+# A production's precedence is that of its %prec token, or else of its last
+# terminal that has one. A production of e with precedence that starts and
+# ends with e is infix: a left-associative one keeps its level on the left
+# and goes one level up on the right, a right-associative one the reverse,
+# and a nonassociative one (or %precedence) goes up on both sides. One that
+# only ends with e is prefix and one that only starts with e is postfix, and
+# their operand keeps their level. Uses of e anywhere else, such as inside
+# parentheses, stay e. Every other production of e goes to the top level.
+# The symbols keep their positions, so actions see the same $n, and the new
+# nonterminals have e's type.
+
+sub Apply_Precedence
+{
+  my $grammar = shift;
+
+  my %term = %{ $grammar->{'TERM'} || {} };
+
+  # The associativity of each precedence level, for %prec
+  my %assoc_of_level;
+  foreach my $symbol (keys %term)
+  {
+    next unless defined $term{$symbol};
+    $assoc_of_level{$term{$symbol}[1]} = $term{$symbol}[0];
+  }
+
+  return unless %assoc_of_level;
+
+  my %names = map { $_ => 1 } keys %{ $grammar->{'NTERM'} }, keys %term;
+
+  my @nonterminals;
+  my %seen;
+  foreach my $rule (@{ $grammar->{'RULES'} })
+  {
+    push @nonterminals, $rule->[0] unless $seen{$rule->[0]}++;
+  }
+
+  foreach my $nonterminal (@nonterminals)
+  {
+    my @rules = grep { $_->[0] eq $nonterminal } @{ $grammar->{'RULES'} };
+
+    # [ rule, kind, level ] for the operator productions
+    my @operators;
+    my @others;
+
+    foreach my $rule (@rules)
+    {
+      my @rhs = @{ $rule->[1] };
+
+      my $level = $rule->[2];
+      unless (defined $level)
+      {
+        foreach my $symbol (reverse @rhs)
+        {
+          next unless defined $term{$symbol};
+          $level = $term{$symbol}[1];
+          last;
+        }
+      }
+
+      my $first = @rhs >= 2 && $rhs[0] eq $nonterminal;
+      my $last = @rhs >= 2 && $rhs[-1] eq $nonterminal;
+
+      if (defined $level && ($first || $last) &&
+          !($first && $last && @rhs < 3))
+      {
+        my $kind = $first && $last ? 'infix' : $last ? 'prefix' : 'postfix';
+        push @operators, [ $rule, $kind, $level ];
+      }
+      else
+      {
+        push @others, $rule;
+      }
+    }
+
+    # Prefix operators alone, or postfix operators alone, can't be ambiguous
+    # with each other, so the grammar stays as it is
+    my %kinds = map { $_->[1] => 1 } @operators;
+    next unless $kinds{'infix'} || $kinds{'prefix'} && $kinds{'postfix'};
+
+    my %distinct = map { $_->[2] => 1 } @operators;
+    my @levels = sort { $a <=> $b } keys %distinct;
+    my %index = map { $levels[$_] => $_ } 0..$#levels;
+
+    # One name per level, with the nonterminal itself at the lowest. The top
+    # level holds the other productions, if there are any.
+    my @level_names = ($nonterminal);
+    foreach my $i (1 .. (@others ? @levels : $#levels))
+    {
+      my $name = "${nonterminal}_prec_$i";
+      $name .= '_' while $names{$name};
+      $names{$name} = 1;
+      push @level_names, $name;
+    }
+
+    my @new_rules;
+
+    foreach my $i (0..$#levels)
+    {
+      my $this = $level_names[$i];
+      my $up = $level_names[$i+1];
+
+      foreach my $operator (grep { $index{$_->[2]} == $i } @operators)
+      {
+        my ($rule, $kind) = @$operator;
+        my @rhs = @{ $rule->[1] };
+        my $assoc = $assoc_of_level{$levels[$i]};
+
+        if ($kind eq 'infix')
+        {
+          # Without a level above, there's nothing that a higher operand
+          # could be, so both sides stay at this level
+          my $higher = defined $up ? $up : $this;
+          $rhs[0] = $assoc eq 'LEFT' ? $this : $higher;
+          $rhs[-1] = $assoc eq 'RIGHT' ? $this : $higher;
+        }
+        elsif ($kind eq 'prefix')
+        {
+          $rhs[-1] = $this;
+        }
+        else
+        {
+          $rhs[0] = $this;
+        }
+
+        push @new_rules, [ $this, \@rhs, @{$rule}[2..$#$rule] ];
+      }
+
+      push @new_rules, [ $this, [ $up ], undef, undef ] if defined $up;
+    }
+
+    push @new_rules, [ $level_names[-1], $_->[1], @{$_}[2..$#$_] ]
+      foreach @others;
+
+    # Put the new rules where the nonterminal's first rule was
+    my @all;
+    my $placed = 0;
+    foreach my $rule (@{ $grammar->{'RULES'} })
+    {
+      if ($rule->[0] eq $nonterminal)
+      {
+        push @all, @new_rules unless $placed++;
+        next;
+      }
+      push @all, $rule;
+    }
+    @{ $grammar->{'RULES'} } = @all;
+
+    foreach my $name (@level_names[1..$#level_names])
+    {
+      $grammar->{'NTERM'}{$name} = [];
+      $grammar->{'TYPES'}{$name} = $grammar->{'TYPES'}{$nonterminal}
+        if $grammar->{'TYPES'} && exists $grammar->{'TYPES'}{$nonterminal};
+    }
+
+    dprint "Precedence levels for $nonterminal: @level_names";
+  }
 }
 
 # --------------------------------------------------------------------------
@@ -2092,9 +2271,10 @@ EOF
 
 # Deciding whether a grammar is ambiguous is undecidable, but bison's conflict
 # report is a strong hint, and its unifying counterexamples are proof: strings
-# with two parse trees, which the generator prints more than once. yagg
-# ignores precedence and associativity, so the grammar is given to bison
-# without them. Skipped when bison isn't installed.
+# with two parse trees, which the generator prints more than once. Bison
+# gets the rules that yagg generates from, after Apply_Precedence, without
+# precedence declarations, since those are already applied. Skipped when
+# bison isn't installed.
 
 sub Check_For_Ambiguity
 {
@@ -2140,7 +2320,7 @@ sub Check_For_Ambiguity
   $total += $_ foreach map { /^(\d+)/ } @conflicts;
 
   my $message = "yagg: warning: bison reports " . join(' and ', @conflicts) .
-    ($total == 1 ? ' conflict' : ' conflicts') . " in the grammar, ignoring precedence declarations as yagg does.";
+    ($total == 1 ? ' conflict' : ' conflicts') . " in the grammar.";
 
   if (@examples)
   {
@@ -3350,22 +3530,35 @@ C<list : item list | ;>, is fine.
 An ambiguous grammar has strings with more than one parse tree, and the
 generator prints such a string once for each. Whether a grammar is ambiguous
 can't be decided in general, but when bison is installed, B<yagg> runs it on
-the grammar's rules, without actions or precedence, and warns if it reports
-conflicts. Bison 3.7 and later also look for strings with two parse trees,
+the rules it generates from, after applying precedence (see below) and
+without actions, and warns if bison reports conflicts. Bison 3.7 and later also look for strings with two parse trees,
 which prove the grammar ambiguous, and B<yagg> prints the first few, such as
 C<"if" "(" expression ")" "if" "(" expression ")" statement "else"
 statement> for C's dangling else. Without such a string a conflict only
 hints at ambiguity: some unambiguous grammars have conflicts too. Set
 YAGG_BISON to an empty value to skip the check.
 
-=item Precedence and associativity are ignored
+=item Precedence and associativity
 
-yagg ignores C<%left>, C<%right>, C<%nonassoc> and C<%prec>. Bison uses them
-to choose one parse of an ambiguous grammar, such as C<exp : exp "+" exp |
-exp "*" exp | NUMBER ;>, but yagg generates every parse. So for such a grammar
-it generates the same string more than once, and strings that a parser
-generated by Bison from the same grammar rejects, such as C<a == b == c> when
-C<==> is C<%nonassoc>.
+Bison uses C<%left>, C<%right>, C<%nonassoc>, C<%precedence> and C<%prec> to
+choose one parse of an ambiguous grammar, such as C<exp : exp "+" exp | exp
+"*" exp | NUMBER ;>. B<yagg> instead rewrites the operator productions of
+each nonterminal into one nonterminal per precedence level, as you would by
+hand (C<exp : exp "+" exp_prec_1 | exp_prec_1 ;> and so on), so that each
+string is generated once, and C<a == b == c> isn't generated when C<==> is
+C<%nonassoc>. A production's precedence is that of its C<%prec> symbol, or of
+its last terminal that has one. Productions that start and end with the
+nonterminal are infix operators, ones that only end with it are prefix
+operators, and ones that only start with it are postfix operators. Actions
+see the same C<$n>. Precedence between different nonterminals isn't
+applied, nor to productions such as C<exp : exp exp>.
+
+A prefix operator with lower precedence than an infix operator differs from
+bison: with C<!> below C<+>, bison accepts C<a + ! b>, but B<yagg> doesn't
+generate it, as if the grammar had been written by hand in levels. The same
+goes for a postfix operator with lower precedence on the left of an infix
+operator. Unary operators usually have the highest precedence, where this
+doesn't come up.
 
 =item Mid-rule actions can't use values
 

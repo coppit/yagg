@@ -5,11 +5,12 @@ Revision history for yagg
     ignore them, generating each string once for every parse, so a string
     such as 1 + 2 * 3 came out twice, and strings that bison rejects, such
     as a < b < c for a %nonassoc "<". yagg now rewrites each nonterminal's
-    operator productions into one nonterminal per precedence level, and
-    generates the strings that bison accepts, each once. A prefix operator
-    with lower precedence than an infix one is the exception: with "!"
-    below "+", a + ! b isn't generated. Tokens that only name a precedence
-    level for %prec no longer need a value in the .lg file. (GitHub #23)
+    operator productions so that it derives exactly the parse trees that
+    bison builds, including low-precedence prefix operators that start a
+    right operand (a == not b). Checked against bison by trying every
+    string up to length 9 on several grammars. Tokens that only name a
+    precedence level for %prec no longer need a value in the .lg file.
+    (GitHub #23)
   - A grammar can give a terminal's values in its %token declaration, with
     the terminal file's syntax, so that it needs no .lg file:
     %token VARIABLE [ x | y ], %token OP ( "+" | "-" ), [ "id_#" ] and
@@ -111,8 +112,8 @@ Revision history for yagg
     its first ";", so it didn't compile).
   - Alternations and equivalence classes in the .lg file accept plain words
     without quotes: ( red | green ) and [ x | y ]. (GitHub #32)
-  - When bison is installed, yagg runs it on the grammar's rules, without
-    precedence (which yagg ignores), and warns about conflicts, which hint
+  - When bison is installed, yagg runs it on the grammar, without actions,
+    and warns about conflicts that precedence doesn't resolve, which hint
     that the generator will print some strings more than once. With bison
     3.7 or later it also prints strings that have two parse trees, which
     prove the grammar ambiguous, such as C's dangling else. Set YAGG_BISON

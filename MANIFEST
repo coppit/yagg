@@ -112,6 +112,7 @@ t/grammars/posix_calc.y
 t/grammars/precedence.lg
 t/grammars/precedence.yg
 t/grammars/precedence_levels.yg
+t/grammars/precedence_low.yg
 t/grammars/same_length_cycle.yg
 t/grammars/side_effects.yg
 t/grammars/skip_after_success.lg

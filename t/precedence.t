@@ -6,6 +6,8 @@
 # levels written out by hand, with no string twice. The counts are those of
 # the strings that a bison parser built from precedence.yg accepts with a
 # value that isn't negative, found by trying every string of that length.
+# precedence_low.yg has a low-precedence prefix operator, which can't be
+# written as levels by hand, so it's only compared with bison's counts.
 
 use strict;
 use warnings;
@@ -21,7 +23,10 @@ local $ENV{'YAGG_RSYNC'} = '';
 
 my %bison_counts = ( 5 => 243, 7 => 3357 );
 
-plan tests => 4 * scalar(keys %bison_counts) + 1;
+# The same for precedence_low.yg, which has no .lg file
+my %low_counts = ( 3 => 5, 5 => 31, 7 => 224 );
+
+plan tests => 4 * scalar(keys %bison_counts) + 1 + 2 * scalar(keys %low_counts);
 
 diag "Generating, compiling, and running test generators. Please be patient...";
 
@@ -56,18 +61,38 @@ foreach my $length (sort keys %bison_counts)
   }
 }
 
+my $low = Build('t/grammars/precedence_low.yg', 'low', '');
+
+foreach my $length (sort keys %low_counts)
+{
+  SKIP:
+  {
+    skip("Couldn't build the generator", 2) unless defined $low;
+
+    my @strings = Strings($low, $length);
+
+    is(scalar @strings, $low_counts{$length},
+      "precedence_low.yg gives bison's $low_counts{$length} strings at length $length");
+
+    my %seen;
+    my @twice = grep { $seen{$_}++ } @strings;
+    is(scalar @twice, 0, "No string twice at length $length");
+  }
+}
+
 # ---------------------------------------------------------------------------
 
 # Generate and build the generator for the grammar, returning its directory
 sub Build
 {
-  my ($grammar, $name) = @_;
+  my ($grammar, $name, $terminals) = @_;
+  $terminals = 't/grammars/precedence.lg' unless defined $terminals;
 
   my $output_dir = catdir($TEMPDIR, $name);
   rmtree($output_dir);
 
   my $command = Yagg_Command() .
-    " -m -o $output_dir $grammar t/grammars/precedence.lg";
+    " -m -o $output_dir $grammar $terminals";
 
   print "Running test:\n  $command\n";
 

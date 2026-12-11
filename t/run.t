@@ -69,6 +69,8 @@ my %tests = (
     ['mid_rule_values','none'],
   "yagg -c -r 5 -o $TEMPDIR/output t/grammars/mid_rule_values.yg" =>
     ['mid_rule_values','none'],
+  "yagg -r 2 -o $TEMPDIR/output t/grammars/yyerror_macro.yg" =>
+    ['yyerror_macro','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/pure.yg" =>
     ['pure','none'],
   # -F ignores %pure and unaction blocks, so the result must not change when

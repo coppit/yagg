@@ -2100,6 +2100,17 @@ EOF
 
   return undef if $code eq '';  ## no critic (ProhibitExplicitReturnUndef)
 
+  # yacc's YYERROR drops the string, as a call to yyerror() does, and skips
+  # the rest of the action
+  if ($code =~ /\bYYERROR\b/)
+  {
+    my $yyerror = "$terminal_data->{'OPTIONS'}{'prefix'}error";
+
+    $code =~
+      s/\bYYERROR\b/do { $yyerror("YYERROR"); goto yagg_yyerror; } while (0)/g;
+    $code = "{\n$code\n}\nyagg_yyerror: ;";
+  }
+
   return $code;
 }
 
@@ -3633,6 +3644,11 @@ generated strings:
     if (!m_error_occurred) // <--- Only decrement for valid strings
       global_count -= $2;
   };
+
+As in yacc and bison, C<YYERROR> also drops the string, and skips the rest
+of the action block:
+
+  nonterminal : rule_1 { if (*$1 == "foo") YYERROR; $$ = new string(*$1); } ;
 
 =head2 Bison Syntax
 

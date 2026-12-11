@@ -292,3 +292,5 @@ t/grammars/yystype_int.yg
 t/results/error_rule
 t/results/yacc_calc
 t/results/yystype_int
+t/grammars/yyerror_macro.yg
+t/results/yyerror_macro

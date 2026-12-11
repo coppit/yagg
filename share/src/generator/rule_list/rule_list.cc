@@ -364,9 +364,15 @@ failed = true;
       (*a_rule)->Set_Accessed(false);
 
       // The rules skipped over will be reset without asking them for
-      // another string, so undo their actions now, latest first
+      // another string, so undo their actions now, latest first. They must
+      // also give up their equivalence terminal values: otherwise the rule
+      // skipped to could take a value that no earlier terminal holds, as in
+      // "id_2 id_2 id_1 id_1".
       for (iterator skipped = original_rule; skipped != a_rule; skipped--)
+      {
         (*skipped)->Undo_Live_Actions();
+        (*skipped)->Release_Claims();
+      }
     }
 //a_rule = original_rule;
 #endif // DISABLE_SKIP_TO_TOUCHED_VARIABLE_OPTIMIZATION
@@ -623,6 +629,14 @@ void Rule_List::Undo_Live_Actions()
 
   for (reverse_iterator a_rule = rbegin(); a_rule != rend(); a_rule++)
     (*a_rule)->Undo_Live_Actions();
+}
+
+// ---------------------------------------------------------------------------
+
+void Rule_List::Release_Claims()
+{
+  for (iterator a_rule = begin(); a_rule != end(); a_rule++)
+    (*a_rule)->Release_Claims();
 }
 
 // ---------------------------------------------------------------------------

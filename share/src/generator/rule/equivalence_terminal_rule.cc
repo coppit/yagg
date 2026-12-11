@@ -27,6 +27,13 @@ void Equivalence_Terminal_Rule::Release_Claim()
 
 // ---------------------------------------------------------------------------
 
+void Equivalence_Terminal_Rule::Release_Claims()
+{
+  Release_Claim();
+}
+
+// ---------------------------------------------------------------------------
+
 // Resetting starts the values again from the first, so give up the value
 // this instance holds. Otherwise it would stay in m_counts, letting other
 // instances use values that should not be available yet.

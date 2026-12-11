@@ -208,6 +208,12 @@ void Rule::Undo_Live_Actions()
 
 // ---------------------------------------------------------------------------
 
+void Rule::Release_Claims()
+{
+}
+
+// ---------------------------------------------------------------------------
+
 const bool Rule::Get_Accessed() const
 {
   return m_accessed;

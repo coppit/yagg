@@ -150,13 +150,40 @@ push @accepted, (
   push @accepted, [ 'a POSIX yacc grammar', scalar <$fh> ];
 }
 
+# Mid-rule actions with values (GitHub #42)
+sub mid_rule_types { my %t = %{ $_[0]{TYPES} }; [ map { $t{$_} } sort grep { /^yagg_mid_rule_/ } keys %t ] }
+push @accepted,
+  [ 'mid-rule actions that read the symbols before them',
+    "%%\na : 'x' { f(\$1); } 'y' { g(\$1, \$3); } ;\n", undef,
+    sub { my ($mid) = grep { defined $_->[4] } @{ $_[0]{RULES} };
+          is($mid->[4][1], 1, 'symbols before the mid-rule action') } ],
+  [ 'a typed mid-rule action',
+    "%%\na : 'x' <t>{ \$\$ = \$1; } 'y' ;\n", undef,
+    sub { is_deeply(mid_rule_types($_[0]), ['t'], 'mid-rule type') } ],
+  [ 'a mid-rule action typed with $<type>$',
+    "%%\na : 'x' { \$<t>\$ = 1; } 'y' ;\n", undef,
+    sub { is_deeply(mid_rule_types($_[0]), ['t'], 'mid-rule type');
+          my ($mid) = grep { defined $_->[4] } @{ $_[0]{RULES} };
+          is($mid->[3][0], ' $$ = 1; ', 'tag removed') } ],
+  [ 'a mid-rule action typed with $<type>n after it',
+    "%%\na : 'x' { \$\$ = 1; } 'y' { f(\$<t>2); } ;\n", undef,
+    sub { is_deeply(mid_rule_types($_[0]), ['t'], 'mid-rule type');
+          my ($rule) = grep { $_->[0] eq 'a' } @{ $_[0]{RULES} };
+          is($rule->[3][0], ' f($2); ', 'tag removed') } ],
+  [ 'a mid-rule action with an unaction block',
+    "%%\na : 'x' { f(\$1); } { g(); } 'y' ;\n", undef,
+    sub { my ($mid) = grep { defined $_->[4] } @{ $_[0]{RULES} };
+          is($mid->[3][2], ' g(); ', 'unaction') } ];
+
 my @rejected = (
   [ 'an undefined second start symbol',
     "%start a zz\n%%\na : 'x' ;\n", qr/Start symbol zz not found/ ],
-  [ 'mid-rule actions that use $n',
-    "%%\na : 'x' { f(\$1); } 'y' ;\n", qr/Mid-rule actions that use/ ],
-  [ 'typed mid-rule actions',
-    "%%\na : 'x' <t>{ } 'y' ;\n", qr/Typed mid-rule actions/ ],
+  [ 'a mid-rule action that reads a symbol after it',
+    "%%\na : 'x' { f(\$2); } 'y' ;\n", qr/\$2 in a mid-rule action refers to a symbol after it/ ],
+  [ 'a mid-rule action that reads \$0',
+    "%%\na : 'x' { f(\$0); } 'y' ;\n", qr/\$0 refers to a symbol before the rule/ ],
+  [ 'a mid-rule action with two types',
+    "%%\na : 'x' <s>{ \$<t>\$ = 1; } 'y' ;\n", qr/two types, <s> and <t>/ ],
   [ 'an invalid directive',
     "%frobnicate\n%%\na : 'x' ;\n", qr/Invalid directive: %frobnicate/ ],
   [ 'an ambiguous named reference',

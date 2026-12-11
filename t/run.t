@@ -40,14 +40,16 @@ my %tests = (
     ['class_terminal','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/unquoted_words.yg t/grammars/unquoted_words.lg" =>
     ['unquoted_words','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/grammar_values.yg" =>
+    ['grammar_values','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/std_names.yg" =>
     ['std_names','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/bison_syntax.yg t/grammars/bison_syntax.lg" =>
     ['bison_syntax','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/bison3.yg t/grammars/bison3.lg" =>
     ['bison3','none'],
-  "yagg -r 2 -o $TEMPDIR/output t/grammars/multiple_starts.yg" =>
-    ['multiple_starts','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/multiple_starts.yg" =>
+    ['multiple_starts','multiple_starts_stderr'],
   "yagg -r 5 -o $TEMPDIR/output t/grammars/nullable.yg t/grammars/nullable.lg" =>
     ['nullable','none'],
   "yagg -c -r 5 -o $TEMPDIR/output t/grammars/nullable.yg t/grammars/nullable.lg" =>
@@ -57,6 +59,10 @@ my %tests = (
     ['yacc_calc','none'],
   "yagg -r 2 -o $TEMPDIR/output t/grammars/yystype_int.yg" =>
     ['yystype_int','none'],
+  "yagg -r 5 -o $TEMPDIR/output t/grammars/mid_rule_values.yg" =>
+    ['mid_rule_values','none'],
+  "yagg -c -r 5 -o $TEMPDIR/output t/grammars/mid_rule_values.yg" =>
+    ['mid_rule_values','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/pure.yg" =>
     ['pure','none'],
   # -F ignores %pure and unaction blocks, so the result must not change when

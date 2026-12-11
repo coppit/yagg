@@ -415,6 +415,16 @@ unsigned long Checkpoint::Count_String()
 
 // ---------------------------------------------------------------------------
 
+unsigned long Checkpoint::Strings_Printed()
+{
+  if (shared == NULL)
+    return strings_before_forking;
+
+  return shared->strings;
+}
+
+// ---------------------------------------------------------------------------
+
 void Checkpoint::Finish_Early()
 {
   if (shared == NULL || getpid() == original_pid)

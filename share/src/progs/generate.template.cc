@@ -247,7 +247,13 @@ foreach my $rule ($starting_rule, @{$grammar->{'OTHER_STARTS'} || []})
     cout << "Start symbol " << start_rules[i] << ":" << endl;
 
     if (allowed_length < name_to_minimum_length[start_rules[i]])
+    {
+      cout.flush();
+      cerr << "No strings of length " << allowed_length << " from " <<
+        start_rules[i] << " (shortest is " <<
+        name_to_minimum_length[start_rules[i]] << ")" << endl;
       continue;
+    }
 
     cout.flush();
     fflush(NULL);
@@ -265,6 +271,14 @@ foreach my $rule ($starting_rule, @{$grammar->{'OTHER_STARTS'} || []})
     {
       signal(SIGINT, SIG_DFL);
       Generate(name_to_rule[start_rules[i]], allowed_length, maximum_strings);
+
+      if (Checkpoint::Strings_Printed() == 0)
+      {
+        cout.flush();
+        cerr << "No strings of length " << allowed_length << " from " <<
+          start_rules[i] << endl;
+      }
+
       Delete_Rules();
       exit(0);
     }

@@ -101,6 +101,7 @@ t/grammars/equivalence_reset.lg
 t/grammars/equivalence_reset.yg
 t/grammars/infinite_loop.yg
 t/grammars/left_recursion.yg
+t/grammars/multiple_starts.yg
 t/grammars/pure.yg
 t/grammars/posix_calc.y
 t/grammars/same_length_cycle.yg
@@ -125,6 +126,7 @@ t/results/equivalence_reset
 t/results/infinite_loop
 t/results/left_recursion
 t/results/left_recursion_limited
+t/results/multiple_starts
 t/results/none
 t/results/pure
 t/results/side_effects

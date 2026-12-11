@@ -3164,8 +3164,10 @@ can use the original names.
 
 =item *
 
-With several start symbols (C<%start a b>), strings are generated for the
-first. F<generate> can be given another.
+With several start symbols (C<%start a b>), F<generate> prints the strings
+of each in turn, each group under a C<Start symbol a:> line, and skips one
+whose shortest string is longer than the length asked for. C<-n> limits
+the strings of each. C<generate b 5> generates from C<b> alone.
 
 =back
 

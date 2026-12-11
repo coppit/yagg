@@ -22,6 +22,12 @@ Revision history for yagg
       api.value.type. %dprec and %merge are ignored too.
     - An unknown directive is an error, instead of being read as % and a
       name.
+    - Several %start symbols: generate prints the strings of each in turn,
+      under "Start symbol <name>:", with -n counting each one's strings;
+      "generate b 5" generates from b alone. A grammar with one start
+      symbol prints as before.
+  - generate given an unknown rule name lists the rules instead of
+    crashing.
   - Accept more bison and yacc grammar syntax. Found by generating every
     Bison grammar of up to 7 tokens from Bison's own grammar and comparing
     what bison and yagg accept:

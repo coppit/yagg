@@ -111,7 +111,8 @@ push @accepted, (
     "%token NUM 0x10\n%%\na : NUM ;\n", qr/numeric token codes/ ],
   [ 'several %start symbols',
     "%start b a\n%%\na : 'x' ;\nb : 'y' ;\n", undef,
-    sub { is($_[0]{RULES}[0][1][0], 'b', 'start symbol') } ],
+    sub { is($_[0]{RULES}[0][1][0], 'b', 'start symbol');
+          ok(exists $_[0]{NTERM}{a}, 'other start symbol is kept') } ],
   [ 'GLR and per-rule directives in rules',
     "%%\na : 'x' %dprec 1 %merge <m> %expect 0 %expect-rr 0 ;\n" ],
   [ 'names with dots and dashes',
@@ -150,6 +151,8 @@ push @accepted, (
 }
 
 my @rejected = (
+  [ 'an undefined second start symbol',
+    "%start a zz\n%%\na : 'x' ;\n", qr/Start symbol zz not found/ ],
   [ 'mid-rule actions that use $n',
     "%%\na : 'x' { f(\$1); } 'y' ;\n", qr/Mid-rule actions that use/ ],
   [ 'typed mid-rule actions',

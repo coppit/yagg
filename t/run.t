@@ -46,6 +46,8 @@ my %tests = (
     ['bison_syntax','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/bison3.yg t/grammars/bison3.lg" =>
     ['bison3','none'],
+  "yagg -r 2 -o $TEMPDIR/output t/grammars/multiple_starts.yg" =>
+    ['multiple_starts','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/pure.yg" =>
     ['pure','none'],
   # -F ignores %pure and unaction blocks, so the result must not change when

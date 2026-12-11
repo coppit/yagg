@@ -24,7 +24,8 @@ use Carp;
 
 my($input,$lexlevel,@lineno,$nberr,$prec,$precedences,$labelno);
 my($syms,$declarations,$epilogue,$token,$term,$nterm,$rules,$precterm,$start,$nullable,$aliases);
-my ($expect, $first_lhs, $types, $union, $value_type, $ignored);
+my ($expect, $first_lhs, $types, $union, $value_type, $ignored,
+    $other_starts);
 
 # Bison's identifiers, which can have dots and dashes
 my $id_re = qr/[A-Za-z_.][-A-Za-z0-9_.]*/;
@@ -105,6 +106,12 @@ input:
                 or  _SyntaxError(2,"Start symbol $start not found ".
                                    "in rules section",$_[4][1]);
 
+                for my $other (@$other_starts) {
+                        ref($$nterm{$other})
+                    or  _SyntaxError(2,"Start symbol $other not found ".
+                                       "in rules section",$_[4][1]);
+                }
+
                 $$rules[0]=[ '$start', [ $start, chr(0) ], undef, undef ];
             }
 # A Parse::Yapp check that is not in the Bison grammar
@@ -151,12 +158,20 @@ params_opt:
 
 grammar_declaration:
   symbol_declaration
-# Bison 3.8 allows several start symbols. yagg generates from the first.
+# Bison 3.8 allows several start symbols. yagg generates from the first by
+# default, and keeps the others so that generate can be given one.
 | PERCENT_START symbols_1
     {
-      # The first that isn't a literal: a token can't be the start
-      my ($first) = grep { $$_[0] !~ /^['"]/ } @{$_[2]};
-      $start = $$first[0] if !length($start) && defined $first;
+      # Literals are skipped: a token can't be the start
+      for my $symbol (grep { $$_[0] !~ /^['"]/ } @{$_[2]}) {
+        if (!length($start)) {
+          $start = $$symbol[0];
+        }
+        elsif ($$symbol[0] ne $start
+               && !grep { $_ eq $$symbol[0] } @$other_starts) {
+          push @$other_starts, $$symbol[0];
+        }
+      }
       undef
     }
 | code_props_type BRACED_CODE generic_symlist
@@ -1252,6 +1267,7 @@ sub Parse {
     $union=undef;
     $value_type=undef;
     $ignored={};
+    $other_starts=[];
 
     pos($$input)=0;
 
@@ -1263,10 +1279,10 @@ sub Parse {
 
     @$parsed{ 'HEAD', 'TAIL', 'RULES', 'NTERM', 'TERM',
               'NULL', 'PREC', 'SYMS',  'START', 'EXPECT', 'TYPES', 'UNION',
-              'VALUE_TYPE' }
+              'VALUE_TYPE', 'OTHER_STARTS' }
     =       (  $declarations,  $epilogue,  $rules,  $nterm,  $term,
                $nullable, $precterm, $syms, $start, $expect, $types, $union,
-               $value_type);
+               $value_type, $other_starts);
 
     undef($input);
     undef($lexlevel);
@@ -1295,6 +1311,7 @@ sub Parse {
     undef($union);
     undef($value_type);
     undef($ignored);
+    undef($other_starts);
 
     $parsed
 }

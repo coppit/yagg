@@ -28,6 +28,20 @@ Revision history for yagg
       symbol prints as before.
   - generate given an unknown rule name lists the rules instead of
     crashing.
+  - Read yacc grammars like the old pltplp.net lex and yacc tutorial's
+    calculator (GitHub #24):
+    - Without %union or api.value.type, nonterminals whose values actions
+      use get type YYSTYPE, which is int unless the grammar's code defines
+      it (#define YYSTYPE double)
+    - A token used by no rule, such as one declared only for %prec, needs
+      no definition in the .lg file
+    - A main() at the end of the grammar is renamed instead of clashing
+      with generate's, and yyparse() is given a stub. A yyerror() there,
+      such as int yyerror(const char *s), now drops the string when an
+      action calls it instead of being called in place of yagg's.
+    - .lg files accept return(NAME);
+    - A number terminal with a decimal point, such as ( 1 | 2.5 ), is a
+      double instead of "unsigned double", which didn't compile
   - Fix missing tokens in generated strings when a nonterminal can derive
     the empty string: exp : t | exp PLUS t ; t : | NUM ; gave "+ + + 1"
     twice at length 5, instead of "+ + + + 1" and "1 + + + 1". A rule that

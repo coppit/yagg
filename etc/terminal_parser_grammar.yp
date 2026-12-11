@@ -61,7 +61,7 @@ rules    	:
 		;
 
 rule		:  
-		   pattern '{' RETURN terminal_name ';' '}'
+		   pattern '{' RETURN returned_name ';' '}'
 			{
                           if (exists $TERMINALS{$_[4][0]})
                           {
@@ -73,7 +73,7 @@ rule		:
                           $TERMINALS{$_[4][0]} = $_[1];
 			}
 
-		|  pattern RETURN terminal_name ';'
+		|  pattern RETURN returned_name ';'
 			{
                           if (exists $TERMINALS{$_[3][0]})
                           {
@@ -83,6 +83,15 @@ rule		:
                           }
 
                           $TERMINALS{$_[3][0]} = $_[1];
+			}
+		;
+
+/* Lex files often write return(NAME); */
+returned_name	:
+		   terminal_name
+		|  '(' terminal_name ')'
+			{
+                          $_[2]
 			}
 		;
 

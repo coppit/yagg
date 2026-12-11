@@ -15,5 +15,5 @@ float[0.25 .. 1.0 by 0.5] return QUARTERS;
 // Counting down, and typed
 int[2 .. -2 by -1] return DOWN;
 
-// With no step, 100 values, the first and last exact
+// With no step, 101 values 100 equal steps apart: -1.00, -0.98, ... 1.00
 float[-1 .. 1] return HUNDRED;

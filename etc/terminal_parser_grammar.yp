@@ -492,9 +492,11 @@ sub _Scale_Decimal {
 # 10^-decimals, so that values are exact: float[0.0..1.0 by 0.1] has 0.3 and
 # 1.0, not 0.30000000000000004 and 0.9999999999999999. The end is a value if
 # a whole number of steps reaches it. With no step, an int range counts by 1
-# and a float range has $DEFAULT_FLOAT_VALUES values, evenly spaced and
-# rounded to as many decimals as they need to differ, first and last exact.
-my $DEFAULT_FLOAT_VALUES = 100;
+# and a float range is cut into $DEFAULT_FLOAT_INTERVALS equal steps, with
+# as many decimals as they need to differ, so that float[0..1] has every
+# hundredth from 0.00 to 1.00. The values are rounded if the steps don't
+# land on those decimals, and the first and last are exact.
+my $DEFAULT_FLOAT_INTERVALS = 100;
 
 sub _Range {
     my ($kind, $start, $end, $step, $line) = @_;
@@ -527,7 +529,7 @@ sub _Range {
           map { _Scale_Decimal(@$_, $decimals) } @parts[0,1];
 
         last if !defined $start_value || !defined $end_value ||
-          abs($end_value - $start_value) >= $DEFAULT_FLOAT_VALUES - 1 ||
+          abs($end_value - $start_value) >= $DEFAULT_FLOAT_INTERVALS ||
           $end_value == $start_value;
 
         $decimals++;
@@ -550,7 +552,7 @@ sub _Range {
         use integer;
 
         my $span = $end_value - $start_value;
-        my $intervals = $DEFAULT_FLOAT_VALUES - 1;
+        my $intervals = $DEFAULT_FLOAT_INTERVALS;
 
         # Rounded to the nearest, halves away from 0
         foreach my $i (0 .. $intervals)

@@ -64,7 +64,7 @@ my @errors = (
   [ 'float[1..]', qr/Malformed range/ ],
 );
 
-plan tests => 2 * @ranges + 6 + @errors;
+plan tests => 2 * @ranges + 9 + @errors;
 
 foreach my $test (@ranges)
 {
@@ -75,20 +75,31 @@ foreach my $test (@ranges)
   is_deeply([ Values($range) ], $expected, "values of $text");
 }
 
-# With no step, a float range has 100 values, evenly spaced, as many
-# decimals as they need to differ, and the exact ends
+# With no step, a float range has 101 values, 100 equal steps apart, as
+# many decimals as they need to differ, and the exact ends
 {
   my ($range, $warnings) = Parse_Range('float[0.0 .. 10.0]');
   my @values = Values($range);
 
   is($warnings, '', 'float range without a step parses');
-  is(scalar @values, 100, 'it has 100 values');
+  is(scalar @values, 101, 'it has 101 values');
   is($range->{'decimals'}, 1, 'with one decimal');
   is_deeply([ @values[0,1,2,-2,-1] ], [ '0.0', '0.1', '0.2', '9.9', '10.0' ],
     'first and last values');
 
   my %distinct = map { $_ => 1 } @values;
-  is(scalar keys %distinct, 100, 'all different');
+  is(scalar keys %distinct, 101, 'all different');
+  is_deeply(\@values, [ map { sprintf('%.1f', $_ / 10) } 0 .. 100 ],
+    'every tenth');
+
+  ($range) = Parse_Range('float[0 .. 1]');
+  is_deeply([ Values($range) ], [ map { sprintf('%.2f', $_ / 100) } 0 .. 100 ],
+    'float[0..1] has every hundredth');
+
+  ($range) = Parse_Range('float[0 .. 1.23]');
+  @values = Values($range);
+  is_deeply([ @values[0,1,2,50,-2,-1] ],
+    [ '0.00', '0.01', '0.02', '0.62', '1.22', '1.23' ], 'rounded when uneven');
 
   ($range) = Parse_Range('float[0 .. 0.001]');
   is($range->{'decimals'}, 5, 'a narrow range gets more decimals');

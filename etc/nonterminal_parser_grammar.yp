@@ -1163,13 +1163,11 @@ sub _Resolve_Rhs {
             $kind eq 'BRACED_CODE'
         and do {
             ++$position_now;
-            # A <type>{ } action is a typed mid-rule action
-                defined($$item[4]) && !_Is_Last_Action($rhs,$item)
-            and _SyntaxError(2,"Typed mid-rule actions are not supported",
-                               $$item[1][1]);
-
+            # A <type>{ } action is a typed mid-rule action. _AddRules gives
+            # its nonterminal the type.
             push(@result,[ 'BRACED_CODE', $translate->($$item[1]),
-                           $translate->($$item[2]) ]);
+                           $translate->($$item[2]),
+                           defined($$item[4]) ? $$item[4][0] : undef ]);
             next;
         };
 
@@ -1212,6 +1210,68 @@ sub _Is_Last_Action {
         and return 0;
     }
     1
+}
+
+# The action of a mid-rule action's nonterminal, [ action, line, unaction,
+# unaction line, pure ]. It can read the values of the symbols before it, set its
+# own $$, and be typed with <type>{ } or $<type>$.
+sub _Mid_Rule_Action {
+    my ($name, $value, $unaction, $tag, $previous) = @_;
+    my ($code, $line) = @$value;
+
+        $code =~ /\$(?:<[^>]*>)?(-\d+|0)\b/
+    and _SyntaxError(2,"\$$1 refers to a symbol before the rule, which ".
+                       "isn't supported",$line);
+
+    for my $n ($code =~ /\$(?:<[^>]*>)?(\d+)\b/g) {
+            $n > @$previous
+        and _SyntaxError(2,"\$$n in a mid-rule action refers to a symbol ".
+                           "after it",$line);
+    }
+
+    # $<type>$ types the action's value, like <type>{ }
+    while ($code =~ s/\$<\s*([^>]*?)\s*>\$/\$\$/) {
+            defined($tag) && $tag ne $1
+        and _SyntaxError(2,"Mid-rule action has two types, <$tag> and <$1>",
+                           $line);
+        $tag = $1;
+    }
+
+    _SetType($name,$tag);
+
+    $code = _Mid_Rule_Tags($code,$previous,$line);
+
+    # A predicate's action is marked pure, as element 4
+    my @action = @$value;
+    $action[0] = $code;
+    @action[2,3] = @{$unaction}[0,1] if defined $unaction;
+    \@action
+}
+
+# $<type>n, where symbol n is a mid-rule action, gives that action the type
+# and becomes $n. Other $<type>n are left alone.
+sub _Mid_Rule_Tags {
+    my ($code, $symbols, $line) = @_;
+
+        defined($code)
+    or  return $code;
+
+    $code =~ s{\$<\s*([^>]*?)\s*>(\d+)\b}{
+        my ($tag, $n) = ($1, $2);
+        my $symbol = $n >= 1 ? $$symbols[$n - 1] : undef;
+        if (defined($symbol) && $symbol =~ /^yagg_mid_rule_/) {
+                exists($$types{$symbol}) && $$types{$symbol} ne $tag
+            and _SyntaxError(2,"Mid-rule action has two types, ".
+                               "<$$types{$symbol}> and <$tag>",$line);
+            _SetType($symbol,$tag);
+            "\$$n";
+        }
+        else {
+            "\$<$tag>$n";
+        }
+    }ge;
+
+    $code
 }
 
 # A string or character literal used as a symbol: we have to keep the quotes
@@ -1268,22 +1328,29 @@ sub _AddRules {
         };
 
         for (0..$#$rhs) {
-            my($what,$value)=@{$$rhs[$_]};
+            my($what,$value,$unaction,$tag)=@{$$rhs[$_]};
 
                 $what eq 'CODE'
             and do {
                 # The name of a mid-rule action's nonterminal becomes a C++
                 # class name, so it must be an identifier
                 my($name)='yagg_mid_rule_'.++$labelno."_$_";
-                    $$value[0] =~ /\$(\$|<|-?\d)|\@(\$|-?\d)/
-                and _SyntaxError(2,"Mid-rule actions that use \$\$, \$n or ".
-                                   "\@n are not supported",$$value[1]);
-                push(@$rules,[ $name, [], undef, $value ]);
+                my $action = _Mid_Rule_Action($name,$value,$unaction,$tag,
+                                              $$tmprule[1]);
+                # The enclosing rule and how many symbols come before the
+                # action in it, whose values it can read as $1, $2 and so on.
+                # yagg renames symbols in rules later, such as literals.
+                push(@$rules,[ $name, [], undef, $action,
+                               [ $tmprule, scalar(@{$$tmprule[1]}) ] ]);
                 push(@{$$tmprule[1]},$name);
                 next;
             };
             push(@{$$tmprule[1]},$$value[0]);
         }
+        # $<type>n for a mid-rule action gives it that type
+            defined($$tmprule[3])
+        and $$tmprule[3][0] = _Mid_Rule_Tags($$tmprule[3][0],$$tmprule[1],
+                                             $$tmprule[3][1]);
         push(@$rules,$tmprule);
         push(@{$$nterm{$lhs}},$#$rules);
     }

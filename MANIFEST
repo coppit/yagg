@@ -102,6 +102,7 @@ t/grammars/equivalence_reset.yg
 t/grammars/grammar_values.yg
 t/grammars/infinite_loop.yg
 t/grammars/left_recursion.yg
+t/grammars/mid_rule_values.yg
 t/grammars/multiple_starts.yg
 t/grammars/nullable.lg
 t/grammars/nullable.yg
@@ -130,7 +131,9 @@ t/results/grammar_values
 t/results/infinite_loop
 t/results/left_recursion
 t/results/left_recursion_limited
+t/results/mid_rule_values
 t/results/multiple_starts
+t/results/multiple_starts_stderr
 t/results/nullable
 t/results/none
 t/results/pure

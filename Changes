@@ -102,6 +102,12 @@ Revision history for yagg
     its first ";", so it didn't compile).
   - Alternations and equivalence classes in the .lg file accept plain words
     without quotes: ( red | green ) and [ x | y ]. (GitHub #32)
+  - Other values in the .lg file need no quotes either, unless they have
+    spaces, double quotes or | ( ) [ ] { }: ( foo-bar | += | 3d ),
+    [ id_# ], class and return in lists, and a value on its own, as in
+    -> return ARROW;. Numbers stay numbers. A "#" in an alternation or equivalence class is
+    now just a "#" instead of a syntax error; it makes a generator only
+    alone in square brackets. (GitHub #32)
   - When bison is installed, yagg runs it on the grammar's rules, without
     precedence (which yagg ignores), and warns about conflicts, which hint
     that the generator will print some strings more than once. With bison

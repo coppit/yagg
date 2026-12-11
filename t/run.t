@@ -40,6 +40,8 @@ my %tests = (
     ['class_terminal','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/unquoted_words.yg t/grammars/unquoted_words.lg" =>
     ['unquoted_words','none'],
+  "yagg -r 6 -o $TEMPDIR/output t/grammars/bare_values.yg t/grammars/bare_values.lg" =>
+    ['bare_values','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/grammar_values.yg" =>
     ['grammar_values','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/std_names.yg" =>

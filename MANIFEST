@@ -83,6 +83,7 @@ t/compile.t
 t/generate.t
 t/run.t
 t/parse.t
+t/terminal_parser.t
 
 # Test input files
 t/grammars/ambiguous.yg
@@ -114,6 +115,8 @@ t/grammars/skip_after_success.lg
 t/grammars/skip_after_success.yg
 t/grammars/skipped_unaction.yg
 t/grammars/std_names.yg
+t/grammars/bare_values.lg
+t/grammars/bare_values.yg
 t/grammars/unquoted_words.lg
 t/grammars/unquoted_words.yg
 
@@ -142,6 +145,7 @@ t/results/side_effects_limited
 t/results/skip_after_success
 t/results/skipped_unaction
 t/results/std_names
+t/results/bare_values
 t/results/unquoted_words
 
 # Example input code for an example in the tutorial

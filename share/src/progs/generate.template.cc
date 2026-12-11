@@ -3,6 +3,13 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <cerrno>
+#include <csignal>
+#include <cstdio>
+#include <cstdlib>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #include "generator/checkpoint/checkpoint.h"
 [[[
 foreach my $rule (@{$grammar->{'NONTERMINALS'}})
@@ -77,6 +84,47 @@ void Print_Strings(ostream &in_stream, Rule* in_rule)
 
 // ---------------------------------------------------------------------------
 
+void Delete_Rules()
+{
+  map<string, Rule*>::iterator a_rule;
+  for (a_rule = name_to_rule.begin(); a_rule != name_to_rule.end(); a_rule++)
+    delete a_rule->second;
+}
+
+// ---------------------------------------------------------------------------
+
+void Generate(Rule *in_root, unsigned int in_length,
+              unsigned long in_maximum_strings)
+{
+  cout << "Initializing grammar..." << endl;
+
+  Rule::Set_Requested_Length(in_length);
+
+  in_root->Initialize(in_length);
+
+  cout << "Generating strings..." << endl;
+
+  // Counted in memory shared with any forked processes
+  unsigned long strings_printed = 0;
+
+  while((in_maximum_strings == 0 || strings_printed < in_maximum_strings) &&
+        in_root->Check_For_String())
+  {
+#ifdef SHORT_RULE_TRACE
+    Print_Strings(cerr,in_root);
+#endif // SHORT_RULE_TRACE
+    Print_Strings(cout,in_root);
+    strings_printed = Checkpoint::Count_String();
+  }
+
+  // When -n stops the search early, this may be a forked process. End them
+  // all.
+  if (in_maximum_strings != 0 && strings_printed >= in_maximum_strings)
+    Checkpoint::Finish_Early();
+}
+
+// ---------------------------------------------------------------------------
+
 int main(int argc, char *argv[])
 {
   // -n <count> stops after printing that many strings
@@ -122,11 +170,22 @@ foreach my $rule (@{$grammar->{'TERMINALS'}})
   $OUT .= qq{  name_to_minimum_length["$rule"] = 1;\n};
 }
 ]]]
+  // The %start symbols. With no rule name, generate prints the strings of
+  // each in turn.
+  vector<string> start_rules;
+[[[
+foreach my $rule ($starting_rule, @{$grammar->{'OTHER_STARTS'} || []})
+{
+  $OUT .= qq{  start_rules.push_back("$rule");\n};
+}
+]]]
   unsigned int allowed_length;
+  bool all_starts = false;
 
   if (argc == 2)
   {
-    chosen_rule = "[[[$starting_rule]]]";
+    chosen_rule = start_rules[0];
+    all_starts = start_rules.size() > 1;
     istringstream number_string(argv[1]);
     number_string >> allowed_length;
   }
@@ -138,51 +197,95 @@ foreach my $rule (@{$grammar->{'TERMINALS'}})
     number_string >> allowed_length;
   }
 
-
-  if (allowed_length < name_to_minimum_length[chosen_rule])
+  if (name_to_rule.find(chosen_rule) == name_to_rule.end())
   {
-    cerr << "You must provide a number greater than or equal to " <<
-      name_to_minimum_length[chosen_rule] << endl;
-
+    cerr << "Unknown rule \"" << chosen_rule << "\". Rules are:";
     map<string, Rule*>::iterator a_rule;
     for (a_rule = name_to_rule.begin(); a_rule != name_to_rule.end(); a_rule++)
-      delete a_rule->second;
+      cerr << " " << a_rule->first;
+    cerr << endl;
 
+    Delete_Rules();
     return 1;
   }
 
-  cout << "Initializing grammar..." << endl;
+  // With several start symbols, the length has to suit at least one
+  unsigned int minimum_length = name_to_minimum_length[chosen_rule];
+  if (all_starts)
+    for (unsigned int i = 0; i < start_rules.size(); i++)
+      if (name_to_minimum_length[start_rules[i]] < minimum_length)
+        minimum_length = name_to_minimum_length[start_rules[i]];
 
-  Rule::Set_Requested_Length(allowed_length);
-
-  // Look the rule up once: a map lookup with a string key for every string
-  // took about a quarter of the time for hexadecimal.yg
-  Rule *root = name_to_rule[chosen_rule];
-  root->Initialize(allowed_length);
-
-  cout << "Generating strings..." << endl;
-
-  // Counted in memory shared with any forked processes
-  unsigned long strings_printed = 0;
-
-  while((maximum_strings == 0 || strings_printed < maximum_strings) &&
-        root->Check_For_String())
+  if (allowed_length < minimum_length)
   {
-#ifdef SHORT_RULE_TRACE
-    Print_Strings(cerr,root);
-#endif // SHORT_RULE_TRACE
-    Print_Strings(cout,root);
-    strings_printed = Checkpoint::Count_String();
+    cerr << "You must provide a number greater than or equal to " <<
+      minimum_length << endl;
+
+    Delete_Rules();
+    return 1;
   }
 
-  // When -n stops the search early, this may be a forked process. End them
-  // all.
-  if (maximum_strings != 0 && strings_printed >= maximum_strings)
-    Checkpoint::Finish_Early();
+  if (!all_starts)
+  {
+    // Look the rule up once: a map lookup with a string key for every string
+    // took about a quarter of the time for hexadecimal.yg
+    Generate(name_to_rule[chosen_rule], allowed_length, maximum_strings);
 
-  map<string, Rule*>::iterator a_rule;
-  for (a_rule = name_to_rule.begin(); a_rule != name_to_rule.end(); a_rule++)
-    delete a_rule->second;
+    Delete_Rules();
+    return 0;
+  }
 
-  return 0;
+  // Each start symbol is generated in its own process, so that rules and
+  // checkpoint forks begin afresh, and -n counts the strings of each. The
+  // child handles Ctrl-C and reports; this process waits for it.
+  signal(SIGINT, SIG_IGN);
+
+  int status = 0;
+
+  for (unsigned int i = 0; i < start_rules.size() && status == 0; i++)
+  {
+    cout << "Start symbol " << start_rules[i] << ":" << endl;
+
+    if (allowed_length < name_to_minimum_length[start_rules[i]])
+      continue;
+
+    cout.flush();
+    fflush(NULL);
+
+    pid_t pid = fork();
+
+    if (pid < 0)
+    {
+      perror("yagg generator: fork failed");
+      status = 1;
+      break;
+    }
+
+    if (pid == 0)
+    {
+      signal(SIGINT, SIG_DFL);
+      Generate(name_to_rule[start_rules[i]], allowed_length, maximum_strings);
+      Delete_Rules();
+      exit(0);
+    }
+
+    int child_status;
+    while (waitpid(pid, &child_status, 0) < 0)
+    {
+      if (errno != EINTR)
+      {
+        perror("yagg generator: waitpid failed");
+        child_status = 1 << 8;
+        break;
+      }
+    }
+
+    if (WIFEXITED(child_status))
+      status = WEXITSTATUS(child_status);
+    else
+      status = 128 + WTERMSIG(child_status);
+  }
+
+  Delete_Rules();
+  return status;
 }

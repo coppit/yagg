@@ -1,6 +1,33 @@
 Revision history for yagg
 
 1.4301  Not Released
+  - Read Bison 3.8 grammar syntax (GitHub #41). yagg's grammar parser now
+    follows Bison's own grammar (src/parse-gram.y), and reads Bison's own
+    grammar file, except for two mid-rule actions that use $1 (#42):
+    - %code blocks (all go in the generated code like %{ %}; %code top
+      first), and several %{ %} blocks, of which only the first was used
+    - %define api.value.type variant, union and {type}: <type> is a C++
+      type, or every nonterminal has that type
+    - Named references: exp[left], $left, $[name], and symbols' own names
+    - %empty, %nterm, %precedence, several %start symbols, tags in the
+      middle of %token, <*> and <>, _("alias"), hexadecimal numbers
+    - Semantic predicates, %?{ expression }, which drop the string when
+      false
+    - Names with dots and dashes, such as string.opt, which become
+      string_dot_opt in the generated code
+    - Options that only change bison's parser are read and ignored, with a
+      warning the first time each is used: %require, %skeleton, %language,
+      %header, %glr-parser, %destructor, %printer, %initial-action, and
+      the rest. %define is ignored without a warning, except for
+      api.value.type. %dprec and %merge are ignored too.
+    - An unknown directive is an error, instead of being read as % and a
+      name.
+    - Several %start symbols: generate prints the strings of each in turn,
+      under "Start symbol <name>:", with -n counting each one's strings;
+      "generate b 5" generates from b alone. A grammar with one start
+      symbol prints as before.
+  - generate given an unknown rule name lists the rules instead of
+    crashing.
   - Fix missing tokens in generated strings when a nonterminal can derive
     the empty string: exp : t | exp PLUS t ; t : | NUM ; gave "+ + + 1"
     twice at length 5, instead of "+ + + + 1" and "1 + + + 1". A rule that

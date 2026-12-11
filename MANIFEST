@@ -86,6 +86,8 @@ t/parse.t
 
 # Test input files
 t/grammars/ambiguous.yg
+t/grammars/bison3.lg
+t/grammars/bison3.yg
 t/grammars/bison_syntax.lg
 t/grammars/bison_syntax.yg
 t/grammars/cached_reset.yg
@@ -99,6 +101,7 @@ t/grammars/equivalence_reset.lg
 t/grammars/equivalence_reset.yg
 t/grammars/infinite_loop.yg
 t/grammars/left_recursion.yg
+t/grammars/multiple_starts.yg
 t/grammars/nullable.lg
 t/grammars/nullable.yg
 t/grammars/pure.yg
@@ -115,6 +118,7 @@ t/grammars/unquoted_words.yg
 
 # Test output files
 t/results/cached_reset
+t/results/bison3
 t/results/bison_syntax
 t/results/cached_value
 t/results/default_action
@@ -124,6 +128,7 @@ t/results/equivalence_reset
 t/results/infinite_loop
 t/results/left_recursion
 t/results/left_recursion_limited
+t/results/multiple_starts
 t/results/nullable
 t/results/none
 t/results/pure

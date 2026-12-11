@@ -1,0 +1,9 @@
+// Several start symbols: generate prints the strings of each in turn, and
+// skips one whose shortest string is longer than the length asked for. b
+// can't be reached from a, and must still be generated.
+%start a b
+%start c
+%%
+a : 'x' a | 'x' ;
+b : 'y' 'y' ;
+c : 'z' 'z' 'z' 'z' ;

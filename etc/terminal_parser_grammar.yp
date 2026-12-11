@@ -61,7 +61,7 @@ rules    	:
 		;
 
 rule		:  
-		   pattern '{' RETURN IDENTIFIER ';' '}'
+		   pattern '{' RETURN terminal_name ';' '}'
 			{
                           if (exists $TERMINALS{$_[4][0]})
                           {
@@ -73,7 +73,7 @@ rule		:
                           $TERMINALS{$_[4][0]} = $_[1];
 			}
 
-		|  pattern RETURN IDENTIFIER ';'
+		|  pattern RETURN terminal_name ';'
 			{
                           if (exists $TERMINALS{$_[3][0]})
                           {
@@ -83,6 +83,17 @@ rule		:
                           }
 
                           $TERMINALS{$_[3][0]} = $_[1];
+			}
+		;
+
+/* A token name. Bison names can have dots and dashes, which C++ names can't,
+   so they're changed as in the grammar file. */
+terminal_name	:
+		   IDENTIFIER
+			{
+                          $_[1][0] =~ s/\./_dot_/g;
+                          $_[1][0] =~ s/-/_dash_/g;
+                          $_[1]
 			}
 		;
 
@@ -248,7 +259,7 @@ sub _Lexer {
           $$input=~/\Gclass\b/gc
       and return('CLASS',[ undef, $old_lineno ]);
 
-          $$input=~/\G([A-Za-z_.][A-Za-z0-9_.]*)/gc
+          $$input=~/\G([A-Za-z_.][-A-Za-z0-9_.]*)/gc
       and return('IDENTIFIER',[ $1, $old_lineno ]);
 
           $$input=~/\G("(?:[^"\\]|\\\\|\\"|\\)+?")/gc

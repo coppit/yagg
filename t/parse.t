@@ -64,6 +64,84 @@ my @accepted = (
     sub { is_deeply($_[0]{TYPES}, { b => 'i' }, 'types') } ],
 );
 
+# Bison 2 and 3 syntax
+sub rule_code {
+  my ($grammar, $lhs) = @_;
+  my ($rule) = grep { $_->[0] eq $lhs && defined $_->[3] } @{ $grammar->{RULES} };
+  return $rule->[3];
+}
+
+push @accepted, (
+  [ 'options that only change bison\'s parser',
+    "%require \"3.2\"\n%language \"c++\"\n%skeleton \"lalr1.cc\"\n%glr-parser\n" .
+    "%header \"x.h\"\n%define parse.error verbose\n%define api.prefix {yy}\n" .
+    "%define api.pure full\n%define api.location.type \"loc\"\n%debug\n" .
+    "%%\na : 'x' ;\n", qr/"%require" is not supported/ ],
+  [ '%code blocks, %code top first',
+    "%code requires { int r; }\n%code { int c; }\n%code top { int t; }\n%%\na : 'x' ;\n",
+    undef,
+    sub { is_deeply([ map { $_->[0] } @{ $_[0]{HEAD} } ],
+        [ ' int t; ', ' int r; ', ' int c; ' ], 'blocks') } ],
+  [ 'several %union blocks',
+    "%union { int i; }\n%union { char c; }\n%%\na : 'x' ;\n", undef,
+    sub { like($_[0]{UNION}, qr/int i;.*char c;/s, 'union') } ],
+  [ '%define api.value.type',
+    "%define api.value.type variant\n%nterm <std::vector<std::pair<int,int>>> a\n%%\na : 'x' ;\n",
+    undef,
+    sub { is($_[0]{VALUE_TYPE}, 'variant', 'value type');
+          is($_[0]{TYPES}{a}, 'std::vector<std::pair<int,int>>', 'type of a') } ],
+  [ '%define api.value.type {type}',
+    "%define api.value.type {double}\n%%\na : 'x' ;\n", undef,
+    sub { is($_[0]{VALUE_TYPE}, '{double}', 'value type') } ],
+  [ '%nterm and %precedence',
+    "%nterm <i> a\n%precedence X\n%%\na : X ;\n", undef,
+    sub { is($_[0]{TYPES}{a}, 'i', 'type of a') } ],
+  [ 'tags in the middle of %token',
+    "%token <i> A B <c> C\n%%\na : A B C ;\n", undef,
+    sub { is_deeply($_[0]{TYPES}, { A => 'i', B => 'i', C => 'c' }, 'types') } ],
+  [ '%empty',
+    "%%\na : %empty { } | 'x' ;\n" ],
+  [ '%destructor and %printer with <*> and <>',
+    "%destructor { free(\$\$); } <*> <> a\n%printer { } <t>\n%%\na : 'x' ;\n",
+    qr/"%destructor" is not supported/ ],
+  [ 'a translatable alias',
+    "%token NUM _(\"number\")\n%%\na : \"number\" ;\n", undef,
+    sub { is_deeply($_[0]{RULES}[-1][1], [ 'NUM' ], 'rhs') } ],
+  [ 'hexadecimal token numbers',
+    "%token NUM 0x10\n%%\na : NUM ;\n", qr/numeric token codes/ ],
+  [ 'several %start symbols',
+    "%start b a\n%%\na : 'x' ;\nb : 'y' ;\n", undef,
+    sub { is($_[0]{RULES}[0][1][0], 'b', 'start symbol');
+          ok(exists $_[0]{NTERM}{a}, 'other start symbol is kept') } ],
+  [ 'GLR and per-rule directives in rules',
+    "%%\na : 'x' %dprec 1 %merge <m> %expect 0 %expect-rr 0 ;\n" ],
+  [ 'names with dots and dashes',
+    "%token num.lit\n%%\nstring.opt : num.lit | other-name ;\nother-name : 'x' ;\n",
+    undef,
+    sub { ok(exists $_[0]{NTERM}{string_dot_opt}, 'string.opt');
+          ok(exists $_[0]{NTERM}{other_dash_name}, 'other-name');
+          ok(exists $_[0]{TERM}{num_dot_lit}, 'num.lit') } ],
+  [ 'named references',
+    "%%\nexp[res] : exp[left] '+' term { \$res = \$left + \$term; \$[left] = 0; } ;\n" .
+    "exp : term ;\nterm : 'x' ;\n", undef,
+    sub { like(rule_code($_[0], 'exp')->[0],
+        qr/\$\$ = \$1 \+ \$3; \$1 = 0;/, 'translated') } ],
+  [ 'named references in strings and comments are left alone',
+    "%%\na : b { f(\"\$b\"); /* \$b */ g(\$b); } ;\nb : 'x' ;\n", undef,
+    sub { like(rule_code($_[0], 'a')->[0],
+        qr/f\("\$b"\); \/\* \$b \*\/ g\(\$1\);/, 'translated') } ],
+  [ 'a named reference to the left-hand side',
+    "%%\nexp : 'x' { \$exp = 1; } ;\n", undef,
+    sub { like(rule_code($_[0], 'exp')->[0], qr/\$\$ = 1;/, 'translated') } ],
+  [ 'a semantic predicate',
+    "%%\na : 'x' %?{ ok() } 'y' ;\n", undef,
+    sub { my ($mid) = grep { $_->[0] =~ /^yagg_mid_rule/ } @{ $_[0]{RULES} };
+          like($mid->[3][0], qr/if \(!\( ok\(\) \)\) yyerror/, 'predicate');
+          ok($mid->[3][4], 'pure') } ],
+  [ '%initial-action',
+    "%initial-action { x = 0; }\n%%\na : 'x' ;\n", qr/initial-action is not supported/ ],
+);
+
 # A yacc grammar in the style of the POSIX yacc specification's example,
 # which must parse unchanged
 {
@@ -73,12 +151,22 @@ my @accepted = (
 }
 
 my @rejected = (
+  [ 'an undefined second start symbol',
+    "%start a zz\n%%\na : 'x' ;\n", qr/Start symbol zz not found/ ],
   [ 'mid-rule actions that use $n',
     "%%\na : 'x' { f(\$1); } 'y' ;\n", qr/Mid-rule actions that use/ ],
+  [ 'typed mid-rule actions',
+    "%%\na : 'x' <t>{ } 'y' ;\n", qr/Typed mid-rule actions/ ],
+  [ 'an invalid directive',
+    "%frobnicate\n%%\na : 'x' ;\n", qr/Invalid directive: %frobnicate/ ],
+  [ 'an ambiguous named reference',
+    "%%\nexp : exp '+' exp { \$\$ = \$exp; } | 'x' ;\n", qr/Ambiguous reference: \$exp/ ],
+  [ 'an invalid named reference',
+    "%%\na : 'x' { \$\$ = \$nope; } ;\n", qr/Invalid reference: \$nope/ ],
+  [ '%empty on a non-empty rule',
+    "%%\na : 'x' %empty ;\n", qr/%empty on non-empty rule/ ],
 );
 
-plan tests => 2 * @accepted + scalar(grep { defined $_->[3] } @accepted) +
-  @rejected;
 
 foreach my $test (@accepted)
 {
@@ -107,8 +195,19 @@ foreach my $test (@rejected)
 {
   my ($name, $input, $error) = @$test;
 
-  local $SIG{__WARN__} = sub {};
+  my @warnings;
+  local $SIG{__WARN__} = sub { push @warnings, @_ };
 
   eval { yagg::Grammar->new(input => $input) };
-  like($@, $error, $name);
+  like(join('', @warnings, $@), $error, $name);
 }
+
+{
+  my @warnings;
+  local $SIG{__WARN__} = sub { push @warnings, @_ };
+
+  yagg::Grammar->new(input => "%debug\n%debug\n%%\na : 'x' ;\n");
+  is(scalar(@warnings), 1, 'each ignored option warns once');
+}
+
+done_testing();

@@ -24,6 +24,7 @@ use Carp;
 
 my($input,$lexlevel,@lineno,$nberr,$prec,$precedences,$labelno);
 my($syms,$declarations,$epilogue,$token,$term,$nterm,$rules,$precterm,$start,$nullable,$aliases);
+my $terminal_values;
 my ($expect, $first_lhs, $types, $union, $value_type, $ignored,
     $other_starts);
 
@@ -306,6 +307,66 @@ token_decl:
     };
     $_[1]
     }
+/* yagg's own: a token's values, as in the .lg file, so that the grammar
+   needs no .lg file for it. ( "a" | "b" ) is an alternation, [ "x" | "y" ]
+   an equivalence class, [ "id_#" ] an equivalence generator, and
+   ( class Name ) and [ class Name ] take their values from a C++ class.
+   Plain words need no quotes. */
+| id int_opt terminal_values
+    {
+        exists($$terminal_values{$_[1][0]})
+    and _SyntaxError(1,"Values for token $_[1][0] given twice",$_[1][1]);
+
+    $$terminal_values{$_[1][0]} = $_[3];
+    $_[1]
+    }
+;
+
+terminal_values:
+  '(' terminal_value_list ')'
+    {
+      @{$_[2]} == 1
+        ? { data => $_[2][0], type => 'simple' }
+        : { data => $_[2], type => 'alternation' };
+    }
+| '[' terminal_value_list ']'
+    {
+      @{$_[2]} == 1 && $_[2][0] =~ /^".*[^\\]#/
+        ? { data => $_[2][0], type => 'equivalence generator' }
+        : { data => $_[2], type => 'equivalence alternation' };
+    }
+| BRACKETED_ID
+    {
+      { data => [ "\"$_[1][0]\"" ], type => 'equivalence alternation' };
+    }
+| '(' IDENT IDENT ')'
+    {
+          $_[2][0] eq 'class'
+      or  _SyntaxError(2,"Expected ( class Name ), found ( $_[2][0] $_[3][0] )",
+            $_[2][1]);
+
+      { data => [], class => $_[3][0], type => 'class' };
+    }
+| '[' IDENT IDENT ']'
+    {
+          $_[2][0] eq 'class'
+      or  _SyntaxError(2,"Expected [ class Name ], found [ $_[2][0] $_[3][0] ]",
+            $_[2][1]);
+
+      { data => [], class => $_[3][0], type => 'equivalence class' };
+    }
+;
+
+terminal_value_list:
+  terminal_value                            { [ $_[1] ] }
+| terminal_value_list PIPE terminal_value   { push(@{$_[1]},$_[3]); $_[1] }
+;
+
+terminal_value:
+  STRING    { $_[1][0] }
+| CHAR      { $_[1][0] }
+| INT       { $_[1][0] }
+| IDENT     { "\"$_[1][0]\"" }
 ;
 
 id:
@@ -1102,13 +1163,11 @@ sub _Resolve_Rhs {
             $kind eq 'BRACED_CODE'
         and do {
             ++$position_now;
-            # A <type>{ } action is a typed mid-rule action
-                defined($$item[4]) && !_Is_Last_Action($rhs,$item)
-            and _SyntaxError(2,"Typed mid-rule actions are not supported",
-                               $$item[1][1]);
-
+            # A <type>{ } action is a typed mid-rule action. _AddRules gives
+            # its nonterminal the type.
             push(@result,[ 'BRACED_CODE', $translate->($$item[1]),
-                           $translate->($$item[2]) ]);
+                           $translate->($$item[2]),
+                           defined($$item[4]) ? $$item[4][0] : undef ]);
             next;
         };
 
@@ -1151,6 +1210,68 @@ sub _Is_Last_Action {
         and return 0;
     }
     1
+}
+
+# The action of a mid-rule action's nonterminal, [ action, line, unaction,
+# unaction line, pure ]. It can read the values of the symbols before it, set its
+# own $$, and be typed with <type>{ } or $<type>$.
+sub _Mid_Rule_Action {
+    my ($name, $value, $unaction, $tag, $previous) = @_;
+    my ($code, $line) = @$value;
+
+        $code =~ /\$(?:<[^>]*>)?(-\d+|0)\b/
+    and _SyntaxError(2,"\$$1 refers to a symbol before the rule, which ".
+                       "isn't supported",$line);
+
+    for my $n ($code =~ /\$(?:<[^>]*>)?(\d+)\b/g) {
+            $n > @$previous
+        and _SyntaxError(2,"\$$n in a mid-rule action refers to a symbol ".
+                           "after it",$line);
+    }
+
+    # $<type>$ types the action's value, like <type>{ }
+    while ($code =~ s/\$<\s*([^>]*?)\s*>\$/\$\$/) {
+            defined($tag) && $tag ne $1
+        and _SyntaxError(2,"Mid-rule action has two types, <$tag> and <$1>",
+                           $line);
+        $tag = $1;
+    }
+
+    _SetType($name,$tag);
+
+    $code = _Mid_Rule_Tags($code,$previous,$line);
+
+    # A predicate's action is marked pure, as element 4
+    my @action = @$value;
+    $action[0] = $code;
+    @action[2,3] = @{$unaction}[0,1] if defined $unaction;
+    \@action
+}
+
+# $<type>n, where symbol n is a mid-rule action, gives that action the type
+# and becomes $n. Other $<type>n are left alone.
+sub _Mid_Rule_Tags {
+    my ($code, $symbols, $line) = @_;
+
+        defined($code)
+    or  return $code;
+
+    $code =~ s{\$<\s*([^>]*?)\s*>(\d+)\b}{
+        my ($tag, $n) = ($1, $2);
+        my $symbol = $n >= 1 ? $$symbols[$n - 1] : undef;
+        if (defined($symbol) && $symbol =~ /^yagg_mid_rule_/) {
+                exists($$types{$symbol}) && $$types{$symbol} ne $tag
+            and _SyntaxError(2,"Mid-rule action has two types, ".
+                               "<$$types{$symbol}> and <$tag>",$line);
+            _SetType($symbol,$tag);
+            "\$$n";
+        }
+        else {
+            "\$<$tag>$n";
+        }
+    }ge;
+
+    $code
 }
 
 # A string or character literal used as a symbol: we have to keep the quotes
@@ -1207,22 +1328,29 @@ sub _AddRules {
         };
 
         for (0..$#$rhs) {
-            my($what,$value)=@{$$rhs[$_]};
+            my($what,$value,$unaction,$tag)=@{$$rhs[$_]};
 
                 $what eq 'CODE'
             and do {
                 # The name of a mid-rule action's nonterminal becomes a C++
                 # class name, so it must be an identifier
                 my($name)='yagg_mid_rule_'.++$labelno."_$_";
-                    $$value[0] =~ /\$(\$|<|-?\d)|\@(\$|-?\d)/
-                and _SyntaxError(2,"Mid-rule actions that use \$\$, \$n or ".
-                                   "\@n are not supported",$$value[1]);
-                push(@$rules,[ $name, [], undef, $value ]);
+                my $action = _Mid_Rule_Action($name,$value,$unaction,$tag,
+                                              $$tmprule[1]);
+                # The enclosing rule and how many symbols come before the
+                # action in it, whose values it can read as $1, $2 and so on.
+                # yagg renames symbols in rules later, such as literals.
+                push(@$rules,[ $name, [], undef, $action,
+                               [ $tmprule, scalar(@{$$tmprule[1]}) ] ]);
                 push(@{$$tmprule[1]},$name);
                 next;
             };
             push(@{$$tmprule[1]},$$value[0]);
         }
+        # $<type>n for a mid-rule action gives it that type
+            defined($$tmprule[3])
+        and $$tmprule[3][0] = _Mid_Rule_Tags($$tmprule[3][0],$$tmprule[1],
+                                             $$tmprule[3][1]);
         push(@$rules,$tmprule);
         push(@{$$nterm{$lhs}},$#$rules);
     }
@@ -1261,6 +1389,7 @@ sub Parse {
     $start="";
     $nullable={};
     $aliases={};
+    $terminal_values={};
     $expect=0;
     $first_lhs=undef;
     $types={};
@@ -1279,10 +1408,10 @@ sub Parse {
 
     @$parsed{ 'HEAD', 'TAIL', 'RULES', 'NTERM', 'TERM',
               'NULL', 'PREC', 'SYMS',  'START', 'EXPECT', 'TYPES', 'UNION',
-              'VALUE_TYPE', 'OTHER_STARTS' }
+              'VALUE_TYPE', 'OTHER_STARTS', 'TERMINAL_VALUES' }
     =       (  $declarations,  $epilogue,  $rules,  $nterm,  $term,
                $nullable, $precterm, $syms, $start, $expect, $types, $union,
-               $value_type, $other_starts);
+               $value_type, $other_starts, $terminal_values);
 
     undef($input);
     undef($lexlevel);

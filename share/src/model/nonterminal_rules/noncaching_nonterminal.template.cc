@@ -36,7 +36,7 @@ using namespace std;
 // Rule class names are qualified with :: so that a nonterminal named like a
 // standard library name, such as initializer_list, isn't ambiguous. A class
 // definition can't start with ::, hence this typedef.
-typedef ::[[[$nonterminal]]] This_Nonterminal_Rule;
+typedef ::yagg_[[[$nonterminal]]] This_Nonterminal_Rule;
 [[[
 foreach my $i (1..$#productions+1)
 {
@@ -46,7 +46,7 @@ foreach my $i (1..$#productions+1)
 
 class This_Nonterminal_Rule::match_$i : public Rule_List
 {
-  friend class ::$nonterminal;
+  friend class ::yagg_${nonterminal};
 EOF
 
     $OUT .= "\n  $return_type dollar_dollar;\n"
@@ -66,7 +66,7 @@ EOF
 
     foreach my $rule (@{$productions[$i-1]{'rules'}})
     {
-      $OUT .= "    push_back(new ::$rule);\n";
+      $OUT .= "    push_back(new ::yagg_${rule});\n";
     }
 
     $OUT .=<<EOF;
@@ -175,7 +175,7 @@ EOF
 ]]]
 // ---------------------------------------------------------------------------
 
-::[[[$nonterminal]]]::[[[$nonterminal]]]() : Nonterminal_Rule()
+::yagg_[[[$nonterminal]]]::yagg_[[[$nonterminal]]]() : Nonterminal_Rule()
 {
 [[[
   foreach my $i (1..$#productions+1)
@@ -186,7 +186,7 @@ EOF
 
 // ---------------------------------------------------------------------------
 
-::[[[$nonterminal]]]::~[[[$nonterminal]]]()
+::yagg_[[[$nonterminal]]]::~yagg_[[[$nonterminal]]]()
 {
 [[[
   foreach my $i (1..$#productions+1)
@@ -200,7 +200,7 @@ EOF
 
 // ---------------------------------------------------------------------------
 
-void ::[[[$nonterminal]]]::Initialize(const unsigned int in_allowed_length, const Rule *in_previous_rule)
+void ::yagg_[[[$nonterminal]]]::Initialize(const unsigned int in_allowed_length, const Rule *in_previous_rule)
 {
   m_rule_lists.clear();
 [[[
@@ -232,7 +232,7 @@ EOF
 
 // ---------------------------------------------------------------------------
 
-const $return_type ${nonterminal}::Get_Value()
+const $return_type yagg_${nonterminal}::Get_Value()
 EOF
     $OUT .= "{\n";
     $OUT .=<<EOF;

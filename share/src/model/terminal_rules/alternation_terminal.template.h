@@ -1,5 +1,5 @@
-#ifndef [[[$terminal]]]_h
-#define [[[$terminal]]]_h
+#ifndef yagg_[[[$terminal]]]_h
+#define yagg_[[[$terminal]]]_h
 
 #include "generator/rule/[[[ $equivalence ? 'equivalence' : 'alternation' ]]]_terminal_rule.h"
 #include <deque>
@@ -15,11 +15,11 @@ chomp $OUT;
 
 // Its values are numbered from 0. Set_Value says what each one is; the
 // base class does the rest.
-class [[[$terminal]]] : public [[[ $equivalence ? 'Equivalence' : 'Alternation' ]]]_Terminal_Rule
+class yagg_[[[$terminal]]] : public [[[ $equivalence ? 'Equivalence' : 'Alternation' ]]]_Terminal_Rule
 {
 public:
 [[[
-$OUT .= "  $terminal() : Equivalence_Terminal_Rule(counts) {}\n\n" if $equivalence;
+$OUT .= "  yagg_${terminal}() : Equivalence_Terminal_Rule(counts) {}\n\n" if $equivalence;
 
 if (defined $nonpointer_return_type)
 {
@@ -60,4 +60,4 @@ else
 ]]]
 };
 
-#endif // [[[$terminal]]]_h
+#endif // yagg_[[[$terminal]]]_h

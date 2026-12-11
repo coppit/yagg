@@ -15,7 +15,7 @@ int main(int argc, char *argv[])
   list< list< string > > results;
 
   {
-    identifier_list start;
+    yagg_identifier_list start;
 
     start.Initialize(3);
 

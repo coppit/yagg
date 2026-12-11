@@ -3208,11 +3208,26 @@ This example also demonstrates an alternative form for the return statement.
 During generation, the C<OPERATOR> terminal will be replaced with each of the
 alternatives, creating four times as many output strings.
 
-An alternative that is a plain word, made of letters, digits, C<_> and C<.>
-and not starting with a digit, doesn't need quotes. C<( red | green |
-"light blue" )> is the same as C<( "red" | "green" | "light blue" )>. The
-words C<class> and C<return> still need quotes, and so do values with other
-characters. This also works in the square brackets of equivalence classes.
+=head3 Values Without Quotes
+
+A value doesn't need quotes if it has no spaces, double quotes or any of
+C<| ( ) [ ] { }>. Such a bare value means the same as it does in double
+quotes, so C<( red | += | 3d | "light blue" )> is the same as C<( "red" |
+"+=" | "3d" | "light blue" )>, and
+
+  -> return ARROW;
+
+is the same as C<"-E<gt>" return ARROW;>. This works in alternations, in
+equivalence classes and generators (C<[ x | y ]>, C<[ var_# ]>), and for a
+simple value on its own. The words C<class> and C<return> are values too,
+except for C<class> in C<class Name> and C<[ class Name ]>.
+
+A few values keep their meaning, and need quotes to be strings: one that is
+a number, such as C<3>, C<-0.5> or C<0x1F>, stays a number, for terminals
+with a numeric type; one in single quotes, such as C<'x'>, is a C++ character;
+and C<<< <<EOF>> >>> is the end of the input. A value can't start with C<#>,
+C<//> or C</*>, which start comments, or end in a backslash, which would escape
+the closing quote.
 
 =head3 Equivalence Classes
 
@@ -3249,7 +3264,8 @@ Similarly, x+y is the same as y+x.
 If the terminal specification is an equivalence containing one literal string
 containing one "#" character, then the generator will create strings as
 needed, replacing the "#" character with 1, 2, 3, etc. Use "\#" if you want a
-literal "#" character in the produced string.
+literal "#" character in the produced string. Anywhere else, such as in an
+alternation, a "#" is just a "#".
 
 This is useful when generating an unlimited number of terminals such as
 variable names:

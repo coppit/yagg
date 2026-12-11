@@ -20,6 +20,10 @@ use Carp;
 
 my($input,$lexlevel,$lineno,$old_lineno,$number_of_errors,$context);
 
+# Where bare values can be: inside a ( | ) or [ | ] list, and at the start
+# of a rule's pattern
+my($in_list,$at_pattern,$last_token);
+
 my($token);
 
 my(%TERMINALS,%OPTIONS,@PROLOGUES,$EPILOGUE);
@@ -168,18 +172,16 @@ equivalence_generator	:
 			}
 		;
 
-# A plain word in an alternation stands for itself in quotes: (a|b) is
-# ("a"|"b"). The words class and return still need quotes.
+# The lexer turns a bare value in a list into a STRING (see _Bare_Value)
 alternation_value	:
                    value
-		|  IDENTIFIER
-			{
-                          [ "\"$_[1][0]\"", $_[1][1] ];
-			}
 		;
 
+# A "#" makes a generator only alone in square brackets, [ "id_#" ].
+# Anywhere else it's just a "#".
 value	:
                    STRING
+		|  GENERATOR_STRING
 		|  CHAR
 		|  NUMBER
 		;
@@ -202,7 +204,58 @@ sub _Error {
     _SyntaxError(1,"Unexpected $what",$$value[1]);
 }             
           
-sub _Lexer {  
+# Keep track of where bare values can be, from the tokens returned
+sub _Lexer {
+    my @token = _Next_Token();
+
+    if ($lexlevel eq 'rules')
+    {
+      my $type = $token[0];
+
+      $in_list = 1 if $type eq '(' || $type eq '[';
+      $in_list = 0 if $type eq ')' || $type eq ']';
+      $at_pattern = ($type eq ';' || $type eq '}' || $type eq '%%') ? 1 : 0;
+      $last_token = $type;
+    }
+
+    return @token;
+}
+
+# A bare value, in a list or as a whole pattern, is a run of characters other
+# than whitespace, double quotes and | ( ) [ ] { }. It means the same as that
+# run in double quotes, so a "#" in it makes a generator, as in [ id_# ], and
+# "\#" is a literal "#". A run that is a whole number, such as 3, -0.5 or
+# 0x1F, stays a number. The words class and return are bare values, except
+# for "class" in [ class Name ] and class Name. A quoted character such as
+# 'x' stays a character.
+sub _Bare_Value {
+    return if $lexlevel ne 'rules' || !($in_list || $at_pattern);
+
+    # The class name in [ class Name ]
+    return if $last_token eq 'CLASS';
+
+    return if $$input =~ /\G(?:<<EOF>>|'(?:[^'\\]|\\.)')/;
+
+    return if $in_list && $$input =~ /\Gclass\s+[A-Za-z_]\w*\s*\]/;
+    return if $at_pattern && $$input =~ /\Gclass\s+(?!return\b)[A-Za-z_]/;
+
+    $$input =~ /\G([^\s"|()\[\]{}]+)/gc or return;
+
+    my $value = $1;
+
+    return ('NUMBER', [ $value, $old_lineno ])
+      if $value =~ /^[+-]?(?:0[xX][0-9A-Fa-f]+|(?=\d|\.\d)\d*(?:\.\d*)?(?:[Ee][+-]?\d+)?)$/;
+
+    _SyntaxError(1, "Bare value $value ends in a backslash. Quote it", $old_lineno)
+      if $value =~ /(?<!\\)(?:\\\\)*\\$/;
+
+    my $string = "\"$value\"";
+
+    return ($string =~ /[^\\]#/ ? 'GENERATOR_STRING' : 'STRING',
+      [ $string, $old_lineno ]);
+}
+
+sub _Next_Token {
               
     #At EOF
         pos($$input) >= length($$input)
@@ -253,6 +306,9 @@ sub _Lexer {
 
     if ($context ne 'options')
     {
+      my @bare = _Bare_Value();
+      return @bare if @bare;
+
           $$input=~/\Greturn\b/gc
       and return('RETURN',[ undef, $old_lineno ]);
 
@@ -457,6 +513,9 @@ sub Parse {
 
     $token={};
     $context = '';
+    $in_list = 0;
+    $at_pattern = 0;
+    $last_token = '';
     %OPTIONS = ();
     %TERMINALS = ();
     @PROLOGUES = ();

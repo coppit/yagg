@@ -1,6 +1,10 @@
 Revision history for yagg
 
 1.4301  Not Released
+  - A grammar can give a terminal's values in its %token declaration, with
+    the terminal file's syntax, so that it needs no .lg file:
+    %token VARIABLE [ x | y ], %token OP ( "+" | "-" ), [ "id_#" ] and
+    ( class Name ) or [ class Name ]. (GitHub #31)
   - Read Bison 3.8 grammar syntax (GitHub #41). yagg's grammar parser now
     follows Bison's own grammar (src/parse-gram.y), and reads Bison's own
     grammar file, except for two mid-rule actions that use $1 (#42):

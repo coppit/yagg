@@ -10,7 +10,7 @@
 %%
 s : e { if ($1 < 0) yyerror("negative"); $$ = $1; } %pure ;
 
-e : e '+' term { $$ = $1 + $3; } %pure
+e : e '+' <number>{ $$ = $1; } %pure term { $$ = $3 + $4; } %pure
   | e '-' term { $$ = $1 - $3; } %pure
   | term
   ;

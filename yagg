@@ -647,6 +647,23 @@ sub Post_Process_Grammar
 # The symbols keep their positions, so actions see the same $n, and the new
 # nonterminals have e's type.
 
+# The nonterminal that each precedence level's nonterminal was made from, so
+# that messages can use the grammar's own names
+my %precedence_original;
+
+# A symbol's name in the user's grammar, and the same for each word of a
+# string of symbols
+sub User_Names
+{
+  my $text = shift;
+
+  return $text unless %precedence_original;
+
+  $text =~ s/([A-Za-z_][\w.]*)/exists $precedence_original{$1} ? $precedence_original{$1} : $1/ge;
+
+  return $text;
+}
+
 sub Apply_Precedence
 {
   my $grammar = shift;
@@ -760,21 +777,29 @@ sub Apply_Precedence
           $rhs[0] = $this;
         }
 
-        push @new_rules, [ $this, \@rhs, @{$rule}[2..$#$rule] ];
+        # Changed in place, because a mid-rule action's rule refers to its
+        # enclosing rule
+        $rule->[0] = $this;
+        @{ $rule->[1] } = @rhs;
+        push @new_rules, $rule;
       }
 
       push @new_rules, [ $this, [ $up ], undef, undef ] if defined $up;
     }
 
-    push @new_rules, [ $level_names[-1], $_->[1], @{$_}[2..$#$_] ]
-      foreach @others;
+    foreach my $rule (@others)
+    {
+      $rule->[0] = $level_names[-1];
+      push @new_rules, $rule;
+    }
 
     # Put the new rules where the nonterminal's first rule was
+    my %old_rule = map { $_ => 1 } @rules;
     my @all;
     my $placed = 0;
     foreach my $rule (@{ $grammar->{'RULES'} })
     {
-      if ($rule->[0] eq $nonterminal)
+      if ($old_rule{$rule})
       {
         push @all, @new_rules unless $placed++;
         next;
@@ -785,6 +810,7 @@ sub Apply_Precedence
 
     foreach my $name (@level_names[1..$#level_names])
     {
+      $precedence_original{$name} = $nonterminal;
       $grammar->{'NTERM'}{$name} = [];
       $grammar->{'TYPES'}{$name} = $grammar->{'TYPES'}{$nonterminal}
         if $grammar->{'TYPES'} && exists $grammar->{'TYPES'}{$nonterminal};
@@ -1770,7 +1796,7 @@ sub Describe_Production
   my @rules = @{ shift @_ };
 
   my $description = basename($grammar_filename) . ":$line_number" .
-    " ($nonterminal: " . join(' ', @rules) . ')';
+    User_Names(" ($nonterminal: " . join(' ', @rules) . ')');
 
   $description =~ s/([\\"])/\\$1/g;
   $description =~ s/[^ -~]/?/g;
@@ -1844,8 +1870,8 @@ EOF
 
     if ($code =~ /\$$i\b/)
     {
-      report_and_exit "Don't know return type for nonterminal $nonterminal, rule \$$i\n" .
-        "($rules[$i-1])\n"
+      report_and_exit User_Names("Don't know return type for nonterminal " .
+        "$nonterminal, rule \$$i\n($rules[$i-1])\n")
         unless defined $return_type;
 
       my $nonpointer_return_type = Get_Nonpointer_Type($return_type);
@@ -2310,9 +2336,9 @@ sub Generate_Grammar_Properties
   if (@cycle)
   {
     local $" = ' -> ';
-    warn "yagg: warning: $cycle[0] can derive itself without using up any " .
-      "input (@cycle), so the grammar is infinitely ambiguous. The " .
-      "generator may repeat strings or never finish.\n";
+    warn User_Names("yagg: warning: $cycle[0] can derive itself without " .
+      "using up any input (@cycle), so the grammar is infinitely " .
+      "ambiguous. The generator may repeat strings or never finish.\n");
   }
 
   my $replay = @cycle ? 'false' : 'true';
@@ -2379,7 +2405,7 @@ sub Check_For_Ambiguity
   # Nonunifying ones have "First example:" and "Second example:".
   my %seen;
   my @examples = grep { !$seen{$_}++ }
-    map { my $e = $_; $e =~ s/\s+\.(?=\s|$)//; $e =~ s/\s+/ /g; $e }
+    map { my $e = $_; $e =~ s/\s+\.(?=\s|$)//; $e =~ s/\s+/ /g; User_Names($e) }
     $output =~ /^\s+Example: (.*?)\s*$/mg;
 
   my $total = 0;

@@ -1,6 +1,36 @@
 Revision history for yagg
 
 1.4301  Not Released
+  - Accept more bison and yacc grammar syntax. Found by generating every
+    Bison grammar of up to 7 tokens from Bison's own grammar and comparing
+    what bison and yagg accept:
+    - A nonterminal's rules can be split into groups (a : x ; b : y ;
+      a : z ;), as yacc and bison allow. Before, "Non-terminal redefined".
+    - A mid-rule action in the first rule no longer becomes the start
+      symbol, and grammars with mid-rule actions compile (their nonterminals
+      were named like @1-0, which isn't a C++ name). Mid-rule actions that
+      use $$ or $n are reported as unsupported. (GitHub #42)
+    - %type can name tokens, as in bison (%token NUM / %type <i> NUM e).
+      Before, NUM became a nonterminal and the grammar "derives nothing".
+    - The types given by %token, %type, %left, %right and %nonassoc come
+      from the grammar parser. Before, a regular expression read them one
+      line at a time, so a declaration spanning lines lost the types after
+      its first line, and one sharing a line with other text could type the
+      wrong symbols.
+    - %token-table and %expect-rr no longer read as %token and %expect.
+    - %type without a <tag>, character literals in %token (%token '+'),
+      with an alias too (%token '+' "plus"), token numbers in %left,
+      %right and %nonassoc, and a named %union.
+    - A character literal after a token name in %token is a token of its
+      own, as in bison, instead of the name's alias: %token PLUS '+'
+      declares two tokens. Only a string ("plus") can be an alias.
+    - %defines "file", %output "file", %name-prefix "x" and
+      %file-prefix "x" without =, and %parse-param, %lex-param and %param
+      with their { code } arguments, which yagg ignores with a warning.
+    - Grammar declarations in the rules section, followed by ";".
+    - Another alternative after a rule's ";" (a : x ; | y ;).
+    - %prec with a symbol that has no precedence is a warning, not an
+      error, since yagg ignores precedence anyway.
   - Faster generation for grammars whose actions read values or that have
     long productions: basic_event_models at length 24 runs 56% fewer
     instructions (0.41 s -> 0.21 s), logical_expressions_constrained at

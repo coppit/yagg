@@ -82,9 +82,12 @@ t/caching.t
 t/compile.t
 t/generate.t
 t/run.t
+t/parse.t
 
 # Test input files
 t/grammars/ambiguous.yg
+t/grammars/bison_syntax.lg
+t/grammars/bison_syntax.yg
 t/grammars/cached_reset.yg
 t/grammars/cached_value.yg
 t/grammars/default_action.yg
@@ -97,6 +100,7 @@ t/grammars/equivalence_reset.yg
 t/grammars/infinite_loop.yg
 t/grammars/left_recursion.yg
 t/grammars/pure.yg
+t/grammars/posix_calc.y
 t/grammars/same_length_cycle.yg
 t/grammars/side_effects.yg
 t/grammars/skip_after_success.lg
@@ -109,6 +113,7 @@ t/grammars/unquoted_words.yg
 
 # Test output files
 t/results/cached_reset
+t/results/bison_syntax
 t/results/cached_value
 t/results/default_action
 t/results/class_terminal

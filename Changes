@@ -29,6 +29,9 @@ Revision history for yagg
       under "Start symbol <name>:", with -n counting each one's strings;
       "generate b 5" generates from b alone. A grammar with one start
       symbol prints as before.
+  - With several %start symbols, generate warns on stderr about each start
+    symbol that has no strings of the length asked for, and gives its
+    shortest length when that is longer.
   - generate given an unknown rule name lists the rules instead of
     crashing.
   - Fix missing tokens in generated strings when a nonterminal can derive

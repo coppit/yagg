@@ -46,8 +46,8 @@ my %tests = (
     ['bison_syntax','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/bison3.yg t/grammars/bison3.lg" =>
     ['bison3','none'],
-  "yagg -r 2 -o $TEMPDIR/output t/grammars/multiple_starts.yg" =>
-    ['multiple_starts','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/multiple_starts.yg" =>
+    ['multiple_starts','multiple_starts_stderr'],
   "yagg -r 5 -o $TEMPDIR/output t/grammars/nullable.yg t/grammars/nullable.lg" =>
     ['nullable','none'],
   "yagg -c -r 5 -o $TEMPDIR/output t/grammars/nullable.yg t/grammars/nullable.lg" =>

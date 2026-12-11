@@ -54,7 +54,7 @@ WriteMakefile(
   ABSTRACT_FROM    => 'yagg',
   LICENSE          => 'gpl_2',
   MIN_PERL_VERSION => '5.008001',
-  EXE_FILES        => ['yagg'],
+  EXE_FILES        => ['yagg', 'yagg_check'],
 
   CONFIGURE_REQUIRES => {
     'ExtUtils::MakeMaker' => '6.64',

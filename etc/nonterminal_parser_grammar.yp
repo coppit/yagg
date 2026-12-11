@@ -1424,10 +1424,10 @@ sub Parse {
 
     @$parsed{ 'HEAD', 'TAIL', 'RULES', 'NTERM', 'TERM',
               'NULL', 'PREC', 'SYMS',  'START', 'EXPECT', 'TYPES', 'UNION',
-              'VALUE_TYPE', 'OTHER_STARTS', 'TERMINAL_VALUES' }
+              'VALUE_TYPE', 'OTHER_STARTS', 'TERMINAL_VALUES', 'ALIASES' }
     =       (  $declarations,  $epilogue,  $rules,  $nterm,  $term,
                $nullable, $precterm, $syms, $start, $expect, $types, $union,
-               $value_type, $other_starts, $terminal_values);
+               $value_type, $other_starts, $terminal_values, $aliases);
 
     undef($input);
     undef($lexlevel);

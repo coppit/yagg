@@ -121,6 +121,12 @@ jobs:
         run: |
           yagg -r 12 -o "$RUNNER_TEMP/fault_trees" -u user_code fault_tree.yg fault_tree.lg | tee "$RUNNER_TEMP/fault_trees.out"
           grep -q '^system_event' "$RUNNER_TEMP/fault_trees.out"
+      # Every string of jq's grammar up to length 5, and one string of each
+      # length of bistromathic's for a minute, checked with bison
+      - name: Check real grammars with yagg_check
+        run: |
+          yagg_check -o "$RUNNER_TEMP/jq" xt/bison_grammars/jq/jq.yg xt/bison_grammars/jq/jq.lg 5
+          yagg_check -n 1 -t 60 -o "$RUNNER_TEMP/bistromathic" xt/bison_grammars/bistromathic/bistromathic.yg xt/bison_grammars/bistromathic/bistromathic.lg 100000
 
   author:
     name: Author tests and distribution check

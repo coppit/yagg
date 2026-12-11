@@ -187,12 +187,13 @@ sub Check_Help_Or_Usage
 sub usage
 {
 <<EOF;
-usage: $0 [--help|--version] [-X] [-cdfFm]
+usage: $0 [--help|--version] [-X] [-bcdfFm]
   [-o <output directory>] [-u <input user code directory>]
   [-C "<compiler flags>"] [-L "<linker flags>"]
   [-M "<make arguments>"] [-r <length> [-n <count>]]
   <nonterminal .yg file> [terminal .lg file]
 
+-b Also build progs/check, a bison parser for checking generated strings
 -c Don't cache nonterminals' strings, to check the caching
 -C Set compiler flags (default is "-Wall -pedantic -O3")
 -d Enable debug output to STDERR
@@ -223,7 +224,7 @@ sub Get_Options_And_Arguments
   print usage() and exit(0) if grep { /^--help$/ } @ARGV;
   print "$VERSION\n" and exit(0) if grep { /^--version$/ } @ARGV;
 
-  my @valid_options = qw( c C d f F L m M n o r u X );
+  my @valid_options = qw( b c C d f F L m M n o r u X );
 
   # Initialize all options to zero.
   map { $opts{$_} = 0; } @valid_options;
@@ -1480,6 +1481,17 @@ sub Post_Process_Terminals
     $terminal_data->{'TERMINALS'}{$terminal}{'in_grammar_file'} = 1;
   }
 
+  # A token that gets no values from either file prints its alias, as in
+  # %token PLUS "+"
+  my $aliases = delete $grammar->{'ALIASES'} || {};
+  foreach my $alias (sort keys %$aliases)
+  {
+    my $terminal = $aliases->{$alias};
+    next if exists $terminal_data->{'TERMINALS'}{$terminal};
+    $terminal_data->{'TERMINALS'}{$terminal} =
+      { 'type' => 'simple', 'data' => $alias };
+  }
+
   ($grammar,$terminal_data) =
     Create_Virtual_Terminals($grammar, $terminal_data);
 
@@ -1690,6 +1702,12 @@ sub Write_Cpp_Generator_code
   print "Generating main program...\n";
 
   Generate_Main_Program($tempdir,$grammar);
+
+  if ($opts{'b'})
+  {
+    print "Generating bison checker...\n";
+    Generate_Bison_Checker($tempdir,$grammar,$terminal_data);
+  }
 
   if (defined $opts{'u'})
   {
@@ -3068,6 +3086,496 @@ sub Bison_Grammar
 
 # --------------------------------------------------------------------------
 
+# With -b: progs/check, a bison parser of the grammar that reads the
+# generator's output and reports the strings that bison's parser rejects.
+# The grammar is the one bison sees (Bison_Grammar's rules, without
+# actions), with each named token renamed so that it can't clash with C++.
+# The lexer knows each terminal's values as the generator prints them, and
+# matches the longest one, so values with spaces work. Values from a range
+# or a generator such as "id_#" are matched by pattern, and values from a
+# class by any word that nothing else matches.
+
+sub Generate_Bison_Checker
+{
+  my $tempdir = shift;
+  my $grammar = shift;
+  my $terminal_data = shift;
+
+  my $bison = $yagg::Config{'programs'}{'bison'};
+  report_and_exit "-b needs bison, which wasn't found. Set YAGG_BISON to " .
+    "its path.\n" unless defined $bison;
+
+  warn "yagg: warning: the grammar has several start symbols, and progs/check " .
+    "parses the strings of $grammar->{'STARTING_RULE'} only (generate " .
+    "$grammar->{'STARTING_RULE'} <length>)\n"
+    if @{ $grammar->{'OTHER_STARTS'} || [] };
+
+  # The bison symbol of each terminal, and the C++ expression for its token
+  # code in the lexer
+  my %code_of_symbol;
+  my %name_of_symbol;
+  my $count = 0;
+  my $declarations = '';
+
+  my @symbols = (sort(grep { !/^['"]/ } keys %{ $grammar->{'BISON_TOKENS'} }));
+  my %in_rules = map { $_ => 1 } map { @{ $_->[1] } } @{ $grammar->{'BISON_RULES'} };
+  push @symbols, sort grep { /^"/ && !$grammar->{'BISON_TOKENS'}{$_} }
+    keys %in_rules;
+
+  foreach my $symbol (@symbols)
+  {
+    next if $symbol eq 'error';
+    my $name = 'YAGG_TOKEN_' . ++$count;
+    $name_of_symbol{$symbol} = $name;
+    $code_of_symbol{$symbol} = $name;
+    $declarations .= "%token $name\n";
+  }
+
+  my $rename = sub
+  {
+    my $symbol = shift;
+    return exists $name_of_symbol{$symbol} ? $name_of_symbol{$symbol} : $symbol;
+  };
+
+  # Precedence declarations, lowest first, and a token for each level, for
+  # %prec
+  my %precedence = %{ $grammar->{'BISON_PRECEDENCE'} };
+  my %by_level;
+  push @{ $by_level{$precedence{$_}[1]} }, $_ foreach sort keys %precedence;
+  my %token_of_level;
+  foreach my $level (sort { $a <=> $b } keys %by_level)
+  {
+    my @tokens = map { $rename->($_) } @{ $by_level{$level} };
+    $token_of_level{$level} = $tokens[0];
+    $declarations .= '%' . lc($precedence{ $by_level{$level}[0] }[0]) .
+      " @tokens\n";
+  }
+
+  my $rules = '';
+  foreach my $rule (@{ $grammar->{'BISON_RULES'} })
+  {
+    my ($lhs, $rhs, $level) = @$rule;
+    $rules .= "$lhs : " .
+      (@$rhs ? join(' ', map { $rename->($_) } @$rhs) : '/* empty */') .
+      (defined $level ? " %prec $token_of_level{$level}" : '') . " ;\n";
+  }
+
+  # The lexer's table: literal values, patterns, and terminals that take
+  # any word
+  my $table = '';
+  my %headers;
+  foreach my $terminal (sort keys %{ $terminal_data->{'TERMINALS'} })
+  {
+    my $data = $terminal_data->{'TERMINALS'}{$terminal};
+    my $type = $data->{'type'};
+
+    # A virtual terminal is a literal in the grammar: its value is its symbol
+    my $symbol = $terminal =~ /^VIRTUAL_TERMINAL_\d+$/ ?
+      (ref $data->{'data'} ? $data->{'data'}[0] : $data->{'data'}) : $terminal;
+    next unless $in_rules{$symbol};
+
+    my $code = exists $code_of_symbol{$symbol} ? $code_of_symbol{$symbol} :
+      $symbol =~ /^'/ ? $symbol : undef;
+    next unless defined $code;
+
+    my @strings = ref $data->{'data'} ? @{ $data->{'data'} } :
+      defined $data->{'data'} ? ($data->{'data'}) : ();
+    s/\?(?=\?)/?\\/g foreach grep { /^"/ } @strings;
+
+    if ($type eq 'range')
+    {
+      # The generator's own class for the terminal says what its values are
+      my $pattern = $data->{'kind'} eq 'int' ? '-?[0-9]+' :
+        '-?[0-9]+(\\\\.[0-9]+)?';
+      $headers{"terminal_rules/$terminal"} = 1;
+      $table .= "  Add_Range< Values_Of<yagg_$terminal> >(\"$pattern\", $code);\n";
+    }
+    elsif ($type eq 'equivalence generator')
+    {
+      my ($prefix, $suffix) = $strings[0] =~ /^['"](.*(?<!\\))#(.*)["']$/;
+      $table .= "  Add_Pattern(Quote(\"$prefix\") + \"[0-9]+\" + " .
+        "Quote(\"$suffix\"), $code);\n";
+    }
+    elsif ($type =~ /class$/)
+    {
+      # The user's class, from the code of the file that names it
+      $headers{'utility/' . ($data->{'in_grammar_file'} ? 'nonterminal' : 'terminal') .
+        '_utility'} = 1;
+      $table .= "  { $data->{'class'} values; Add_Values(values, $code); }\n";
+    }
+    else
+    {
+      $table .= "  { ostringstream value; value << $_; " .
+        "Add_Literal(value.str(), $code); }\n" foreach @strings;
+    }
+  }
+
+  my $includes = join '', map { "#include \"model/$_.h\"\n" }
+    sort keys %headers;
+
+  my $bison_grammar = <<"EOF";
+%{
+#include "generator/rule/terminal_values.h"
+${includes}#include <cstdio>
+#include <cstdlib>
+#include <algorithm>
+#include <cstring>
+#include <iostream>
+#include <map>
+#include <regex>
+#include <sstream>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+using namespace std;
+
+#define YYMAXDEPTH 100000000
+#define START_SYMBOL "$grammar->{'STARTING_RULE'}"
+
+static int yylex();
+static void yyerror(const char *);
+%}
+$declarations%start $grammar->{'STARTING_RULE'}
+%%
+$rules%%
+EOF
+
+  $bison_grammar .= <<'EOF';
+// The values of the terminals, as the generator prints them, by their first
+// word, and the patterns that a word of some terminals' values matches
+static unordered_map< string, vector< pair<string, int> > > literals;
+static vector< pair<regex, int> > patterns;
+
+// The first word of a value: up to a space, or through a newline, after
+// which the generator prints no space
+static string First_Word(const string &in_text,
+  const string::size_type in_position)
+{
+  string::size_type end = in_text.find_first_of(" \n", in_position);
+  if (end == string::npos)
+    end = in_text.size();
+  else if (in_text[end] == '\n')
+    end++;
+  return in_text.substr(in_position, end - in_position);
+}
+
+static inline string Quote(const string &in_text)
+{
+  static const regex special("[.^$|()\\[\\]{}*+?\\\\]");
+  return regex_replace(in_text, special, "\\$&");
+}
+
+static inline void Add_Literal(const string &in_text, const int in_code)
+{
+  if (!in_text.empty())
+    literals[First_Word(in_text, 0)].push_back(make_pair(in_text, in_code));
+}
+
+static inline void Add_Pattern(const string &in_pattern, const int in_code)
+{
+  patterns.push_back(make_pair(regex(in_pattern), in_code));
+}
+
+// The values of a user's class. An equivalence class may have no end, but a
+// string can't use more of its values than it has words.
+template <class T>
+static inline void Add_Values(Terminal_Values<T> &in_values, const int in_code)
+{
+  T value;
+  for (unsigned int i = 0; i < 100000 && in_values.Value(i, value); i++)
+  {
+    ostringstream text;
+    text << value;
+    Add_Literal(text.str(), in_code);
+  }
+}
+
+// The values of a range: as many as there are, and then any number
+template <class T>
+class Values_Of : public T
+{
+public:
+  const string* Value(const unsigned int in_index)
+  {
+    return this->Set_Value(in_index);
+  }
+};
+
+template <class T>
+static inline void Add_Range(const string &in_pattern, const int in_code)
+{
+  T values;
+  for (unsigned int i = 0; i < 100000; i++)
+  {
+    const string *value = values.Value(i);
+    if (value == NULL)
+      return;
+    Add_Literal(*value, in_code);
+  }
+  Add_Pattern(in_pattern, in_code);
+}
+
+static void Initialize_Table()
+{
+EOF
+
+  $bison_grammar .= $table . <<'EOF';
+}
+
+// The string being parsed, and where the lexer is in it
+static string text;
+static string::size_type position;
+static bool had_error;
+static string error_message;
+
+// When terminals share a value, each reading of the string is tried in turn:
+// for each shared value that the lexer has met, which of its terminals it
+// returns, and how many there are
+static vector<size_t> choices;
+static vector<size_t> choice_counts;
+static size_t shared_values_seen;
+
+// A value ends at the end of the string, before the space that separates it
+// from the next one, or with a newline, after which the generator prints no
+// space
+static bool Ends_Value(const string::size_type in_end, const string &in_value)
+{
+  return in_end == text.size() || text[in_end] == ' ' ||
+    (!in_value.empty() && in_value[in_value.size() - 1] == '\n');
+}
+
+static int yylex()
+{
+  if (position >= text.size())
+    return 0;
+
+  // The longest value that matches here, and the terminals that have it
+  string::size_type best_length = 0;
+  int best_code = -1;
+  vector<int> codes;
+  unordered_map< string, vector< pair<string, int> > >::const_iterator
+    bucket = literals.find(First_Word(text, position));
+  if (bucket != literals.end())
+  {
+    for (vector< pair<string, int> >::const_iterator a_literal =
+         bucket->second.begin(); a_literal != bucket->second.end(); a_literal++)
+    {
+      const string &value = a_literal->first;
+      if ((value.size() >= best_length || best_code == -1) &&
+          text.compare(position, value.size(), value) == 0 &&
+          Ends_Value(position + value.size(), value))
+      {
+        if (value.size() > best_length || best_code == -1)
+          codes.clear();
+        if (find(codes.begin(), codes.end(), a_literal->second) == codes.end())
+          codes.push_back(a_literal->second);
+        best_length = value.size();
+        best_code = a_literal->second;
+      }
+    }
+  }
+
+  if (codes.size() > 1)
+  {
+    if (shared_values_seen == choices.size())
+    {
+      choices.push_back(0);
+      choice_counts.push_back(codes.size());
+    }
+    best_code = codes[choices[shared_values_seen]];
+    shared_values_seen++;
+  }
+
+  string::size_type word_end = text.find(' ', position);
+  if (word_end == string::npos)
+    word_end = text.size();
+  const string word = text.substr(position, word_end - position);
+
+  if (best_code == -1)
+  {
+    for (vector< pair<regex, int> >::const_iterator a_pattern = patterns.begin();
+         a_pattern != patterns.end(); a_pattern++)
+    {
+      if (regex_match(word, a_pattern->first))
+      {
+        best_length = word.size();
+        best_code = a_pattern->second;
+        break;
+      }
+    }
+  }
+
+  if (best_code == -1)
+  {
+    error_message = "no terminal has the value \"" + word + "\"";
+    position = text.size();
+    return 256;
+  }
+
+  position += best_length;
+  if (position < text.size() && text[position] == ' ')
+    position++;
+
+  return best_code;
+}
+
+static void yyerror(const char *in_message)
+{
+  had_error = true;
+  if (error_message.empty())
+    error_message = in_message;
+}
+
+// With -d, the hashes of the strings seen so far, to find duplicates
+static bool find_duplicates;
+static unordered_set<size_t> seen;
+
+static void Check(const string &in_string, unsigned long &io_checked,
+  unsigned long &io_rejected, unsigned long &io_duplicates,
+  const bool in_print_accepted)
+{
+  io_checked++;
+
+  // Each reading of the string, until one parses. Error recovery can still
+  // accept: that's a rejection too.
+  choices.clear();
+  choice_counts.clear();
+  string first_error;
+  bool accepted = false;
+  for (unsigned long readings = 0; readings < 100000; readings++)
+  {
+    text = in_string;
+    position = 0;
+    had_error = false;
+    error_message.clear();
+    shared_values_seen = 0;
+
+    if (yyparse() == 0 && !had_error)
+    {
+      accepted = true;
+      break;
+    }
+
+    if (readings == 0)
+      first_error = error_message;
+
+    // The next reading: the last shared value that can be read another way
+    // is, and those after it start again
+    choices.resize(shared_values_seen);
+    choice_counts.resize(shared_values_seen);
+    while (!choices.empty() && choices.back() + 1 == choice_counts.back())
+    {
+      choices.pop_back();
+      choice_counts.pop_back();
+    }
+    if (choices.empty())
+      break;
+    choices.back()++;
+  }
+  error_message = first_error;
+
+  // A string with a value that terminals share can be printed once for each
+  // reading
+  if (find_duplicates && !(accepted && shared_values_seen > 0) &&
+      !seen.insert(hash<string>()(in_string)).second)
+  {
+    io_duplicates++;
+    if (!in_print_accepted)
+      cout << "DUPLICATE: " << in_string << endl;
+  }
+
+  if (!accepted)
+  {
+    io_rejected++;
+    if (!in_print_accepted)
+      cout << "REJECTED (" << error_message << "): " << in_string << endl;
+  }
+  else if (in_print_accepted)
+    cout << in_string << endl;
+}
+
+// Reads the generator's output: each string follows a line "--", and may
+// have newlines of its own. Prints the strings that bison's parser rejects,
+// and a summary. With -a it prints only the strings that the parser accepts.
+// With -d it also prints the strings that it has seen before. With -s it
+// prints the start symbol, whose strings it checks.
+int main(int argc, char *argv[])
+{
+  bool print_accepted = false;
+  for (int i = 1; i < argc; i++)
+  {
+    if (strcmp(argv[i], "-a") == 0)
+      print_accepted = true;
+    else if (strcmp(argv[i], "-d") == 0)
+      find_duplicates = true;
+    else if (strcmp(argv[i], "-s") == 0)
+    {
+      // The start symbol, whose strings this parser checks
+      cout << START_SYMBOL << endl;
+      return 0;
+    }
+    else
+    {
+      cerr << "Usage: check [-a] [-d] < strings\n       check -s\n";
+      return 2;
+    }
+  }
+
+  Initialize_Table();
+
+  unsigned long checked = 0, rejected = 0, duplicates = 0;
+  string line, current;
+  bool in_string = false, first_line = true;
+
+  while (getline(cin, line))
+  {
+    if (line == "--")
+    {
+      if (in_string)
+        Check(current, checked, rejected, duplicates, print_accepted);
+      current.clear();
+      in_string = true;
+      first_line = true;
+      continue;
+    }
+
+    if (!in_string)
+      continue;
+
+    if (!first_line)
+      current += "\n";
+    current += line;
+    first_line = false;
+  }
+
+  if (in_string)
+    Check(current, checked, rejected, duplicates, print_accepted);
+
+  if (!print_accepted)
+  {
+    cout << "Checked " << checked << " strings, " << rejected << " rejected";
+    if (find_duplicates)
+      cout << ", " << duplicates << " duplicates";
+    cout << endl;
+  }
+
+  return rejected > 0 || duplicates > 0 ? 1 : 0;
+}
+EOF
+
+  Write_File("$tempdir/check.y", $bison_grammar);
+
+  local $ENV{'LC_ALL'} = 'C';
+  my $output = `"$bison" --no-lines -o "$tempdir/src/progs/check.cc" "$tempdir/check.y" 2>&1`;
+  report_and_exit "bison couldn't build progs/check:\n$output" if $?;
+  unlink "$tempdir/check.y";
+}
+
+# --------------------------------------------------------------------------
+
 # A nonterminal that can derive itself at the same length, as the list of
 # nonterminals around the cycle, or an empty list if there is none. It goes
 # through
@@ -3681,7 +4189,19 @@ the LEX file that a programmer might write to parse an input file. See the
 section L<"INPUT FILE SYNTAX"> below for details.
 
 This input file is not necessary if you use constant strings exclusively in
-your grammar (i.e. if the grammar has no terminals).
+your grammar (i.e. if the grammar has no terminals), or if every terminal gets
+its values from a C<%token> declaration or its alias.
+
+=item B<-b>
+
+Also build F<progs/check>, a bison parser for the grammar, without its
+actions, that reads the generator's output and prints each string that it
+rejects. With C<-a> it prints only the strings that it accepts, and with
+C<-d> also each string that it has seen before. It exits with status 1 if any
+string was rejected or repeated. Its lexer knows each terminal by the values
+that the generator prints for it, so terminals must not share a value. This
+needs bison. The B<yagg_check> program uses it to test the generator for a
+grammar.
 
 =item B<-c>
 
@@ -4273,7 +4793,9 @@ These are an alternation, an equivalence class, an equivalence generator,
 and classes of values, as described above. Plain words need no quotes. A
 class named in C<%token> is defined in the grammar file's C<%{ %}> code. A
 terminal can't get values from both files. As in bison, a single string after
-a token name, as in C<%token PLUS "+">, is the token's alias, not its value.
+a token name, as in C<%token PLUS "+">, is the token's alias, not its value
+list. But a token that gets no values from either file has its alias as its
+only value, so a grammar whose tokens all have aliases needs no terminal file.
 
 =head1 BUGS, LIMITATIONS, POSSIBLE IMPROVEMENTS
 
@@ -4281,9 +4803,11 @@ a token name, as in C<%token PLUS "+">, is the token's alias, not its value.
 
 =item Not fully tested
 
-I still need to test it for grammars found "in the wild." I also need to
-validate the steps in the second example of the tutorial. I have not tested it
-on many different platforms.
+I have tested it on the grammars of bison's bistromathic example, dtc, jq,
+Linux's kconfig, the one true awk, PHP and PostgreSQL, which are in the
+F<xt/bison_grammars> directory of the distribution. I also need to validate
+the steps in the second example of the tutorial. I have not tested it on many
+different platforms.
 
 =item Not optimized for speed or memory
 

@@ -1,0 +1,32 @@
+Real-world bison grammars for testing yagg
+
+Each directory holds a grammar from another project, with its actions, value
+types and code taken out, so that yagg and bison both accept it as it is.
+Tokens with an alias print it, as in %token PLUS "+"; the .lg files give the
+other tokens their names as their only values. Each grammar keeps its
+project's copyright notice and license, and the license file that the notice
+names where there is one. They are distributed alongside yagg, but they are
+not part of it.
+
+  awk           awkgram.y, https://github.com/onetrue-awk/awk
+  bistromathic  examples/c/bistromathic/parse.y, https://github.com/akimd/bison
+  dtc           dtc-parser.y, https://github.com/dgibson/dtc
+  jq            src/parser.y, https://github.com/jqlang/jq
+  kconfig       scripts/kconfig/parser.y, https://github.com/torvalds/linux
+  php           Zend/zend_language_parser.y, https://github.com/php/php-src
+  postgresql    src/backend/parser/gram.y, https://github.com/postgres/postgres
+
+To test yagg with one of them, generate every string up to a length and check
+each with a bison parser for the same grammar:
+
+  yagg_check xt/bison_grammars/jq/jq.yg xt/bison_grammars/jq/jq.lg 5
+
+The number of strings grows quickly with the length, and fastest for PHP and
+PostgreSQL. To reach long strings, check only some strings of each length,
+for half an hour:
+
+  yagg_check -n 1 -t 1800 xt/bison_grammars/jq/jq.yg xt/bison_grammars/jq/jq.lg 100000
+
+awk's grammar has conflicts that its precedence declarations don't resolve,
+so yagg warns that it may be ambiguous, and follows bison's choices as its
+parser does.

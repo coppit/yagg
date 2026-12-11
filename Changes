@@ -1,5 +1,22 @@
 Revision history for yagg
 
+1.4401 Not Released
+  - New program yagg_check, which tests the generator for a grammar with
+    bison: "yagg_check grammar.yg [terminals.lg] 5" builds the generator
+    and a bison parser, then checks that the parser accepts every string
+    of lengths 1 to 5, and that none is printed twice. -n checks only some
+    strings of each length, and -t stops after a time limit. A later run
+    with unchanged files and yagg skips the build.
+  - New yagg option -b, which also builds progs/check, a bison parser for
+    the grammar that checks the generator's output.
+  - A token that gets no values from the .lg file or a %token declaration
+    gets its alias as its value, as in %token PLUS "+", so a grammar whose
+    tokens all have aliases needs no .lg file.
+  - The grammars of bison's bistromathic example, dtc, jq, Linux's kconfig,
+    the one true awk, PHP and PostgreSQL are in xt/bison_grammars, without
+    their actions, for testing yagg with yagg_check. Each keeps its own
+    license.
+
 1.4400  2026-12-11
   - The shared forest is lazy: it computes each next string from the
     grammar as it goes, like a generator in Python, instead of building

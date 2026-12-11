@@ -1,6 +1,14 @@
 Revision history for yagg
 
 1.4301  Not Released
+  - Rules and tokens can have any name, such as and, not, class, string,
+    list, size_t, printf, EOF, NULL or Rule. Each one's C++ class is now
+    its name with a yagg_ prefix (yagg_expr for expr), so it can't clash
+    with C++ keywords, the standard library, macros or yagg's own classes.
+    These class names are internal to the generator; use "generate <rule>
+    <length>" to generate a rule's strings. File names are unchanged. The
+    fault_trees examples' identifier_list tests now run the generator
+    instead of using the class.
   - Honor precedence given through a token's alias, as in %left "+" with
     %token PLUS "+", in either order. yagg used to ignore it, so it
     printed strings such as n + n + n twice. Also, a precedence

@@ -95,6 +95,8 @@ t/grammars/bison_syntax.lg
 t/grammars/bison_syntax.yg
 t/grammars/cached_reset.yg
 t/grammars/cached_value.yg
+t/grammars/cpp_names.lg
+t/grammars/cpp_names.yg
 t/grammars/precedence_alias.lg
 t/grammars/precedence_alias.yg
 t/grammars/precedence_token_value.lg
@@ -140,6 +142,7 @@ t/results/cached_reset
 t/results/bison3
 t/results/bison_syntax
 t/results/cached_value
+t/results/cpp_names
 t/results/precedence_alias
 t/results/precedence_token_value
 t/results/default_action
@@ -211,7 +214,7 @@ examples/fault_trees/user_code/src/model/fault_tree/replication_map.h
 examples/fault_trees/user_code/src/model/fault_tree/threshold.h
 examples/fault_trees/user_code/src/model/fault_tree/threshold_map.h
 examples/fault_trees/user_code/src/model/fault_tree_textual_parser/fault_tree_textual_parser_includes.h
-examples/fault_trees/user_code/src/tests/model/nonterminal_rules/identifier_list.cc
+examples/fault_trees/user_code/src/tests/model/nonterminal_rules/identifier_list.sh
 
 # Example input code for the constrained fault tree generator
 examples/fault_trees_constrained/fault_tree.lg
@@ -236,7 +239,7 @@ examples/fault_trees_constrained/user_code/src/model/fault_tree/replication_map.
 examples/fault_trees_constrained/user_code/src/model/fault_tree/threshold.h
 examples/fault_trees_constrained/user_code/src/model/fault_tree/threshold_map.h
 examples/fault_trees_constrained/user_code/src/model/fault_tree_textual_parser/fault_tree_textual_parser_includes.h
-examples/fault_trees_constrained/user_code/src/tests/model/nonterminal_rules/identifier_list.cc
+examples/fault_trees_constrained/user_code/src/tests/model/nonterminal_rules/identifier_list.sh
 
 # Example input code for the DFT basic event models
 examples/basic_event_models/basic_event_model.lg

@@ -29,7 +29,7 @@ my($token);
 my(%TERMINALS,%OPTIONS,@PROLOGUES,$EPILOGUE);
 %}
 
-%token GENERATOR_STRING STRING CHAR EOF_OP RETURN CLASS
+%token GENERATOR_STRING STRING CHAR EOF_OP RETURN CLASS RANGE
 %token OPTION_OP OPT_PREFIX
 
 %%
@@ -125,6 +125,11 @@ pattern		:
 		|  equivalence_generator
                         {
                           $_[1];
+			}
+
+		|  RANGE
+			{
+                          $_[1][0];
 			}
 
 		|  CLASS IDENTIFIER
@@ -226,7 +231,8 @@ sub _Lexer {
 # run in double quotes, so a "#" in it makes a generator, as in [ id_# ], and
 # "\#" is a literal "#". A run that is a whole number, such as 3, -0.5 or
 # 0x1F, stays a number. The words class and return are bare values, except
-# for "class" in [ class Name ] and class Name. A quoted character such as
+# for "class" in [ class Name ] and class Name, and int and float are bare
+# values except in a range, int[1..10]. A quoted character such as
 # 'x' stays a character.
 sub _Bare_Value {
     return if $lexlevel ne 'rules' || !($in_list || $at_pattern);
@@ -238,6 +244,9 @@ sub _Bare_Value {
 
     return if $in_list && $$input =~ /\Gclass\s+[A-Za-z_]\w*\s*\]/;
     return if $at_pattern && $$input =~ /\Gclass\s+(?!return\b)[A-Za-z_]/;
+
+    # A numeric range, int[1..10] or float[0.0..1.0]
+    return if $at_pattern && $$input =~ /\G(?:int|float)\s*\[/;
 
     $$input =~ /\G([^\s"|()\[\]{}]+)/gc or return;
 
@@ -314,6 +323,26 @@ sub _Next_Token {
 
           $$input=~/\Gclass\b/gc
       and return('CLASS',[ undef, $old_lineno ]);
+
+      # A numeric range: int[1..10], int[0..100 by 5], float[0.0..1.0 by 0.1]
+      # or float[0.0..1.0]
+          $$input=~/\G(int|float)\s*\[/gc
+      and do {
+          my $kind = $1;
+          my $number = qr/[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?/;
+
+          unless ($$input=~/\G(\s*($number)\s*\.\.\s*($number)\s*(?:by\s+($number)\s*)?\])/gc)
+          {
+            _SyntaxError(2, "Malformed range. Write $kind\[start..end\] or " .
+              "$kind\[start..end by step\]", $old_lineno);
+          }
+
+          my ($text, $start, $end, $step) = ($1, $2, $3, $4);
+          $lineno += $text =~ tr/\n//;
+
+          return('RANGE',
+            [ _Range($kind, $start, $end, $step, $old_lineno), $old_lineno ]);
+      };
 
           $$input=~/\G([A-Za-z_.][-A-Za-z0-9_.]*)/gc
       and return('IDENTIFIER',[ $1, $old_lineno ]);
@@ -476,6 +505,170 @@ sub _Next_Token {
     ( $1 ,[ $1, $old_lineno ]);
 
 }
+
+# --------------------------------------------------------------------------
+
+# Splits a decimal number as written into its sign, digits and number of
+# decimal places, so that 1.25 is ('', '125', 2) and -3e2 is ('-', '300', 0)
+sub _Split_Decimal {
+    my $number = shift;
+
+    my ($sign, $whole, $fraction, $exponent) =
+      $number =~ /^([+-]?)(\d*)(?:\.(\d*))?(?:[Ee]([+-]?\d+))?$/;
+
+    $fraction = '' unless defined $fraction;
+    $exponent = 0 unless defined $exponent;
+
+    my $digits = $whole . $fraction;
+    my $decimals = length($fraction) - $exponent;
+
+    if ($decimals < 0)
+    {
+      $digits .= '0' x -$decimals;
+      $decimals = 0;
+    }
+
+    return ($sign, $digits, $decimals);
+}
+
+# --------------------------------------------------------------------------
+
+# A number as an integer count of 10^-$decimals, or undef if it is too big
+# for a double to hold exactly
+sub _Scale_Decimal {
+    my ($sign, $digits, $decimals, $scale) = @_;
+
+    $digits .= '0' x ($scale - $decimals);
+    $digits =~ s/^0+(?=\d)//;
+
+    return undef if length($digits) > 15;
+
+    return $sign eq '-' ? -$digits : $digits + 0;
+}
+
+# --------------------------------------------------------------------------
+
+# The values of a range terminal. All the arithmetic is on integers counting
+# 10^-decimals, so that values are exact: float[0.0..1.0 by 0.1] has 0.3 and
+# 1.0, not 0.30000000000000004 and 0.9999999999999999. The end is a value if
+# a whole number of steps reaches it. With no step, an int range counts by 1
+# and a float range is cut into $DEFAULT_FLOAT_INTERVALS equal steps, with
+# as many decimals as they need to differ, so that float[0..1] has every
+# hundredth from 0.00 to 1.00. The values are rounded if the steps don't
+# land on those decimals, and the first and last are exact.
+my $DEFAULT_FLOAT_INTERVALS = 100;
+
+sub _Range {
+    my ($kind, $start, $end, $step, $line) = @_;
+
+    my @parts = map { defined $_ ? [ _Split_Decimal($_) ] : undef }
+      $start, $end, $step;
+
+    my $decimals = 0;
+    foreach my $part (grep { defined } @parts)
+    {
+      $decimals = $part->[2] if $part->[2] > $decimals;
+    }
+
+    if ($kind eq 'int' && $decimals > 0)
+    {
+      _SyntaxError(1, "The values of an int range must be whole numbers", $line);
+      return undef;
+    }
+
+    my %range = (data => [], type => 'range', kind => $kind);
+
+    if ($kind eq 'float' && !defined $step)
+    {
+      my ($start_value, $end_value);
+
+      # Add decimals until the values differ
+      while (1)
+      {
+        ($start_value, $end_value) =
+          map { _Scale_Decimal(@$_, $decimals) } @parts[0,1];
+
+        last if !defined $start_value || !defined $end_value ||
+          abs($end_value - $start_value) >= $DEFAULT_FLOAT_INTERVALS ||
+          $end_value == $start_value;
+
+        $decimals++;
+      }
+
+      unless (defined $start_value && defined $end_value)
+      {
+        _SyntaxError(1, "The values of this range need more than 15 digits", $line);
+        return undef;
+      }
+
+      my @values;
+
+      if ($start_value == $end_value)
+      {
+        @values = ($start_value);
+      }
+      else
+      {
+        use integer;
+
+        my $span = $end_value - $start_value;
+        my $intervals = $DEFAULT_FLOAT_INTERVALS;
+
+        # Rounded to the nearest, halves away from 0
+        foreach my $i (0 .. $intervals)
+        {
+          my $offset = (2 * abs($span) * $i + $intervals) / (2 * $intervals);
+          push @values, $start_value + ($span < 0 ? -$offset : $offset);
+        }
+      }
+
+      @range{'decimals', 'values', 'count'} =
+        ($decimals, \@values, scalar @values);
+
+      return \%range;
+    }
+
+    my ($start_value, $end_value, $step_value) =
+      map { defined $_ ? _Scale_Decimal(@$_, $decimals) : 1 } @parts;
+
+    unless (defined $start_value && defined $end_value && defined $step_value)
+    {
+      _SyntaxError(1, "The values of this range need more than 15 digits", $line);
+      return undef;
+    }
+
+    if ($step_value == 0)
+    {
+      _SyntaxError(1, "The step of a range can't be 0", $line);
+      return undef;
+    }
+
+    if (($end_value - $start_value) * $step_value < 0)
+    {
+      _SyntaxError(1, "The step of this range goes away from its end" .
+        ($step_value > 0 ? ". Use a negative step to count down" : ''), $line);
+      return undef;
+    }
+
+    my $count;
+    {
+      use integer;
+      $count = ($end_value - $start_value) / $step_value + 1;
+    }
+
+    if ($count > 4294967295)
+    {
+      _SyntaxError(1, "This range has more than 4294967295 values", $line);
+      return undef;
+    }
+
+    @range{'decimals', 'start', 'step', 'count'} =
+      ($decimals, $start_value, $step_value, $count);
+
+    return \%range;
+}
+
+# --------------------------------------------------------------------------
 
 sub _SyntaxError {
     my($level,$message,$error_lineno)=@_;

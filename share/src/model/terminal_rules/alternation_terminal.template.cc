@@ -33,6 +33,33 @@ map<unsigned int, unsigned int> This_Terminal_Rule::counts;
 EOF
 }
 
+if (defined $range && $range->{'kind'} eq 'float')
+{
+  $OUT .= <<'EOF';
+
+// ---------------------------------------------------------------------------
+
+// A value counted in 10^-decimals, as text, so that it prints as written:
+// 0.3 and not 0.30000000000000004
+static string Decimal_String(const long long in_value,
+  const unsigned int in_decimals)
+{
+  stringstream digits;
+  digits << (in_value < 0 ? -in_value : in_value);
+
+  string text = digits.str();
+  if (in_decimals > 0)
+  {
+    if (text.size() <= in_decimals)
+      text.insert(0, in_decimals + 1 - text.size(), '0');
+    text.insert(text.size() - in_decimals, ".");
+  }
+
+  return (in_value < 0 ? "-" : "") + text;
+}
+EOF
+}
+
 if (defined $class)
 {
   $OUT .= <<EOF;
@@ -63,6 +90,65 @@ if (defined $class)
   if (!Values().Value(in_index, return_value))
     return NULL;
 EOF
+}
+elsif (defined $range)
+{
+  # The value is a whole number of 10^-decimals, which is exact. It only
+  # becomes a number of the terminal's type at the end.
+  my $count = $range->{'count'};
+  my $decimals = $range->{'decimals'};
+  my $type = defined $nonpointer_return_type ? $nonpointer_return_type : $return_type;
+  my $is_string = $return_type eq 'string' &&
+    (!defined $nonpointer_return_type || $nonpointer_return_type eq 'string');
+
+  $OUT .= "  if (in_index >= ${count}u)\n    return NULL;\n\n";
+
+  if (defined $range->{'values'})
+  {
+    $OUT .= "  static const long long values[] = {\n";
+    my @values = map { "${_}LL" } @{ $range->{'values'} };
+    while (my @line = splice(@values, 0, 6))
+    {
+      $OUT .= "    " . join(', ', @line) . (@values ? ",\n" : "\n");
+    }
+    $OUT .= "  };\n\n  const long long value = values[in_index];\n";
+  }
+  else
+  {
+    $OUT .= "  const long long value = $range->{'start'}LL +\n" .
+      "    static_cast<long long>(in_index) * $range->{'step'}LL;\n";
+  }
+
+  # Each instance asks for the values in order, so the strings of all the
+  # values before this one are already there
+  my $push = "\n  if (Tokens().size() <= in_index)\n";
+  if ($range->{'kind'} eq 'float')
+  {
+    $push .= "    Tokens().push_back(Decimal_String(value, $decimals));\n";
+  }
+  else
+  {
+    $push .= "  {\n    stringstream temp_stream;\n    temp_stream << value;\n" .
+      "    Tokens().push_back(temp_stream.str());\n  }\n";
+  }
+
+  if ($is_string)
+  {
+    $OUT .= $push . "\n  return_value = Tokens()[in_index];\n";
+  }
+  elsif ($range->{'kind'} eq 'float')
+  {
+    # Both are exact in a double, so the quotient is the double nearest the
+    # value as printed
+    $OUT .= "\n  return_value = static_cast<$type>(value / 1e$decimals);\n" .
+      $push;
+  }
+  else
+  {
+    $OUT .= "\n  return_value = static_cast<$type>(value);\n" . $push;
+  }
+
+  $OUT .= "\n  return &Tokens()[in_index];\n}\n";
 }
 elsif (defined $generator_prefix)
 {
@@ -98,7 +184,7 @@ else
   $OUT .= "    default : return NULL;\n  }\n";
 }
 
-unless (defined $generator_prefix)
+unless (defined $generator_prefix || defined $range)
 {
   # Each instance asks for the values in order, so the strings of all the
   # values before this one are already there

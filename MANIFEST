@@ -110,6 +110,8 @@ t/grammars/same_length_cycle.yg
 t/grammars/side_effects.yg
 t/grammars/skip_after_success.lg
 t/grammars/skip_after_success.yg
+t/grammars/skip_releases_claims.lg
+t/grammars/skip_releases_claims.yg
 t/grammars/skipped_unaction.yg
 t/grammars/std_names.yg
 t/grammars/unquoted_words.lg
@@ -135,6 +137,7 @@ t/results/pure
 t/results/side_effects
 t/results/side_effects_limited
 t/results/skip_after_success
+t/results/skip_releases_claims
 t/results/skipped_unaction
 t/results/std_names
 t/results/unquoted_words

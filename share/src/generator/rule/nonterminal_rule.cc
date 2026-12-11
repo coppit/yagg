@@ -259,3 +259,13 @@ void Nonterminal_Rule::Undo_Live_Actions()
        a_rule_list++)
     (*a_rule_list)->Undo_Live_Actions();
 }
+
+// ---------------------------------------------------------------------------
+
+void Nonterminal_Rule::Release_Claims()
+{
+  list<Rule_List*>::iterator a_rule_list;
+  for (a_rule_list = m_rule_lists.begin(); a_rule_list != m_rule_lists.end();
+       a_rule_list++)
+    (*a_rule_list)->Release_Claims();
+}

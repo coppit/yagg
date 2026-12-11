@@ -26,6 +26,8 @@ my %tests = (
     ['skip_after_success','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/skipped_unaction.yg" =>
     ['skipped_unaction','none'],
+  "yagg -r 4 -o $TEMPDIR/output t/grammars/skip_releases_claims.yg t/grammars/skip_releases_claims.lg" =>
+    ['skip_releases_claims','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/side_effects.yg" =>
     ['side_effects','none'],
   "yagg -r 3 -n 2 -o $TEMPDIR/output t/grammars/side_effects.yg" =>

@@ -64,6 +64,10 @@ public:
   // Undo the actions in effect in this rule's current string, latest first
   virtual void Undo_Live_Actions();
 
+  // Give up the equivalence terminal values held in this rule's current
+  // string, for a rule that will be reset before it is used again
+  virtual void Release_Claims();
+
   // Note that this rule's text may change, so that the next Render doesn't
   // reuse it from the previous output
   void Mark_Changed() const

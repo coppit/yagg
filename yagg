@@ -514,6 +514,10 @@ sub Post_Process_Grammar
     }
   }
 
+  # %define api.value.type: variant or union (a <tag> is a type), or
+  # {type}, the type of every value
+  my $value_type = $grammar->{'VALUE_TYPE'};
+
   # The <member> each symbol was given by %token, %type, %left, %right or
   # %nonassoc, as the parser found them
   {
@@ -531,6 +535,12 @@ sub Post_Process_Grammar
       {
         $return_types{$symbol} = 'int';
       }
+      # With %define api.value.type variant or union, a <tag> is a type
+      elsif (defined $value_type &&
+        ($value_type eq 'variant' || $value_type eq 'union'))
+      {
+        $return_types{$symbol} = $member;
+      }
       else
       {
         warn "Couldn't compute return type for $symbol. Setting to undef...\n";
@@ -541,11 +551,17 @@ sub Post_Process_Grammar
     $grammar->{'RETURN_TYPES'} = \%return_types;
     delete $grammar->{'TYPES'};
     delete $grammar->{'UNION'};
+    delete $grammar->{'VALUE_TYPE'};
   }
+
+  # With %define api.value.type {type}, every nonterminal has that type
+  my $default_type;
+  $default_type = $1
+    if defined $value_type && $value_type =~ /^\{\s*(.*?)\s*\}$/s;
 
   foreach my $nonterminal (@{$grammar->{'NONTERMINALS'}})
   {
-    ${$grammar->{'RETURN_TYPES'}}{$nonterminal} = undef
+    ${$grammar->{'RETURN_TYPES'}}{$nonterminal} = $default_type
       unless exists ${$grammar->{'RETURN_TYPES'}}{$nonterminal};
   }
 
@@ -2335,31 +2351,27 @@ sub Generate_Utility_Files
 
   my ($head,$tail);
 
-  if ($file_type eq 'nonterminal')
-  {
-    $head = $grammar->{'HEAD'}[0][0] ;
-  }
-  else
-  {
-    $head = $terminal_data->{'HEAD'}[0][0] ;
-  }
+  # Every %{ %} and %code block, in order, each with its own #line
+  my $blocks = $file_type eq 'nonterminal' ? $grammar->{'HEAD'} :
+    $terminal_data->{'HEAD'};
 
-  if(defined $head)
+  $head = '';
+
+  foreach my $block (@{ $blocks || [] })
   {
+    my ($code, $line_number) = @$block;
+
     unless ($opts{'X'})
     {
       $filename = getcwd . "/$filename" unless $filename =~ m!^/!;
-      my $line_number = $grammar->{'HEAD'}[0][1];
 
-      $head =<<"EOF";
+      $code =<<"EOF";
 #line $line_number "$filename"
-$head
+$code
 EOF
     }
-  }
-  else
-  {
-    $head = '';
+
+    $head .= $code;
   }
 
   my $tail_line_number;
@@ -2941,8 +2953,9 @@ L<yagg::Tutorial> for more discussion.
 
 =head2 Language Grammar File
 
-The language grammar file syntax is based on that of YACC.
-B<yagg> should be able to process your F<.y> file unchanged.
+The language grammar file syntax is that of Bison and YACC (see
+L<"Bison Syntax">). B<yagg> should be able to process your F<.y> file
+unchanged.
 (Please report a bug if it can not.) To make the generator faster, you can
 then mark actions that have no side effects with C<%pure>, and add "unaction"
 blocks to reverse the side effects of the others (described in more detail
@@ -3095,6 +3108,66 @@ generated strings:
     if (!m_error_occurred) // <--- Only decrement for valid strings
       global_count -= $2;
   };
+
+=head2 Bison Syntax
+
+B<yagg> reads the grammar file syntax of Bison 3.8, and of POSIX yacc. Bison
+declarations that only change the parser bison writes are read and ignored,
+with a warning the first time each is used: C<%debug>, C<%locations>,
+C<%glr-parser>, C<%header>, C<%require>, C<%skeleton>, C<%language>,
+C<%destructor>, C<%printer>, C<%param> and the like. C<%define> is ignored
+without a warning, except for C<api.value.type> (below). Precedence and
+associativity (C<%left>, C<%right>, C<%nonassoc>, C<%precedence>, C<%prec>)
+and GLR directives in rules (C<%dprec>, C<%merge>) are read but not used.
+
+The rest means the same as in bison:
+
+=over
+
+=item *
+
+C<%{ ... %}> and C<%code { ... }> blocks (with any qualifier, such as
+C<requires>) are all included in the generated code, in order, except that
+C<%code top> blocks come first.
+
+=item *
+
+C<%token>, C<%nterm>, C<%type> and the precedence declarations give symbols
+types with C<< <type> >>. With C<%union>, a type names one of its members.
+With C<%define api.value.type variant> (or C<union>), the type is a C++ type,
+such as C<< <std::string> >>. With C<%define api.value.type {type}>,
+nonterminals without a type of their own have that one.
+
+=item *
+
+Named references: C<exp[result] : exp[left] '+' term { $result = $left +
+$term; } ;>. A symbol's own name can be used when it appears only once in
+the rule, and C<$[name]> works for names with dots or dashes.
+
+=item *
+
+C<%empty> marks an empty rule.
+
+=item *
+
+A semantic predicate C<%?{ expression }> in a rule drops the string being
+generated when the expression is false, as if the rule's action had called
+C<yyerror()>.
+
+=item *
+
+Symbol names can have dots and dashes, such as C<string.opt>, which C++ names
+can't. The generated code changes C<.> to C<_dot_> and C<-> to C<_dash_>, so
+C<string.opt> becomes C<string_dot_opt>. That's the name to give
+F<generate> to start from that nonterminal. The terminal generator file
+can use the original names.
+
+=item *
+
+With several start symbols (C<%start a b>), strings are generated for the
+first. F<generate> can be given another.
+
+=back
 
 =head2 Terminal Generator File
 
@@ -3292,19 +3365,13 @@ it generates the same string more than once, and strings that a parser
 generated by Bison from the same grammar rejects, such as C<a == b == c> when
 C<==> is C<%nonassoc>.
 
-=item Bison 2 and 3 syntax is only partly supported
-
-The grammar parser follows Bison 1.x and POSIX yacc, plus some later
-additions such as declarations in the rules section. Newer syntax such as
-C<%empty>, C<%define>, C<%code> and named references isn't accepted yet. See
-L<https://github.com/coppit/yagg/issues/41>.
-
 =item Mid-rule actions can't use values
 
 A mid-rule action (C<a : b { ... } c ;>) can have side effects, but can't use
-C<$$> or C<$n>. See L<https://github.com/coppit/yagg/issues/42>. Note that two
-action blocks in a row are an action and an unaction block in yagg, while to
-bison they are a mid-rule action and an action.
+C<$$> or C<$n>, and can't have a type (C<< <type>{ ... } >>). See
+L<https://github.com/coppit/yagg/issues/42>. Note that two action blocks in a
+row are an action and an unaction block in yagg, while to bison they are a
+mid-rule action and an action.
 
 =item C<%{ ... %}> and code block parsing is error-prone
 

@@ -337,7 +337,8 @@ sub _ReduceGrammar {
                    TAIL => $values->{TAIL},
                    EXPECT => $values->{EXPECT},
                    TYPES => $values->{TYPES},
-                   UNION => $values->{UNION} };
+                   UNION => $values->{UNION},
+                   VALUE_TYPE => $values->{VALUE_TYPE} };
     my($rules,$nterm,$term) =  @$values {'RULES', 'NTERM', 'TERM'};
 
     ($ufrules,$ufnterm) = _UsefulRules($rules,$nterm);

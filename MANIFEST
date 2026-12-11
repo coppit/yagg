@@ -86,6 +86,8 @@ t/parse.t
 
 # Test input files
 t/grammars/ambiguous.yg
+t/grammars/bison3.lg
+t/grammars/bison3.yg
 t/grammars/bison_syntax.lg
 t/grammars/bison_syntax.yg
 t/grammars/cached_reset.yg
@@ -113,6 +115,7 @@ t/grammars/unquoted_words.yg
 
 # Test output files
 t/results/cached_reset
+t/results/bison3
 t/results/bison_syntax
 t/results/cached_value
 t/results/default_action

@@ -7,6 +7,8 @@
 #include "model/utility/terminal_utility.h"
 [[[
 $OUT .= "\n#include <map>\n" if $equivalence;
+$OUT .= "#include \"model/utility/nonterminal_utility.h\"\n"
+  if defined $class && $class_in_grammar_file;
 chomp $OUT;
 '';
 ]]]

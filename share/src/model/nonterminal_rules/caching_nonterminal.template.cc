@@ -10,7 +10,9 @@
   my %rules;
   foreach my $production (@productions)
   {
-    foreach my $rule (@{$production->{'rules'}})
+    # A mid-rule action reads the symbols before it in the enclosing rule
+    foreach my $rule (@{$production->{'rules'}},
+                      @{$production->{'previous symbols'} || []})
     {
       $rules{$rule} = 1;
     }

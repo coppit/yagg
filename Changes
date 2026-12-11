@@ -27,6 +27,8 @@ Revision history for yagg
   - Fix %{ %} blocks with a declaration right after a comment (defined in
     every file, so linking failed) or a class with member functions (cut at
     its first ";", so it didn't compile).
+  - Alternations and equivalence classes in the .lg file accept plain words
+    without quotes: ( red | green ) and [ x | y ]. (GitHub #32)
   - When bison is installed, yagg runs it on the grammar's rules, without
     precedence (which yagg ignores), and warns about conflicts, which hint
     that the generator will print some strings more than once. With bison

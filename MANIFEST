@@ -103,6 +103,8 @@ t/grammars/skip_after_success.lg
 t/grammars/skip_after_success.yg
 t/grammars/skipped_unaction.yg
 t/grammars/std_names.yg
+t/grammars/unquoted_words.lg
+t/grammars/unquoted_words.yg
 
 
 # Test output files
@@ -122,6 +124,7 @@ t/results/side_effects_limited
 t/results/skip_after_success
 t/results/skipped_unaction
 t/results/std_names
+t/results/unquoted_words
 
 # Example input code for an example in the tutorial
 examples/ab/ab.yg

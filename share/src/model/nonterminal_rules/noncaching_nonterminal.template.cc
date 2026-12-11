@@ -45,8 +45,13 @@ class yagg_${nonterminal}::match_$i : public Rule_List
   friend class yagg_${nonterminal};
 EOF
 
+    # A production that passes on $1 as its value (the default $$ = $1)
+    # has no $$ of its own
+    my $has_dollar_dollar = defined $return_type &&
+      !defined $productions[$i-1]{'default value'};
+
     $OUT .= "\n  $return_type dollar_dollar;\n"
-      if defined $return_type;
+      if $has_dollar_dollar;
 
     # -----------------------------------------------------------
     # Constructor
@@ -58,7 +63,7 @@ EOF
 EOF
 
     $OUT .= "    dollar_dollar = new $nonpointer_return_type;\n\n"
-      if defined $nonpointer_return_type;
+      if defined $nonpointer_return_type && $has_dollar_dollar;
 
     foreach my $rule (@{$productions[$i-1]{'rules'}})
     {
@@ -72,7 +77,7 @@ EOF
     # -----------------------------------------------------------
     # Destructor
 
-    if (defined $nonpointer_return_type)
+    if (defined $nonpointer_return_type && $has_dollar_dollar)
     {
       $OUT .=<<EOF;
 

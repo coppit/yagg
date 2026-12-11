@@ -1,6 +1,9 @@
 Revision history for yagg
 
 1.4301  Not Released
+  - A production without an action whose value is its first symbol's (the
+    default $$ = $1) no longer declares an unused $$, which clang warns
+    about (-Wunused-private-field) and which broke the tests on macOS.
   - Rules and tokens can have any name, such as and, not, class, string,
     list, size_t, printf, EOF, NULL or Rule. Each one's C++ class is now
     its name with a yagg_ prefix (yagg_expr for expr), so it can't clash

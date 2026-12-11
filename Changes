@@ -8,7 +8,9 @@ Revision history for yagg
     These class names are internal to the generator; use "generate <rule>
     <length>" to generate a rule's strings. File names are unchanged. The
     fault_trees examples' identifier_list tests now run the generator
-    instead of using the class.
+    instead of using the class. A replacement src/progs/generate.cc given
+    with -u must use the prefixed name for its start rule, as
+    logical_expressions_constrained now does (yagg_wfe_nonterminal).
   - Honor precedence given through a token's alias, as in %left "+" with
     %token PLUS "+", in either order. yagg used to ignore it, so it
     printed strings such as n + n + n twice. Also, a precedence

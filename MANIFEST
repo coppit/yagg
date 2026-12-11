@@ -97,6 +97,8 @@ t/grammars/cached_reset.yg
 t/grammars/cached_value.yg
 t/grammars/cpp_names.lg
 t/grammars/cpp_names.yg
+t/grammars/parser_choices.lg
+t/grammars/parser_choices.yg
 t/grammars/precedence_alias.lg
 t/grammars/precedence_alias.yg
 t/grammars/precedence_token_value.lg

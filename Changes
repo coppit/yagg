@@ -1,6 +1,20 @@
 Revision history for yagg
 
 1.4301  Not Released
+  - Generate exactly the parse trees that bison's parser builds. yagg
+    used to apply precedence only to the operator productions of one
+    nonterminal, so jq, PHP and PostgreSQL got strings twice and strings
+    that bison rejects, from %prec on productions without an operator
+    (FIELD %prec NONOPT, relation_expr %prec UMINUS), yield vs. yield
+    expr, and prefix operators across nonterminals. Conflicts that the
+    precedence declarations don't resolve now follow bison's defaults too,
+    a shift or the earlier rule, so an ambiguous grammar such as C's
+    dangling else gives each string once, as bison parses it. yagg builds
+    the parser's tables with Parse::Yapp and makes copies of nonterminals
+    for the parser states and tokens that change the trees, named like
+    expr_parse_1 (formerly expr_prec_1). A grammar without conflicts is
+    unchanged. Checked against bison on jq, awk and PHP to length 5 and
+    PostgreSQL to length 4. New test grammar t/grammars/parser_choices.
   - Faster generation for grammars with mutually recursive rules. The
     shortest length of each production, which the generator uses to skip
     productions that can't fit, was computed wrongly for recursive rules:

@@ -15,7 +15,7 @@ using namespace std;
 
 %%
 initializer_list :
-    pointer reference { if ($2 == NULL) yyerror("no value"); } %pure
+    pointer reference { if ($2 == NULL) yyerror("no value"); YAGG_PURE; }
   | pointer
   ;
 pointer : 'a' | 'b' pointer ;

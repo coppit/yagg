@@ -16,8 +16,8 @@ using namespace std;
 
 %%
 top : exp exp phrase
-      { if ($1 + $2 != 3 || *$3 != "ab") yyerror("wrong value"); } %pure ;
+      { if ($1 + $2 != 3 || *$3 != "ab") yyerror("wrong value"); YAGG_PURE; } ;
 exp : term ;
-term : 'x' { $$ = 1; } %pure | 'y' { $$ = 2; } %pure ;
+term : 'x' { $$ = 1; YAGG_PURE; } | 'y' { $$ = 2; YAGG_PURE; } ;
 phrase : word ;
-word : 'a' { *$$ = "ab"; } %pure | 'b' { *$$ = "b"; } %pure ;
+word : 'a' { *$$ = "ab"; YAGG_PURE; } | 'b' { *$$ = "b"; YAGG_PURE; } ;

@@ -24,7 +24,6 @@ use Test::More;
 use lib 't';
 use Test::Utils;
 use File::Spec::Functions qw( :ALL );
-use File::Path qw( rmtree );
 
 # yagg needs rsync only for a remote output directory
 local $ENV{'YAGG_RSYNC'} = '';
@@ -94,8 +93,15 @@ foreach my $length (sort keys %low_counts)
   }
 }
 
-my $choices = Build('t/grammars/parser_choices.yg', 'choices',
-  't/grammars/parser_choices.lg');
+# Bison's search for counterexamples to this grammar's conflicts reaches its
+# time limit, six seconds, for several of them, so leave out the ambiguity
+# check, which t/generate.t tests
+my $choices;
+{
+  local $ENV{'YAGG_BISON'} = '';
+  $choices = Build('t/grammars/parser_choices.yg', 'choices',
+    't/grammars/parser_choices.lg');
+}
 
 foreach my $length (sort keys %choices_counts)
 {
@@ -154,10 +160,9 @@ sub Build
   my ($grammar, $name, $terminals) = @_;
   $terminals = 't/grammars/precedence.lg' unless defined $terminals;
 
-  my $output_dir = catdir($TEMPDIR, $name);
-  rmtree($output_dir);
+  my $output_dir = Output_Dir($name);
 
-  my $command = Yagg_Command() . ' -M -j' . Make_Jobs() .
+  my $command = Yagg_Command() . ' ' . Make_Option() .
     " -m -o $output_dir $grammar $terminals";
 
   print "Running test:\n  $command\n";

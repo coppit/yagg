@@ -13,7 +13,6 @@ use Test::More;
 use lib 't';
 use Test::Utils;
 use File::Spec::Functions qw( :ALL );
-use File::Path qw( rmtree );
 
 # yagg needs rsync only for a remote output directory
 local $ENV{'YAGG_RSYNC'} = '';
@@ -70,13 +69,9 @@ sub Generate
 {
   my ($grammar, $length, $flags) = @_;
 
-  my $output_dir = catdir($TEMPDIR, 'output');
+  my $output_dir = Output_Dir('output');
 
-  # Start with an empty output directory, so that make can't keep objects
-  # built for the other run
-  rmtree($output_dir);
-
-  my $command = Yagg_Command() . ' -M -j' . Make_Jobs() .
+  my $command = Yagg_Command() . ' ' . Make_Option() .
     " $flags -r $length -o $output_dir $grammar";
 
   print "Running test:\n  $command\n";

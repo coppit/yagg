@@ -7,9 +7,12 @@ use warnings;
 
 use Exporter 'import';
 use File::Temp ();
+use File::Path ();
+use File::Spec::Functions qw( catdir );
 use Test::More;
 
-our @EXPORT = qw( Do_Diff read_text Yagg_Command Make_Jobs $TEMPDIR );
+our @EXPORT = qw( Do_Diff read_text Yagg_Command Make_Jobs Make_Option
+  Output_Dir $TEMPDIR );
 
 our $TEMPDIR = File::Temp::tempdir(CLEANUP => 1);
 
@@ -84,6 +87,56 @@ sub Make_Jobs
   $make_jobs = defined $cpus && $cpus =~ /^\s*([1-9]\d*)\s*$/ ? $1 : 1;
 
   return $make_jobs;
+}
+
+# ---------------------------------------------------------------------------
+
+# yagg's -M option for the tests: build with all the CPUs, and without
+# optimizing, which compiles about a third faster. -Wall and -pedantic stay,
+# since the tests check that the build prints no warnings. Any arguments are
+# more arguments for make, such as YAGG_GMP=no.
+sub Make_Option
+{
+  my @arguments = @_;
+
+  my $make_arguments = join ' ', '-j' . Make_Jobs(),
+    'CFLAGS="-Wall -pedantic -O0"', @arguments;
+
+  return "-M '$make_arguments'";
+}
+
+# ---------------------------------------------------------------------------
+
+# A new output directory for yagg, named $name in $TEMPDIR. It starts as a
+# copy of the last one made with the same make arguments, with their
+# timestamps, so that make reuses the objects of the generator's library,
+# which is the same for every grammar, and compiles only the code for the
+# new grammar. yagg copies in what changed and removes the rest. Asking for
+# the last directory again keeps it as it is.
+my %last_output_dir;
+
+sub Output_Dir
+{
+  my $name = shift;
+  my $make_arguments = shift;
+  $make_arguments = '' unless defined $make_arguments;
+
+  my $dir = catdir($TEMPDIR, $name);
+  my $last = $last_output_dir{$make_arguments};
+
+  return $dir if defined $last && $last eq $dir;
+
+  File::Path::rmtree($dir);
+
+  if (defined $last && -d $last)
+  {
+    system('cp', '-pR', $last, $dir) == 0
+      or die "Couldn't copy $last to $dir\n";
+  }
+
+  $last_output_dir{$make_arguments} = $dir;
+
+  return $dir;
 }
 
 # ---------------------------------------------------------------------------

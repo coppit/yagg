@@ -16,7 +16,6 @@ use Test::More;
 use lib 't';
 use Test::Utils;
 use File::Spec::Functions qw( :ALL );
-use File::Path qw( rmtree );
 
 # yagg needs rsync only for a remote output directory
 local $ENV{'YAGG_RSYNC'} = '';
@@ -180,12 +179,14 @@ sub Build
   my $make_arguments = shift;
   $make_arguments = defined $make_arguments ? " $make_arguments" : '';
 
-  # Start with an empty output directory, so that make can't keep objects
-  # built for another grammar
-  rmtree($output_dir);
+  # Reuse the library built for another grammar, but not one built with
+  # other make arguments, since make doesn't know they changed
+  (my $name = "output$make_arguments") =~ s/\W+/_/g;
+  $output_dir = Output_Dir($name, $make_arguments);
+  $generate = catfile($output_dir, 'progs', 'generate');
 
-  my $command = Yagg_Command() . " -M '-j" . Make_Jobs() .
-    "$make_arguments' -m -o $output_dir $grammar";
+  my $command = Yagg_Command() . ' ' . Make_Option($make_arguments) .
+    " -m -o $output_dir $grammar";
 
   print "Running test:\n  $command\n";
 

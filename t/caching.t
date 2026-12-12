@@ -76,7 +76,8 @@ sub Generate
   # built for the other run
   rmtree($output_dir);
 
-  my $command = Yagg_Command() . " $flags -r $length -o $output_dir $grammar";
+  my $command = Yagg_Command() . ' -M -j' . Make_Jobs() .
+    " $flags -r $length -o $output_dir $grammar";
 
   print "Running test:\n  $command\n";
 

@@ -131,7 +131,7 @@ sub Build
   my $output_dir = catdir($TEMPDIR, $name);
   rmtree($output_dir);
 
-  my $command = Yagg_Command() .
+  my $command = Yagg_Command() . ' -M -j' . Make_Jobs() .
     " -m -o $output_dir $grammar $terminals";
 
   print "Running test:\n  $command\n";

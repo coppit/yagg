@@ -128,7 +128,7 @@ sub TestIt
   my $testname = [splitdir($0)]->[-1];
   $testname =~ s#\.t##;
 
-  my $yagg = Yagg_Command();
+  my $yagg = Yagg_Command() . ' -M -j' . Make_Jobs();
   $test =~ s#\byagg\s#$yagg #g;
 
   my $test_stdout = catfile($TEMPDIR,"${testname}_$stdout_file.stdout");

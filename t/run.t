@@ -7,7 +7,6 @@ use Test::More;
 use lib 't';
 use Test::Utils;
 use File::Spec::Functions qw( :ALL );
-use File::Path qw( rmtree );
 
 my %tests = (
   "yagg -r 2 -o $TEMPDIR/output t/grammars/infinite_loop.yg" =>
@@ -109,11 +108,9 @@ foreach my $test (sort keys %tests)
   {
     skip("$skip{$test}",2) if exists $skip{$test};
 
-    # Start each test with an empty output directory. Otherwise make can
-    # keep objects built for the previous grammar when they share a
-    # timestamp second with the newly copied sources.
-    rmtree(catdir($TEMPDIR,'output'));
-
+    # Every test reuses the same output directory, so that make compiles
+    # the generator's library, which is the same for every grammar, only
+    # once. This also tests that yagg replaces an earlier grammar's code.
     TestIt($test, $tests{$test}, $expected_errors{$test});
   }
 }
@@ -129,7 +126,7 @@ sub TestIt
   my $testname = [splitdir($0)]->[-1];
   $testname =~ s#\.t##;
 
-  my $yagg = Yagg_Command() . ' -M -j' . Make_Jobs();
+  my $yagg = Yagg_Command() . ' ' . Make_Option();
   $test =~ s#\byagg\s#$yagg #g;
 
   my $test_stdout = catfile($TEMPDIR,"${testname}_$stdout_file.stdout");

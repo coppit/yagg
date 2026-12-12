@@ -31,7 +31,7 @@ Checklist for a release:
 - Clean and test:
   make realclean
   perl Makefile.PL
-  make test
+  make test      # HARNESS_OPTIONS=j4 make test runs 4 test files at once
   prove -lr xt   # Author tests: POD, Perl::Critic, Changes
   make distcheck # Update MANIFEST and MANIFEST.SKIP if necessary.
   make disttest

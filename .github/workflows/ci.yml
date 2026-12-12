@@ -81,6 +81,10 @@ jobs:
           cpanm --notest Parse::Yapp File::ShareDir::Install
           cpanm --notest --with-recommends --installdeps .
       - name: Build and test
+        # Run several test files at once. Each spends much of its time
+        # starting yagg and linking, which leaves CPUs idle.
+        env:
+          HARNESS_OPTIONS: j4
         run: |
           perl Makefile.PL
           make

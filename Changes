@@ -2,10 +2,12 @@ Revision history for yagg
 
 2.0000 Not Released
   - The random sampler (-n, -R) skips the lengths a rule can't have when it
-    counts, and no longer copies its tables while counting. Grammars with
-    equivalence terminals, such as id_#, sample 2.5 to 3 times faster: one
-    random string of length 29 of the C grammar in xt/bison_grammars took
-    55 s, now 23 s. The strings for a seed are the same.
+    counts, and counts the trees of grammars with equivalence terminals,
+    such as id_#, by how many instances of each they have, then the ways to
+    give those instances values, instead of once for every number of values
+    already in use. One random string of length 29 of the C grammar in
+    xt/bison_grammars took 55 s, now 0.5 s. A seed gives different strings
+    than before for such grammars.
   - Incompatible change: -n, in yagg and in the generator, prints that many
     strings of the length chosen uniformly at random, instead of the first
     ones the search finds: generate -n 10 30 prints 10 random strings of

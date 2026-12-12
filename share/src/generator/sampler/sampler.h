@@ -75,34 +75,48 @@ public:
   static const char* const s_unsupported;
 
 private:
-  // How many values of each equivalence terminal earlier instances use, by
-  // the terminal's number in s_classes. A derivation's count depends on it
-  // where an equivalence terminal is below: an instance can reuse any of
-  // those values, or take the next one. Strings that only rename values are
-  // one string, so this counts the strings the generator prints.
-  typedef vector<unsigned int> State;
-  // The number of derivations for each state they leave behind
-  typedef map<State, Sample_Count> Counts_By_State;
+  // How many instances of each equivalence terminal a tree has, by the
+  // terminal's number in s_classes, with no trailing zeros. A tree with k
+  // instances of a terminal gives one string for each way of giving them
+  // values up to renaming (Completions), whatever the trees around it, so
+  // trees are counted by their occurrences alone. This counts the strings
+  // the generator prints, since strings that only rename values are one.
+  typedef vector<unsigned int> Occurrences;
+  typedef map<Occurrences, Sample_Count> Counts_By_Occurrences;
+
+  static Occurrences Plus(const Occurrences &a, const Occurrences &b);
+  // a - b, or false if b has more of some class
+  static bool Minus(const Occurrences &a, const Occurrences &b,
+    Occurrences &out_difference);
 
   // Find the equivalence terminals below the symbol, and which symbols have
   // one below them
   static void Prepare(const Forest_Symbol &in_symbol);
   static bool Has_Equivalence(const Forest_Symbol &in_symbol);
 
-  // The derivations of the symbol at the length after in_state, by the state
-  // they leave
-  static const Counts_By_State& Count(const Forest_Symbol &in_symbol,
-    const unsigned int in_length, const State &in_state);
-  static const Counts_By_State& Suffix(
+  // The trees of the symbol at the length, by their occurrences
+  static const Counts_By_Occurrences& Count_Trees(
+    const Forest_Symbol &in_symbol, const unsigned int in_length);
+  static const Counts_By_Occurrences& Suffix_Trees(
     const Forest_Symbol::Production &in_production,
-    const unsigned int in_index, const unsigned int in_length,
-    const State &in_state);
+    const unsigned int in_index, const unsigned int in_length);
 
-  // The derivation numbered in_index among those of the symbol at the length
-  // that go from in_state to in_end_state
+  // The ways to give values to in_remaining more instances of the terminal,
+  // when earlier ones use in_used values: each reuses one of them or takes
+  // the next one, if the terminal has it
+  static Sample_Count Completions(const Forest_Symbol &in_terminal,
+    const unsigned int in_remaining, const unsigned int in_used);
+  // The product of Completions(terminal, k, 0) over the classes
+  static Sample_Count Value_Choices(const Occurrences &in_occurrences);
+
+  // The tree numbered in_index among those of the symbol at the length with
+  // the occurrences. Equivalence terminals get their tokens afterward.
   static void Unrank_Into(Sample_Node &out_node,
     const Forest_Symbol &in_symbol, const unsigned int in_length,
-    const State &in_state, const State &in_end_state, Sample_Count in_index);
+    const Occurrences &in_occurrences, Sample_Count in_index);
+  // The equivalence terminals of a tree, per class, in string order
+  static void Collect_Occurrences(Sample_Node *in_node,
+    vector< vector<Sample_Node*> > &io_occurrences);
 
   static Sample_Count Plain_Count(const Forest_Symbol &in_symbol,
     const unsigned int in_length);
@@ -114,15 +128,20 @@ private:
     const unsigned int in_index, const unsigned int in_child_length,
     const unsigned int in_length);
 
-  // Each equivalence terminal's number in a State
+  // Each equivalence terminal's number in Occurrences, and the terminal
+  // with each number
   static map<const Forest_Symbol*, unsigned int> s_classes;
+  static vector<const Forest_Symbol*> s_class_terminals;
   // Whether each symbol seen has an equivalence terminal below it
   static map<const Forest_Symbol*, bool> s_has_equivalence;
   static map<const Forest_Symbol*,
-    map< pair<unsigned int, State>, Counts_By_State > > s_state_counts;
+    map<unsigned int, Counts_By_Occurrences> > s_tree_counts;
   static map<const Forest_Symbol::Production*,
-    map< pair< pair<unsigned int, unsigned int>, State>, Counts_By_State > >
-    s_state_suffixes;
+    map< pair<unsigned int, unsigned int>, Counts_By_Occurrences > >
+    s_tree_suffixes;
+  // Per terminal, Completions by remaining and used, kept like s_counts
+  static map<const Forest_Symbol*, vector< vector<Sample_Count> > >
+    s_completions;
 
   // The number of derivations of the rules of the production from in_index
   // on, when they have in_length in total. It doesn't depend on the length of
@@ -131,7 +150,7 @@ private:
     const unsigned int in_index, const unsigned int in_length);
 
   // Plain_Count and Plain_Unrank_Into are for symbols with no equivalence
-  // terminal below them, whose counts don't depend on the state
+  // terminal below them
   static void Plain_Unrank_Into(Sample_Node &out_node,
     const Forest_Symbol &in_symbol, const unsigned int in_length,
     Sample_Count in_index);

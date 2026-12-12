@@ -20,6 +20,9 @@ Revision history for yagg
   - YYABORT in an action drops the string, as YYERROR does, since it too
     makes bison's parser fail. So does bison's YYNOMEM. YYACCEPT skips the
     rest of the action and keeps the string.
+  - The tests build the generated code with make -j, one job per CPU,
+    which cut the time "make test" takes from about 10 minutes to 4 on a
+    4-CPU machine.
   - CFLAGS or LDFLAGS on make's command line, as in yagg -M "CFLAGS=-O0",
     replaced the -I and -L directories that the generated GNUmakefile adds
     to them, so the build failed. They now keep those directories.

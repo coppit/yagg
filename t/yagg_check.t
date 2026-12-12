@@ -19,6 +19,7 @@ plan tests => 9;
 local $ENV{'YAGG_RSYNC'} = '';
 
 (my $command = Yagg_Command()) =~ s/yagg$/yagg_check/;
+$command .= ' -j' . Make_Jobs();
 
 sub Run_Check
 {

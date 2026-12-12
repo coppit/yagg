@@ -68,6 +68,8 @@ EOF
   {
 EOF
 
+    $OUT .= "    m_production_number = " . ($i-1) . ";\n";
+
     $OUT .= "    dollar_dollar = new $nonpointer_return_type;\n\n"
       if defined $nonpointer_return_type && $has_dollar_dollar;
 
@@ -167,6 +169,7 @@ yagg_[[[$nonterminal]]]::yagg_[[[$nonterminal]]]() : Nonterminal_Rule()
     $OUT .= "  m_$i = NULL;\n";
   }
 ]]]
+  m_sample_first = true;
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
   m_first_string = true;
   m_exhausted = false;
@@ -269,6 +272,14 @@ EOF
 
 void yagg_[[[$nonterminal]]]::Reset_String()
 {
+  // When sampling, the string is the chosen derivation, written out from it
+  if (m_sample != NULL)
+  {
+    Rule::Reset_String();
+    m_sample_first = true;
+    return;
+  }
+
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
 #ifdef SHORT_RULE_TRACE
   cerr << "RESET: " << Utility::indent << "Nonterminal: " <<
@@ -297,6 +308,20 @@ void yagg_[[[$nonterminal]]]::Reset_String()
 
 const bool yagg_[[[$nonterminal]]]::Check_For_String()
 {
+  if (m_sample != NULL)
+  {
+    if (!Rule::Check_For_String())
+      return false;
+
+    Mark_Changed();
+
+    if (!m_sample_first)
+      return false;
+
+    m_sample_first = false;
+    return true;
+  }
+
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
   if (!Rule::Check_For_String() || m_exhausted)
     return false;
@@ -328,6 +353,12 @@ const bool yagg_[[[$nonterminal]]]::Check_For_String()
 
 void yagg_[[[$nonterminal]]]::Append_Tokens(string &out_string) const
 {
+  if (m_sample != NULL)
+  {
+    Sampler::Append_Tokens(m_sample, out_string);
+    return;
+  }
+
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
   // While rendering, keep the start that hasn't changed since last time
   if (m_cursor.Unchanged_Bytes() > 0 &&

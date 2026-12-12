@@ -1,5 +1,6 @@
 #include "generator/rule/rule.h"
 #include "generator/utility/utility.h"
+#include "generator/sampler/sampler.h"
 
 // ---------------------------------------------------------------------------
 
@@ -23,6 +24,8 @@ Rule::Rule()
   m_needs_reset = true;
   m_accessed = false;
   m_is_terminal = false;
+  m_sample = NULL;
+  m_sample_given = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -39,6 +42,7 @@ void Rule::Initialize(const unsigned int in_allowed_length, const Rule *in_previ
   m_previous_rule = in_previous_rule;
   m_needs_reset = true;
   m_accessed = false;
+  m_sample_given = false;
 
   Mark_Changed();
 }
@@ -161,6 +165,29 @@ void Rule::Reset_String()
   m_is_valid = true;
   m_needs_reset = false;
   m_accessed = false;
+  m_sample_given = false;
+}
+
+// ---------------------------------------------------------------------------
+
+const bool Rule::Check_For_Sampled_Terminal_String()
+{
+  if (Needs_Reset())
+    this->Reset_String();
+
+  if (m_sample_given)
+    return false;
+
+  // A terminal's strings don't depend on where it is (the sampler refuses
+  // equivalence terminals), so its strings come in the order that the
+  // sampler numbered them
+  for (unsigned int i = 0; i <= m_sample->token; i++)
+    if (!Check_For_String())
+      return false;
+
+  m_sample_given = true;
+
+  return true;
 }
 
 // ---------------------------------------------------------------------------

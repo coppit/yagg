@@ -27,6 +27,8 @@ share/src/generator/rule/terminal_rule.h
 share/src/generator/rule/terminal_values.h
 share/src/generator/rule_list/rule_list.cc
 share/src/generator/rule_list/rule_list.h
+share/src/generator/sampler/sampler.cc
+share/src/generator/sampler/sampler.h
 share/src/generator/shared/searchable_list
 share/src/generator/utility/to_string.h
 share/src/generator/utility/utility.cc
@@ -83,6 +85,7 @@ t/caching.t
 t/compile.t
 t/generate.t
 t/run.t
+t/sample.t
 t/parse.t
 t/ranges.t
 t/precedence.t

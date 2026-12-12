@@ -11,6 +11,9 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include "generator/checkpoint/checkpoint.h"
+#include "generator/sampler/sampler.h"
+#include <random>
+#include <ctime>
 [[[
 foreach my $rule (@{$grammar->{'NONTERMINALS'}})
 {
@@ -28,6 +31,7 @@ using namespace std;
 
 string chosen_rule;
 map<string, Rule*> name_to_rule;
+map<string, const Forest_Symbol*> name_to_symbol;
 
 // ---------------------------------------------------------------------------
 
@@ -125,29 +129,130 @@ void Generate(Rule *in_root, unsigned int in_length,
 
 // ---------------------------------------------------------------------------
 
+// Print in_count strings of the length chosen uniformly at random from all of
+// them, or all of them if there are fewer. See generator/sampler/sampler.h.
+// Returns the exit status.
+
+int Sample(const string &in_name, unsigned int in_length,
+           unsigned long in_count, unsigned long long in_seed)
+{
+  if (Sampler::s_unsupported != NULL)
+  {
+    cerr << "generate -s can't sample this grammar: " <<
+      Sampler::s_unsupported << endl;
+    return 1;
+  }
+
+  const Forest_Symbol &symbol = *name_to_symbol[in_name];
+  Rule *root = name_to_rule[in_name];
+
+  const Sample_Count total = Sampler::Count(symbol, in_length);
+  if (Sampler::Overflowed())
+  {
+    cerr << "generate -s can't sample this grammar at length " << in_length <<
+      ": it has more than 2^128 derivations" << endl;
+    return 1;
+  }
+
+  cerr << "Sampling " << in_count << " strings from " << To_String(total) <<
+    " derivations, seed " << in_seed << endl;
+
+  cout << "Sampling strings..." << endl;
+
+  Rule::Set_Requested_Length(in_length);
+
+  const Sample_Permutation permutation(total, in_seed);
+
+  // The strings printed are counted in memory shared with any forked
+  // processes
+  Sample_Count tried = 0;
+  while (tried < total && Checkpoint::Strings_Printed() < in_count)
+  {
+    Sample_Node *derivation =
+      Sampler::Unrank(symbol, in_length, permutation(tried));
+    tried++;
+
+    // Every rule offers only its part of the derivation, so the search finds
+    // its string if the actions accept it, and nothing otherwise. Either way
+    // it ends with every action undone.
+    root->Set_Sample(derivation);
+    root->Initialize(in_length);
+
+    while (root->Check_For_String())
+    {
+      Print_Strings(cout, root);
+      Checkpoint::Count_String();
+    }
+
+    delete derivation;
+  }
+
+  cout.flush();
+  cerr << "Tried " << To_String(tried) << " derivations, " <<
+    Checkpoint::Strings_Printed() << " accepted" << endl;
+
+  return 0;
+}
+
+// ---------------------------------------------------------------------------
+
 int main(int argc, char *argv[])
 {
-  // -n <count> stops after printing that many strings
+  // -n <count> stops after printing that many strings. -s <count> prints
+  // that many strings chosen uniformly at random instead, and -S <seed>
+  // seeds the choice.
   unsigned long maximum_strings = 0;
+  unsigned long sample_strings = 0;
+  unsigned long long seed = 0;
+  bool seed_given = false;
 
-  if (argc >= 3 && string(argv[1]) == "-n")
+  while (argc >= 3 && (string(argv[1]) == "-n" || string(argv[1]) == "-s" ||
+                       string(argv[1]) == "-S"))
   {
-    istringstream count_string(argv[2]);
-    if (!(count_string >> maximum_strings) || maximum_strings == 0)
+    const string option(argv[1]);
+    istringstream value_string(argv[2]);
+
+    if (option == "-S")
     {
-      cerr << "The -n option needs a positive number of strings\n";
-      return 1;
+      if (!(value_string >> seed))
+      {
+        cerr << "The -S option needs a number\n";
+        return 1;
+      }
+
+      seed_given = true;
+    }
+    else
+    {
+      unsigned long &count =
+        option == "-n" ? maximum_strings : sample_strings;
+
+      if (!(value_string >> count) || count == 0)
+      {
+        cerr << "The " << option << " option needs a positive number of " <<
+          "strings\n";
+        return 1;
+      }
     }
 
     argc -= 2;
     argv += 2;
   }
 
-  if (argc != 2 && argc != 3)
+  if ((argc != 2 && argc != 3) || (maximum_strings != 0 && sample_strings != 0))
   {
-    cerr << "Usage: generate [-n count] [rule name] <length>\n";
+    cerr << "Usage: generate [-n count | -s count [-S seed]] [rule name] " <<
+      "<length>\n";
     return 1;
   }
+
+  if (sample_strings != 0 && !seed_given)
+  {
+    random_device device;
+    seed = ((unsigned long long)device() << 32) ^ device() ^
+      (unsigned long long)time(NULL);
+  }
+
 
 [[[
 foreach my $rule (@{$grammar->{'NONTERMINALS'}})
@@ -157,6 +262,16 @@ foreach my $rule (@{$grammar->{'NONTERMINALS'}})
 foreach my $rule (@{$grammar->{'TERMINALS'}})
 {
   $OUT .= qq{  name_to_rule["$rule"] = new yagg_${rule}();\n};
+}
+
+foreach my $rule (@{$grammar->{'NONTERMINALS'}})
+{
+  $OUT .= qq{  name_to_symbol["$rule"] = &yagg_${rule}::Symbol();\n};
+}
+
+foreach my $rule (@{$grammar->{'TERMINALS'}})
+{
+  $OUT .= qq{  name_to_symbol["$rule"] = &Terminal_Symbol<yagg_${rule}>();\n};
 }
 ]]]
   map<string, unsigned int> name_to_minimum_length;
@@ -229,10 +344,15 @@ foreach my $rule ($starting_rule, @{$grammar->{'OTHER_STARTS'} || []})
   {
     // Look the rule up once: a map lookup with a string key for every string
     // took about a quarter of the time for hexadecimal.yg
-    Generate(name_to_rule[chosen_rule], allowed_length, maximum_strings);
+    int status = 0;
+
+    if (sample_strings != 0)
+      status = Sample(chosen_rule, allowed_length, sample_strings, seed);
+    else
+      Generate(name_to_rule[chosen_rule], allowed_length, maximum_strings);
 
     Delete_Rules();
-    return 0;
+    return status;
   }
 
   // Each start symbol is generated in its own process, so that rules and
@@ -270,7 +390,19 @@ foreach my $rule ($starting_rule, @{$grammar->{'OTHER_STARTS'} || []})
     if (pid == 0)
     {
       signal(SIGINT, SIG_DFL);
-      Generate(name_to_rule[start_rules[i]], allowed_length, maximum_strings);
+      if (sample_strings != 0)
+      {
+        int sample_status =
+          Sample(start_rules[i], allowed_length, sample_strings, seed);
+        if (sample_status != 0)
+        {
+          Delete_Rules();
+          exit(sample_status);
+        }
+      }
+      else
+        Generate(name_to_rule[start_rules[i]], allowed_length,
+          maximum_strings);
 
       if (Checkpoint::Strings_Printed() == 0)
       {

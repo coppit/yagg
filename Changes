@@ -1,6 +1,13 @@
 Revision history for yagg
 
 1.4401 Not Released
+  - New yagg option -s, and generator option -s, which print a number of
+    strings of the length chosen uniformly at random, without generating
+    the rest: generate -s 10 30 prints 10 of the strings of length 30. It
+    counts the derivations, picks numbers in a random order without
+    repeats, and runs the actions on each derivation it picks, keeping the
+    ones they accept. -S sets the random seed. Grammars with equivalence
+    terminals aren't supported yet. (Issue #26)
   - New program yagg_check, which tests the generator for a grammar with
     bison: "yagg_check grammar.yg [terminals.lg] 5" builds the generator
     and a bison parser, then checks that the parser accepts every string

@@ -15,6 +15,7 @@ using namespace std;
 #include "generator/rule_list/rule_list.h"
 #include "generator/rule/rule.h"
 #include "generator/checkpoint/checkpoint.h"
+#include "generator/sampler/sampler.h"
 
 // ---------------------------------------------------------------------------
 
@@ -23,7 +24,8 @@ Rule_List* Rule_List::CURRENTLY_ACTIVE_RULE_LIST;
 
 // ---------------------------------------------------------------------------
 
-Rule_List::Rule_List() : m_action_live(false), m_skip_disabled(false)
+Rule_List::Rule_List() : m_action_live(false), m_skip_disabled(false),
+  m_sample(NULL), m_production_number(0)
 {
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
   m_cache_entry = NULL;
@@ -79,6 +81,21 @@ void Rule_List::Reset_String()
 #endif // SHORT_RULE_TRACE
 
     Invalidate();
+    return;
+  }
+
+  // When sampling, the only allocation is the chosen one, and each rule gets
+  // its own part of the derivation
+  if (m_sample != NULL)
+  {
+    for (size_type i = 0; i < size(); i++)
+      (*this)[i]->Set_Sample(m_sample->children[i]);
+
+    Set_Allocations(m_sample->allocation);
+
+    if (!Allocation_Is_Valid())
+      Invalidate();
+
     return;
   }
 
@@ -261,7 +278,7 @@ const bool Rule_List::Check_For_String_Without_Incrementing(const iterator in_st
     if ((*a_rule)->m_is_terminal)
       (*a_rule)->Mark_Changed();
 
-    if ((*a_rule)->Check_For_String())
+    if (Check_Rule(*a_rule))
     {
       m_depth_after.resize(size());
       m_depth_after[a_rule - begin()] = Checkpoint::Depth();
@@ -384,6 +401,16 @@ failed = true;
 
 // ---------------------------------------------------------------------------
 
+const bool Rule_List::Check_Rule(Rule *in_rule)
+{
+  if (in_rule->m_is_terminal && in_rule->Get_Sample() != NULL)
+    return in_rule->Check_For_Sampled_Terminal_String();
+
+  return in_rule->Check_For_String();
+}
+
+// ---------------------------------------------------------------------------
+
 const bool Rule_List::Check_Action()
 {
   // Record which rules this action looks at, for the
@@ -498,6 +525,9 @@ const bool Rule_List::Check_For_String_In_Incremented_Allocation()
 
 const bool Rule_List::Find_Next_Valid_Allocation()
 {
+  if (m_sample != NULL)
+    return false;
+
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
   // The finished cache entry holds every valid allocation, in the order the
   // search below finds them. Stepping through it skips the search, which

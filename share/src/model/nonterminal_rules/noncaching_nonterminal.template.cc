@@ -62,6 +62,8 @@ EOF
   {
 EOF
 
+    $OUT .= "    m_production_number = " . ($i-1) . ";\n";
+
     $OUT .= "    dollar_dollar = new $nonpointer_return_type;\n\n"
       if defined $nonpointer_return_type && $has_dollar_dollar;
 

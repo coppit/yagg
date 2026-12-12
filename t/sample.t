@@ -1,0 +1,147 @@
+#!/usr/bin/perl
+
+# generate -s samples the strings of a length uniformly at random, by
+# counting derivations and checking the actions on the ones it picks (see
+# generator/sampler/sampler.h). It tries each derivation once, so asking for
+# more strings than there are must print every string the full search prints,
+# no more and no fewer, whatever order they come in. The grammars here have
+# actions that reject strings, values passed up through $$, cached
+# nonterminals and empty productions.
+
+use strict;
+use warnings;
+
+use Test::More;
+use lib 't';
+use Test::Utils;
+use File::Spec::Functions qw( :ALL );
+use File::Path qw( rmtree );
+
+# yagg needs rsync only for a remote output directory
+local $ENV{'YAGG_RSYNC'} = '';
+
+my @tests = (
+  [ 'examples/hexadecimal/hexadecimal.yg ' .
+    'examples/hexadecimal/hexadecimal.lg', [2, 3] ],
+  # Its action rejects 57 of the 64 strings of length 6
+  [ 'examples/ab/ab_check_constrained.yg', [6] ],
+  [ 't/grammars/yacc_calc.yg t/grammars/yacc_calc.lg', [4, 6] ],
+  [ 't/grammars/side_effects.yg', [2, 3] ],
+  [ 't/grammars/mid_rule_values.yg', [5] ],
+  [ 't/grammars/nullable.yg t/grammars/nullable.lg', [5] ],
+  [ 't/grammars/caching.yg', [7] ],
+);
+
+my $cases = 0;
+$cases += @{ $_->[1] } foreach @tests;
+
+plan tests => 2 * $cases + 4;
+
+diag "Generating, compiling, and running test generators. Please be patient...";
+
+my $output_dir = catdir($TEMPDIR, 'output');
+my $generate = catfile($output_dir, 'progs', 'generate');
+
+foreach my $test (@tests)
+{
+  my ($grammar, $lengths) = @$test;
+
+  my $built = Build($grammar);
+
+  foreach my $length (@$lengths)
+  {
+    SKIP:
+    {
+      skip("Couldn't build the generator for $grammar", 2) unless $built;
+
+      my @all = Strings(Run("$generate $length"));
+      my @sampled = Strings(Run("$generate -s 1000000 -S 1 $length"));
+
+      ok(@all > 0, "$grammar has strings at length $length");
+
+      is(join("\n", sort @sampled), join("\n", sort @all),
+        "Sampling all of $grammar at length $length gives every string once");
+    }
+  }
+}
+
+# The last generator built is caching.yg's
+SKIP:
+{
+  skip("Couldn't build the generator", 4) unless -x $generate;
+
+  my @first = Strings(Run("$generate -s 5 -S 42 7"));
+  my @again = Strings(Run("$generate -s 5 -S 42 7"));
+  my @other = Strings(Run("$generate -s 5 -S 43 7"));
+
+  is(scalar(@first), 5, "-s 5 prints 5 strings");
+  is(join("\n", @again), join("\n", @first), "The same seed gives the same strings");
+  isnt(join("\n", @other), join("\n", @first), "Another seed gives others");
+
+  my %seen = map { $_ => 1 } @first;
+  is(scalar(keys %seen), 5, "No string is printed twice");
+}
+
+# ---------------------------------------------------------------------------
+
+sub Build
+{
+  my $grammar = shift;
+
+  # Start with an empty output directory, so that make can't keep objects
+  # built for another grammar
+  rmtree($output_dir);
+
+  my $command = Yagg_Command() . ' -M -j' . Make_Jobs() .
+    " -m -o $output_dir $grammar";
+
+  print "Running test:\n  $command\n";
+
+  my $log = catfile($TEMPDIR, 'sample.build');
+  system "$command 1>$log 2>&1";
+
+  if ($?)
+  {
+    diag("Encountered an error running $command\n" . read_text($log));
+    return 0;
+  }
+
+  return 1;
+}
+
+# ---------------------------------------------------------------------------
+
+sub Run
+{
+  my $command = shift;
+
+  my $stdout_file = catfile($TEMPDIR, 'sample.stdout');
+  my $stderr_file = catfile($TEMPDIR, 'sample.stderr');
+
+  system "$command 1>$stdout_file 2>$stderr_file";
+
+  if ($?)
+  {
+    diag("Encountered an error running $command\n" . read_text($stderr_file));
+    return '';
+  }
+
+  return read_text($stdout_file);
+}
+
+# ---------------------------------------------------------------------------
+
+# The strings in a generator's output, which separates them with "--" lines
+sub Strings
+{
+  my $output = shift;
+
+  my @strings = split /^--\n/m, $output;
+
+  # Before the first separator are the generator's messages
+  shift @strings;
+
+  chomp @strings;
+
+  return @strings;
+}

@@ -30,6 +30,9 @@ src/generator/rule/terminal_values.h
 src/generator/rule_list
 src/generator/rule_list/rule_list.cc
 src/generator/rule_list/rule_list.h
+src/generator/sampler
+src/generator/sampler/sampler.cc
+src/generator/sampler/sampler.h
 src/generator/shared
 src/generator/shared/searchable_list
 src/generator/utility

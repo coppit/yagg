@@ -190,7 +190,7 @@ sub usage
 usage: $0 [--help|--version] [-X] [-bcdfFm]
   [-o <output directory>] [-u <input user code directory>]
   [-C "<compiler flags>"] [-L "<linker flags>"]
-  [-M "<make arguments>"] [-r <length> [-n <count>]]
+  [-M "<make arguments>"] [-r <length> [-n <count> | -s <count>]]
   <nonterminal .yg file> [terminal .lg file]
 
 -b Also build progs/check, a bison parser for checking generated strings
@@ -205,6 +205,7 @@ usage: $0 [--help|--version] [-X] [-bcdfFm]
 -n With -r, stop after generating this many strings
 -o Specify the output directory (default is "output")
 -r Automatically run the generator for the given length (implies -m)
+-s With -r, print this many strings chosen uniformly at random
 -u Specify the input user code directory
 -X Suppress output of #line directives in generated code
 EOF
@@ -224,7 +225,7 @@ sub Get_Options_And_Arguments
   print usage() and exit(0) if grep { /^--help$/ } @ARGV;
   print "$VERSION\n" and exit(0) if grep { /^--version$/ } @ARGV;
 
-  my @valid_options = qw( b c C d f F L m M n o r u X );
+  my @valid_options = qw( b c C d f F L m M n o r s u X );
 
   # Initialize all options to zero.
   map { $opts{$_} = 0; } @valid_options;
@@ -236,9 +237,10 @@ sub Get_Options_And_Arguments
   $opts{'M'} = '';
   $opts{'n'} = undef;
   $opts{'r'} = undef;
+  $opts{'s'} = undef;
   $opts{'u'} = undef;
 
-  getopt('CLMnuor', \%opts);
+  getopt('CLMnuors', \%opts);
 
   # Make sure no unknown flags were given
   foreach my $option (keys %opts)
@@ -254,6 +256,13 @@ sub Get_Options_And_Arguments
 
   report_and_exit("-n only makes sense with -r.\n\n" . usage())
     if defined $opts{'n'} && !defined $opts{'r'};
+
+  report_and_exit("-s needs a positive number of strings.\n\n" . usage())
+    if defined $opts{'s'} && $opts{'s'} !~ /^[1-9][0-9]*$/;
+
+  report_and_exit("-s only makes sense with -r, and not with -n.\n\n" .
+      usage())
+    if defined $opts{'s'} && (!defined $opts{'r'} || defined $opts{'n'});
 
   report_and_exit("Invalid arguments.\n\n" . usage())
     unless $#ARGV == 0 && $ARGV[0] =~ /\.yg$/i ||
@@ -2308,11 +2317,12 @@ sub Generate_Nonterminals
        $nonterminal_type = 'caching';
     }
 
-    my $forest_code = $has_forest ?
-      Forest_Code($nonterminal, \@productions, $grammar) : undef;
+    # Every nonterminal describes its productions as a Forest_Symbol, so
+    # that generate -s can count and sample its derivations
+    my $forest_code = Forest_Code($nonterminal, \@productions, $grammar);
 
     Write_Nonterminal_Header_File($tempdir,$nonterminal,\@productions,
-      $nonterminal_type,$return_type,$has_forest);
+      $nonterminal_type,$return_type,1);
     Write_Nonterminal_Implementation_File($tempdir,$nonterminal,\@productions,
       $grammar,$nonterminal_type,$return_type,$forest_code);
   }
@@ -2853,7 +2863,7 @@ sub Generate_Utilities
     \@terminals,$terminal_filename);
 
   # An infinitely ambiguous grammar already gets its own warning
-  my @cycle = Generate_Grammar_Properties($tempdir,$grammar);
+  my @cycle = Generate_Grammar_Properties($tempdir,$grammar,$terminal_data);
 
   Check_For_Ambiguity($grammar, $terminal_data) unless @cycle;
 }
@@ -2866,6 +2876,7 @@ sub Generate_Grammar_Properties
 {
   my $tempdir = shift @_;
   my $grammar = shift @_;
+  my $terminal_data = shift @_;
 
   my @cycle = Find_Same_Length_Cycle($grammar);
 
@@ -2879,6 +2890,20 @@ sub Generate_Grammar_Properties
       "ambiguous. The generator may repeat strings or never finish.\n");
   }
 
+  # Why generate -s can't sample the grammar, if it can't
+  my $unsupported = 'NULL';
+  if (@cycle)
+  {
+    $unsupported = '"the grammar is infinitely ambiguous"';
+  }
+  elsif (grep { exists $terminal_data->{'TERMINALS'}{$_} &&
+                $terminal_data->{'TERMINALS'}{$_}{'type'} =~ /^equivalence/ }
+           @{ $grammar->{'TERMINALS'} })
+  {
+    $unsupported = '"the grammar has equivalence terminals, whose strings ' .
+      'depend on the ones before them"';
+  }
+
   my $replay = @cycle ? 'false' : 'true';
   my $cycle = @cycle ? 'true' : 'false';
 
@@ -2889,6 +2914,7 @@ sub Generate_Grammar_Properties
 
 #include "generator/rule_list/rule_list.h"
 #include "generator/forest/forest.h"
+#include "generator/sampler/sampler.h"
 
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
 // See Rule_List::Find_Next_Valid_Allocation
@@ -2897,6 +2923,9 @@ const bool Rule_List::m_replay_allocations = $replay;
 
 // See Forest::Has_Same_Length_Cycle
 const bool Forest::s_same_length_cycle = $cycle;
+
+// See Sampler::s_unsupported
+const char* const Sampler::s_unsupported = $unsupported;
 EOF
 
   return @cycle;
@@ -4126,6 +4155,7 @@ sub Run_Generator
 
   my $arguments = $opts{'r'};
   $arguments = "-n $opts{'n'} $arguments" if defined $opts{'n'};
+  $arguments = "-s $opts{'s'} $arguments" if defined $opts{'s'};
 
   print "Running \"$opts{'o'}{'path'}/progs/generate $arguments\"";
   print " on $opts{'o'}{'host'}" if $opts{'o'}{'scheme'} ne 'file';
@@ -4293,6 +4323,29 @@ computer.
 
 WARNING: The makefile uses a set of programs such as ln, g++, etc. The remote
 build will use whatever program paths happen to be in your default path.
+
+=item B<-s <count>>
+
+With B<-r>, print I<count> strings of the length chosen uniformly at random
+from all of them, instead of every string. The generator does the same with
+C<progs/generate -s count length>, and C<-S seed> makes its choice
+repeatable (otherwise it prints the seed it chose on standard error).
+
+The generator doesn't search for the strings. It counts the derivations of
+the length, ignoring actions, and numbers them. It then tries the numbers in
+the order of a keyed pseudo-random permutation, so that none is tried twice
+and nothing needs to be remembered: for each number it builds that
+derivation and runs its actions as usual, printing the string if they accept
+it. The strings printed are thus a uniform sample of those that the full
+search prints. When the actions reject most derivations, it tries more of
+them, but never more than there are: asking for at least as many strings as
+there are prints every one of them once.
+
+It doesn't yet work for grammars with equivalence terminals, whose strings
+depend on the terminals before them, or that are infinitely ambiguous, nor
+for lengths with more than 2^128 derivations. In an ambiguous grammar a
+string with two derivations is twice as likely to be chosen, as it is
+printed twice by the full search.
 
 =item B<-o directory>
 

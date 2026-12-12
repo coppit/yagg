@@ -10,6 +10,18 @@ Equivalence_Terminal_Rule::Equivalence_Terminal_Rule(
 
 // ---------------------------------------------------------------------------
 
+unsigned int Equivalence_Terminal_Rule::Values_Up_To(
+  const unsigned int in_maximum)
+{
+  unsigned int values = 0;
+  while (values < in_maximum && Set_Value(values) != NULL)
+    values++;
+
+  return values;
+}
+
+// ---------------------------------------------------------------------------
+
 void Equivalence_Terminal_Rule::Release_Claim()
 {
   if (m_claimed == 0)

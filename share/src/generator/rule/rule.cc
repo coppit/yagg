@@ -175,12 +175,17 @@ const bool Rule::Check_For_Sampled_Terminal_String()
   if (Needs_Reset())
     this->Reset_String();
 
+  // Done: give up an equivalence terminal's value, as it does when it runs
+  // out of values, so that the next sample starts with none in use
   if (m_sample_given)
+  {
+    Release_Claims();
     return false;
+  }
 
-  // A terminal's strings don't depend on where it is (the sampler refuses
-  // equivalence terminals), so its strings come in the order that the
-  // sampler numbered them
+  // A terminal's strings come in the order that the sampler numbered them.
+  // An equivalence terminal's depend on the values that the ones before it
+  // use, as the sampler counted them.
   for (unsigned int i = 0; i <= m_sample->token; i++)
     if (!Check_For_String())
       return false;

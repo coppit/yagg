@@ -80,6 +80,11 @@ struct Forest_Symbol
   type_index type;
   bool is_terminal;
   Token_Getter terminal_tokens;
+  // For an equivalence terminal, how many values it has, counting no
+  // further than the argument: the sampler counts its strings by how many
+  // values earlier instances use. NULL for any other symbol.
+  typedef unsigned int (*Value_Counter)(const unsigned int in_maximum);
+  Value_Counter equivalence_values;
   vector<Production> productions;
   // Whether its productions have been added. A symbol's productions can
   // refer to symbols whose own productions aren't added yet.
@@ -197,6 +202,8 @@ private:
 // ---------------------------------------------------------------------------
 
 #include "generator/rule/rule.h"
+#include "generator/rule/equivalence_terminal_rule.h"
+#include <type_traits>
 
 // The tokens of terminal class T at a length: the strings that an instance
 // of it gives there, which don't depend on any other rule's.
@@ -230,10 +237,51 @@ const vector<string>& Terminal_Tokens(const unsigned int in_length)
   return tokens;
 }
 
+// How many values equivalence terminal class T has, counting no further than
+// in_maximum
+template <class T>
+unsigned int Equivalence_Values(const unsigned int in_maximum)
+{
+  static map<unsigned int, unsigned int> known;
+
+  map<unsigned int, unsigned int>::iterator found = known.find(in_maximum);
+  if (found != known.end())
+    return found->second;
+
+  T terminal;
+  const unsigned int values = terminal.Values_Up_To(in_maximum);
+  known[in_maximum] = values;
+
+  return values;
+}
+
+// The equivalence terminals get Equivalence_Values, the others nothing
+template <class T, bool is_equivalence>
+struct Equivalence_Counter
+{
+  static Forest_Symbol::Value_Counter Get() { return NULL; }
+};
+
+template <class T>
+struct Equivalence_Counter<T, true>
+{
+  static Forest_Symbol::Value_Counter Get() { return &Equivalence_Values<T>; }
+};
+
+template <class T>
+Forest_Symbol Make_Terminal_Symbol()
+{
+  Forest_Symbol symbol(type_index(typeid(T)), &Terminal_Tokens<T>);
+  symbol.equivalence_values = Equivalence_Counter<T,
+    is_base_of<Equivalence_Terminal_Rule, T>::value>::Get();
+
+  return symbol;
+}
+
 template <class T>
 const Forest_Symbol& Terminal_Symbol()
 {
-  static Forest_Symbol symbol(type_index(typeid(T)), &Terminal_Tokens<T>);
+  static Forest_Symbol symbol(Make_Terminal_Symbol<T>());
 
   return symbol;
 }

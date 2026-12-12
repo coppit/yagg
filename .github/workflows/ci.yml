@@ -134,8 +134,12 @@ jobs:
           yagg_check -o "$RUNNER_TEMP/jq" xt/bison_grammars/jq/jq.yg xt/bison_grammars/jq/jq.lg 5
           yagg_check -n 1 -t 60 -o "$RUNNER_TEMP/bistromathic" xt/bison_grammars/bistromathic/bistromathic.yg xt/bison_grammars/bistromathic/bistromathic.lg 100000
 
+  # The tarball itself is built and tested only when releasing (release.yml),
+  # since "make disttest" runs the whole test suite again. Here a quick check
+  # that MANIFEST lists every file in git that isn't in MANIFEST.SKIP, and
+  # that every file it lists exists, catches what disttest usually would.
   author:
-    name: Author tests and distribution check
+    name: Author tests and MANIFEST check
     runs-on: ubuntu-latest
     container:
       image: perldocker/perl-tester:latest
@@ -147,8 +151,9 @@ jobs:
           cpanm --notest --with-develop --with-recommends --installdeps .
       - name: Author tests
         run: prove -lr xt
-      - name: Distribution check
+      # Makefile.PL writes the parsers that MANIFEST lists. fullcheck prints
+      # what's wrong; "make distcheck" would print it too, but not fail.
+      - name: Check MANIFEST
         run: |
           perl Makefile.PL
-          make distcheck
-          make disttest
+          perl -MExtUtils::Manifest=fullcheck -e '($missing, $extra) = fullcheck(); exit(@$missing || @$extra ? 1 : 0)'

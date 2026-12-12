@@ -8,8 +8,9 @@ Revision history for yagg
     in an action that only sets $$, where yagg 1 had %pure. For bison,
     #define YAGG_UNDO if (0) and #define YAGG_PURE as nothing. %pure is now
     an error that says what to write instead. Two blocks in a row, { A } { B },
-    are now a mid-rule action and an action, as in bison, and yagg warns
-    that this was an unaction in yagg 1. YAGG_PURE also works in mid-rule
+    are now a mid-rule action and an action, as in bison. yagg reports an
+    error only when the second block reads m_error_occurred, which only a
+    yagg 1 unaction can use. YAGG_PURE also works in mid-rule
     actions. The examples, test grammars and documentation use the new
     syntax.
   - A grammar with a "string" literal that no %token declares, such as

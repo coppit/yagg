@@ -194,8 +194,7 @@ push @accepted,
     "%%\na : 'x' { f(\"YAGG_PURE\"); MY_YAGG_PURE; } ;\n", undef,
     sub { ok(!rule_code($_[0], 'a')->[4], 'not pure') } ],
   [ 'two code blocks in a row, as in bison',
-    "%%\na : 'x' { f(); } { g(); } ;\n",
-    qr/Two code blocks in a row are a mid-rule action and an action/,
+    "%%\na : 'x' { f(); } { g(); } ;\n", undef,
     sub { my ($mid) = grep { defined $_->[4] } @{ $_[0]{RULES} };
           is($mid->[3][0], ' f(); ', 'mid-rule action');
           ok(!defined rule_code($_[0], 'a')->[2], 'no unaction') } ];
@@ -206,6 +205,9 @@ my @rejected = (
   [ 'two YAGG_UNDO blocks',
     "%%\na : 'x' { YAGG_UNDO { f(); } YAGG_UNDO { g(); } } ;\n",
     qr/An action can have only one YAGG_UNDO block/ ],
+  [ 'a yagg 1 unaction after an action',
+    "%%\na : 'x' { f(); } { if (!m_error_occurred) g(); } ;\n",
+    qr/This block reads m_error_occurred, as an unaction in yagg 1 did/ ],
   [ 'YAGG_UNDO without a block',
     "%%\na : 'x' { YAGG_UNDO; } ;\n",
     qr/YAGG_UNDO must be followed by a \{ ... \} block/ ],

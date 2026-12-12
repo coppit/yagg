@@ -20,6 +20,9 @@ Revision history for yagg
   - YYABORT in an action drops the string, as YYERROR does, since it too
     makes bison's parser fail. So does bison's YYNOMEM. YYACCEPT skips the
     rest of the action and keeps the string.
+  - The tests build the generated code with make -j, one job per CPU,
+    which cut the time "make test" takes from about 10 minutes to 4 on a
+    4-CPU machine.
 
 1.4400  2026-12-11
   - The shared forest is lazy: it computes each next string from the

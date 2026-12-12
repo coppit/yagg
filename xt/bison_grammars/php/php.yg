@@ -1,3 +1,5 @@
+/* Modified for yagg on 11 December 2026 from Zend/zend_language_parser.y in https://github.com/php/php-src:
+   its actions, value types, code and code-only declarations were removed. */
 /*
    +----------------------------------------------------------------------+
    | Zend Engine                                                          |

@@ -1,3 +1,5 @@
+/* Modified for yagg on 11 December 2026 from examples/c/bistromathic/parse.y in https://github.com/akimd/bison:
+   its actions, value types, code and code-only declarations were removed. */
 /* Parser and scanner for bistromathic.   -*- C -*-
 
    Copyright (C) 2019-2022 Free Software Foundation, Inc.

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+/* Modified for yagg on 11 December 2026 from dtc-parser.y in https://github.com/dgibson/dtc:
+   its actions, value types, code and code-only declarations were removed. */
 /*
  * (C) Copyright David Gibson <dwg@au1.ibm.com>, IBM Corporation.  2005.
  */

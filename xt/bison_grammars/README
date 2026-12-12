@@ -2,6 +2,8 @@ Real-world bison grammars for testing yagg
 
 Each directory holds a grammar from another project, with its actions, value
 types and code taken out, so that yagg and bison both accept it as it is.
+A note at the top of each grammar file says where it came from and how it
+was changed.
 Tokens with an alias print it, as in %token PLUS "+"; the .lg files give the
 other tokens their names as their only values. Each grammar keeps its
 project's copyright notice and license, and the license file that the notice

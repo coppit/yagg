@@ -1,5 +1,6 @@
-/* jq's grammar, from src/parser.y in https://github.com/jqlang/jq
- * jq is copyright (C) 2012 Stephen Dolan. MIT license: see COPYING. */
+/* Modified for yagg on 11 December 2026 from src/parser.y in https://github.com/jqlang/jq:
+   its actions, value types, code and code-only declarations were removed. */
+/* jq is copyright (C) 2012 Stephen Dolan. MIT license: see COPYING. */
 
 
 %token INVALID_CHARACTER

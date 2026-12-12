@@ -1,6 +1,11 @@
 Revision history for yagg
 
 1.4401 Not Released
+  - A grammar with a "string" literal that no %token declares, such as
+    e : e "+" e | "x" ;, again gets strings as bison's parser reads them,
+    each once. Parse::Yapp, which yagg uses for the parser's tables, has no
+    string literals and stopped with "Unexpected input", so yagg warned and
+    generated every tree, as for e "+" e "+" e twice.
   - New program yagg_check, which tests the generator for a grammar with
     bison: "yagg_check grammar.yg [terminals.lg] 5" builds the generator
     and a bison parser, then checks that the parser accepts every string

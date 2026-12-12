@@ -75,7 +75,6 @@ my %directives = (
 %token PERCENT_LEFT PERCENT_RIGHT PERCENT_NONASSOC PERCENT_PRECEDENCE
 %token PERCENT_PREC PERCENT_DPREC PERCENT_MERGE PERCENT_EMPTY
 /* yagg extension: the action has no side effects, so don't fork for it */
-%token PERCENT_PURE
 
 /*----------------------.
 | Global Declarations.  |
@@ -88,7 +87,7 @@ my %directives = (
 %token PERCENT_OPTION PERCENT_OPTION_STRING PERCENT_OPTION_STRING_OPT
 %token PERCENT_GRAMMAR_OPTION
 
-%token BRACED_CODE BRACED_CODE_WITH_BRACED_CODE_FOLLOWING PREDICATE
+%token BRACED_CODE PREDICATE
 %token BRACKETED_ID CHAR EPILOGUE EQUAL ERROR ID_COLON IDENT INT PIPE
 %token PROLOGUE SEMICOLON STRING TAG_ANY TAG_NONE TSTRING TYPE
 
@@ -154,7 +153,6 @@ prologue_declaration:
 params_opt:
   /* Nothing. */
 | params_opt BRACED_CODE
-| params_opt BRACED_CODE_WITH_BRACED_CODE_FOLLOWING
 ;
 
 grammar_declaration:
@@ -516,20 +514,6 @@ rules:
           }
         }
 
-        # A %pure action changes nothing but $$, so the generator doesn't
-        # need to fork before running it
-        my $pure = 0;
-
-        for(my $j=0;$j<=$#{$_[2][$i]};$j++)
-        {
-          if ($_[2][$i][$j][0] eq 'PERCENT_PURE')
-          {
-            $pure = 1;
-            splice(@{$_[2][$i]},$j,1);
-            $j--;
-          }
-        }
-
         # Dereference last code block
         my $code_block_found = 0;
 
@@ -538,22 +522,16 @@ rules:
           if ($_[2][$i][-1][0] eq 'BRACED_CODE')
           {
             $code_block_found = 1;
-            # Merge the lists if there was an unaction block too. (We
-            # need to make sure we do this in a way that doesn't freak
-            # Parse::Yapp out.)
-            my @code_and_line_numbers = @{ $_[2][$i][-1][1] };
-            push @code_and_line_numbers, @{ $_[2][$i][-1][2] }
+            # [ action, line, unaction, unaction line, pure ], from the
+            # action and its YAGG_UNDO block. YAGG_PURE in the action, or a
+            # predicate, makes it pure.
+            my @code_and_line_numbers = @{ $_[2][$i][-1][1] }[0,1];
+            @code_and_line_numbers[2,3] = @{ $_[2][$i][-1][2] }[0,1]
               if defined $_[2][$i][-1][2];
-            # [ action, line, unaction, unaction line, pure ]. A predicate
-            # is already pure.
-            $code_and_line_numbers[4] ||= $pure;
+            $code_and_line_numbers[4] = $_[2][$i][-1][1][4];
             splice(@{$_[2][$i]},-1,1,($precedence,\@code_and_line_numbers));
           }
         }
-
-        _SyntaxError(0,"\%pure has no effect on a rule without an action block",
-          $_[1][1])
-          if $pure && !$code_block_found;
 
         # Append undef, undef if no code block was found
         push @{$_[2][$i]}, $precedence, undef unless $code_block_found;
@@ -581,10 +559,11 @@ rhses_1:
    [ 'BRACED_CODE', action, unaction, name, type ]
    [ 'PREDICATE', code ]
    [ 'EMPTY', line ]
-   [ 'PERCENT_PURE' ]
    [ 'PERCENT_PREC', precedence ]
-   where name is a named reference ([name]) or undef. _Resolve_Rhs leaves only
-   SYMB, BRACED_CODE, PERCENT_PURE and PERCENT_PREC, without names. */
+   where name is a named reference ([name]) or undef, action is [ code, line,
+   undef, undef, pure ], and unaction is [ code, line ] from the action's
+   YAGG_UNDO block, or undef. _Resolve_Rhs leaves only SYMB, BRACED_CODE and
+   PERCENT_PREC, without names. */
 rhs:
   /* Nothing.  */
     { [] }
@@ -593,11 +572,11 @@ rhs:
       push(@{$_[1]},[ 'SYMB', $_[2], $_[3] ]);
       $_[1];
     }
-| rhs type_opt action_opt action named_ref_opt
+| rhs type_opt action named_ref_opt
     {
-      push(@{$_[1]}, [ 'BRACED_CODE', defined($_[3]) ? ($_[3], $_[4]) :
-                                                       ($_[4], undef),
-                       $_[5], $_[2] ] );
+      my ($action, $unaction) = _Yagg_Macros($_[3]);
+      _Check_Old_Unaction($_[1], $action);
+      push(@{$_[1]}, [ 'BRACED_CODE', $action, $unaction, $_[4], $_[2] ] );
       $_[1];
     }
 | rhs PREDICATE
@@ -608,11 +587,6 @@ rhs:
 | rhs PERCENT_EMPTY
     {
       push(@{$_[1]},[ 'EMPTY', $_[2][1] ]);
-      $_[1];
-    }
-| rhs PERCENT_PURE
-    {
-      push(@{$_[1]}, [ 'PERCENT_PURE' ]);
       $_[1];
     }
 | rhs PERCENT_PREC symbol
@@ -659,11 +633,6 @@ symbol:
     }
     $_[1];
   }
-;
-
-action_opt:
-  /* Nothing.  */
-| BRACED_CODE_WITH_BRACED_CODE_FOLLOWING
 ;
 
 action:
@@ -861,20 +830,7 @@ sub _Lexer {
     and do {
         my $code = _BracedCode();
 
-        # Lookahead to resolve shift/reduce error
-        {
-          my $old_pos = pos $$input;
-          if ($$input =~ /\G\s*\{/)
-          {
-            pos $$input = $old_pos;
-            return('BRACED_CODE_WITH_BRACED_CODE_FOLLOWING',[ $code, $lineno[0] ]);
-          }
-          else
-          {
-            pos $$input = $old_pos;
-            return('BRACED_CODE',[ $code, $lineno[0] ]);
-          }
-        }
+        return('BRACED_CODE',[ $code, $lineno[0] ]);
     };
 
     # A semantic predicate: %?{ expression }
@@ -922,9 +878,11 @@ sub _Lexer {
         return('PROLOGUE',[ $code, $lineno[0] ]);
     };
 
-    # yagg's own: the action has no side effects
+    # yagg 1's mark for an action with no side effects
         $$input=~/\G%pure(?![-_\w])/gc
-    and return('PERCENT_PURE',[ undef, $lineno[0] ]);
+    and _SyntaxError(2,"\%pure is no longer supported. Write YAGG_PURE; in ".
+                       "the action instead, and #define YAGG_PURE as nothing ".
+                       "for bison",$lineno[0]);
 
     # Directives. Like bison, a directive's name must not run on into more of
     # a name, so that %token doesn't match the start of %token-table.
@@ -1009,6 +967,93 @@ sub _BracedCode {
     $lineno[1]+= $code=~tr/\n//;
 
     return $code;
+}
+
+# Handles yagg's macros in an action: splits its YAGG_UNDO { ... } block,
+# which can be anywhere in it, from the action, and finds YAGG_PURE, which
+# says the action changes nothing but $$. Line breaks in the block are kept in the action, so that its line
+# numbers still match the file. Returns the action as [ code, line, undef, undef,
+# pure ] and the unaction as [ code, line ], or undef if there is none. For
+# bison, the user defines YAGG_UNDO as if (0) and YAGG_PURE as nothing.
+sub _Yagg_Macros {
+    my ($code, $line) = @{$_[0]};
+
+    my $skip = qr{ "(?:[^"\\]|\\.)*" | '(?:[^'\\]|\\.)*'
+                 | /\*.*?\*/ | //[^\n]* }xs;
+
+    my ($action, $undo, $pure, $after) = ('', undef, 0, undef);
+    pos($code) = 0;
+    while (pos($code) < length $code) {
+            $code =~ /\G($skip)/gc
+        and do { $action .= $1; next };
+
+            $code =~ /\G\bYAGG_PURE\b/gc
+        and do { $pure = 1; next };
+
+            $code =~ /\G\bYAGG_UNDO\b/gc
+        and do {
+                defined($undo)
+            and _SyntaxError(2,"An action can have only one YAGG_UNDO block",
+                               $line + ($action =~ tr/\n//));
+
+            my $undo_line = $line + ($action =~ tr/\n//);
+            my $rest = substr($code, pos($code));
+
+            # The block's braces, skipping comments and strings in it
+                $rest =~ /\A((?:\s|$skip)*)\{/gc
+            or  _SyntaxError(2,"YAGG_UNDO must be followed by a { ... } block",
+                               $undo_line);
+            my $before = $1;
+            my $depth = 1;
+            my $start = pos($rest);
+            while ($depth > 0) {
+                    $rest =~ /\G(?:$skip|[^{}"'\/]+|\/)/gc
+                and next;
+                    $rest =~ /\G\{/gc
+                and do { ++$depth; next };
+                    $rest =~ /\G\}/gc
+                and do { --$depth; next };
+                _SyntaxError(2,"Unmatched { in YAGG_UNDO",$undo_line);
+            }
+            $undo = [ substr($rest, $start, pos($rest) - $start - 1),
+                      $undo_line + ($before =~ tr/\n//) ];
+            $after = substr($rest, pos($rest));
+            $action .= "\n" x (substr($code, pos($code),
+                                 length($code) - length($after) - pos($code))
+                               =~ tr/\n//);
+            pos($code) = length($code) - length($after);
+            next;
+        };
+
+            $code =~ /\G([A-Za-z_]\w*|[^"'\/A-Za-z_]+|.)/gcs
+        and do {
+            $action .= $1;
+        };
+    }
+
+    return ([ $action, $line, undef, undef, $pure ], $undo);
+}
+
+# In yagg 1, a second block right after an action was its unaction. Now, as
+# in bison, the first is a mid-rule action. That is only certainly a mistake
+# when the second block reads m_error_occurred, which only an unaction can
+# use, so only then is there an error.
+sub _Check_Old_Unaction {
+    my ($rhs, $action) = @_;
+
+        @$rhs
+    and $$rhs[-1][0] eq 'BRACED_CODE'
+    or  return;
+
+    (my $code = $$action[0]) =~ s{ "(?:[^"\\]|\\.)*" | '(?:[^'\\]|\\.)*'
+                                 | /\*.*?\*/ | //[^\n]* }{}xsg;
+
+        $code =~ /\bm_error_occurred\b/
+    and _SyntaxError(1,"This block reads m_error_occurred, as an unaction ".
+                       "in yagg 1 did, but it follows another block, which ".
+                       "makes that a mid-rule action, as in bison. Put the ".
+                       "unaction in the action as YAGG_UNDO { ... }",
+                       $$action[1]);
 }
 
 sub _SyntaxError {

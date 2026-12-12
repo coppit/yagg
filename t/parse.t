@@ -170,12 +170,47 @@ push @accepted,
     sub { is_deeply(mid_rule_types($_[0]), ['t'], 'mid-rule type');
           my ($rule) = grep { $_->[0] eq 'a' } @{ $_[0]{RULES} };
           is($rule->[3][0], ' f($2); ', 'tag removed') } ],
-  [ 'a mid-rule action with an unaction block',
-    "%%\na : 'x' { f(\$1); } { g(); } 'y' ;\n", undef,
+  [ 'a mid-rule action with a YAGG_UNDO block',
+    "%%\na : 'x' { f(\$1); YAGG_UNDO { g(); } } 'y' ;\n", undef,
     sub { my ($mid) = grep { defined $_->[4] } @{ $_[0]{RULES} };
-          is($mid->[3][2], ' g(); ', 'unaction') } ];
+          is($mid->[3][2], ' g(); ', 'unaction');
+          is($mid->[3][0], ' f($1);  ', 'action without the block') } ];
+
+# YAGG_UNDO and YAGG_PURE (GitHub #44)
+push @accepted,
+  [ 'a YAGG_UNDO block in the middle of an action',
+    "%%\na : 'x' { f();\n  YAGG_UNDO { /* } */ g(\"}\"); }\n  h(\$1); } ;\n", undef,
+    sub { my $code = rule_code($_[0], 'a');
+          is($code->[2], ' /* } */ g("}"); ', 'unaction');
+          is($code->[3], 3, 'unaction line');
+          is($code->[0], " f();\n  \n  h(\$1); ", 'action keeps its lines');
+          ok(!$code->[4], 'not pure') } ],
+  [ 'YAGG_PURE',
+    "%%\na : 'x' { \$\$ = 1; YAGG_PURE; } ;\n", undef,
+    sub { my $code = rule_code($_[0], 'a');
+          ok($code->[4], 'pure');
+          is($code->[0], ' $$ = 1; ; ', 'YAGG_PURE removed') } ],
+  [ 'YAGG_PURE in a string or a longer name is code',
+    "%%\na : 'x' { f(\"YAGG_PURE\"); MY_YAGG_PURE; } ;\n", undef,
+    sub { ok(!rule_code($_[0], 'a')->[4], 'not pure') } ],
+  [ 'two code blocks in a row, as in bison',
+    "%%\na : 'x' { f(); } { g(); } ;\n", undef,
+    sub { my ($mid) = grep { defined $_->[4] } @{ $_[0]{RULES} };
+          is($mid->[3][0], ' f(); ', 'mid-rule action');
+          ok(!defined rule_code($_[0], 'a')->[2], 'no unaction') } ];
 
 my @rejected = (
+  [ '%pure', "%%\na : 'x' { f(); } %pure ;\n",
+    qr/%pure is no longer supported. Write YAGG_PURE; in the action instead/ ],
+  [ 'two YAGG_UNDO blocks',
+    "%%\na : 'x' { YAGG_UNDO { f(); } YAGG_UNDO { g(); } } ;\n",
+    qr/An action can have only one YAGG_UNDO block/ ],
+  [ 'a yagg 1 unaction after an action',
+    "%%\na : 'x' { f(); } { if (!m_error_occurred) g(); } ;\n",
+    qr/This block reads m_error_occurred, as an unaction in yagg 1 did/ ],
+  [ 'YAGG_UNDO without a block',
+    "%%\na : 'x' { YAGG_UNDO; } ;\n",
+    qr/YAGG_UNDO must be followed by a \{ ... \} block/ ],
   [ 'an undefined second start symbol',
     "%start a zz\n%%\na : 'x' ;\n", qr/Start symbol zz not found/ ],
   [ 'a mid-rule action that reads a symbol after it',

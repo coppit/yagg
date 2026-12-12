@@ -8,7 +8,9 @@ Revision history for yagg
     picks numbers in a random order without repeats, and runs the actions
     on each derivation it picks, keeping the ones they accept. -S sets the
     random seed. Grammars with equivalence terminals, which it can't sample
-    yet, get the first strings as before. (Issue #26)
+    yet, get the first strings as before. yagg_check -n checks that many
+    random strings of each length, and now checks them for duplicates too.
+    (Issue #26)
   - Incompatible change: unactions and pure actions are written inside the
     action, so that bison accepts the same file (GitHub #44). End the
     action's side effects with YAGG_UNDO { ... }, anywhere in the action,

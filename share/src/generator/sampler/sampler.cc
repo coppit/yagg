@@ -10,12 +10,14 @@ map<const Forest_Symbol::Production*, vector< vector<Sample_Count> > >
 bool Sampler::s_overflowed = false;
 map<const Forest_Symbol*, unsigned int> Sampler::s_classes;
 map<const Forest_Symbol*, bool> Sampler::s_has_equivalence;
-map<const Forest_Symbol*,
-  map< pair<unsigned int, Sampler::State>, Sampler::Counts_By_State > >
-  Sampler::s_state_counts;
+vector<const Forest_Symbol*> Sampler::s_class_terminals;
+map<const Forest_Symbol*, map<unsigned int, Sampler::Counts_By_Occurrences> >
+  Sampler::s_tree_counts;
 map<const Forest_Symbol::Production*,
-  map< pair< pair<unsigned int, unsigned int>, Sampler::State>,
-    Sampler::Counts_By_State > > Sampler::s_state_suffixes;
+  map< pair<unsigned int, unsigned int>, Sampler::Counts_By_Occurrences > >
+  Sampler::s_tree_suffixes;
+map<const Forest_Symbol*, vector< vector<Sample_Count> > >
+  Sampler::s_completions;
 
 static const Sample_Count MAXIMUM_COUNT = ~(Sample_Count)0;
 
@@ -268,6 +270,7 @@ void Sampler::Prepare(const Forest_Symbol &in_symbol)
       {
         const unsigned int number = s_classes.size();
         s_classes[&symbol] = number;
+        s_class_terminals.push_back(&symbol);
       }
     }
 
@@ -332,47 +335,75 @@ Sample_Count Sampler::Count(const Forest_Symbol &in_symbol,
   if (!Has_Equivalence(in_symbol))
     return Plain_Count(in_symbol, in_length);
 
-  const Counts_By_State &counts =
-    Count(in_symbol, in_length, State(s_classes.size(), 0));
+  // Each tree gives one string for each way of giving values to its
+  // equivalence terminals, up to renaming
+  const Counts_By_Occurrences &counts = Count_Trees(in_symbol, in_length);
 
   Sample_Count total = 0;
-  for (Counts_By_State::const_iterator a_count = counts.begin();
+  for (Counts_By_Occurrences::const_iterator a_count = counts.begin();
        a_count != counts.end(); a_count++)
-    total = Add(total, a_count->second);
+    total = Add(total, Multiply(a_count->second,
+      Value_Choices(a_count->first)));
 
   return total;
 }
 
 // ---------------------------------------------------------------------------
 
-const Sampler::Counts_By_State& Sampler::Count(
-  const Forest_Symbol &in_symbol, const unsigned int in_length,
-  const State &in_state)
+Sampler::Occurrences Sampler::Plus(const Occurrences &a, const Occurrences &b)
 {
-  map< pair<unsigned int, State>, Counts_By_State > &known =
-    s_state_counts[&in_symbol];
-  const pair<unsigned int, State> key(in_length, in_state);
+  Occurrences sum(a.size() > b.size() ? a : b);
+  const Occurrences &other = a.size() > b.size() ? b : a;
+  for (unsigned int c = 0; c < other.size(); c++)
+    sum[c] += other[c];
+  return sum;
+}
 
-  map< pair<unsigned int, State>, Counts_By_State >::iterator found =
-    known.find(key);
+// ---------------------------------------------------------------------------
+
+bool Sampler::Minus(const Occurrences &a, const Occurrences &b,
+  Occurrences &out_difference)
+{
+  if (b.size() > a.size())
+    return false;
+
+  out_difference = a;
+  for (unsigned int c = 0; c < b.size(); c++)
+  {
+    if (b[c] > a[c])
+      return false;
+    out_difference[c] -= b[c];
+  }
+
+  // No trailing zeros, so that equal occurrences are equal keys
+  while (!out_difference.empty() && out_difference.back() == 0)
+    out_difference.pop_back();
+
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+
+const Sampler::Counts_By_Occurrences& Sampler::Count_Trees(
+  const Forest_Symbol &in_symbol, const unsigned int in_length)
+{
+  static const Counts_By_Occurrences none;
+
+  map<unsigned int, Counts_By_Occurrences> &known =
+    s_tree_counts[&in_symbol];
+  map<unsigned int, Counts_By_Occurrences>::iterator found =
+    known.find(in_length);
   if (found != known.end())
     return found->second;
 
   // A nonterminal that needs itself at the same length gets no strings that
-  // way, as in Plain_Count. Asking for it while counting it happens when
-  // it is the first rule of one of its productions, before the length of
-  // the rules after it is known to be impossible.
-  static set< pair<const Forest_Symbol*, pair<unsigned int, State> > >
-    in_progress;
-  const pair<const Forest_Symbol*, pair<unsigned int, State> >
-    progress_key(&in_symbol, key);
-  if (in_progress.count(progress_key))
-  {
-    static const Counts_By_State none;
+  // way, as in Plain_Count
+  static set< pair<const Forest_Symbol*, unsigned int> > in_progress;
+  const pair<const Forest_Symbol*, unsigned int> key(&in_symbol, in_length);
+  if (in_progress.count(key))
     return none;
-  }
 
-  Counts_By_State counts;
+  Counts_By_Occurrences counts;
 
   if (s_overflowed)
   {
@@ -382,31 +413,21 @@ const Sampler::Counts_By_State& Sampler::Count(
   {
     const Sample_Count count = Plain_Count(in_symbol, in_length);
     if (count != 0)
-      counts[in_state] = count;
+      counts[Occurrences()] = count;
   }
   else if (in_symbol.is_terminal)
   {
-    // An equivalence terminal: any of the values in use, or the next one if
-    // it has one
-    if (in_length == 1)
+    // An equivalence terminal, which is one occurrence of its class
+    if (in_length == 1 && in_symbol.equivalence_values(1) > 0)
     {
-      const unsigned int c = s_classes[&in_symbol];
-      const unsigned int used = in_state[c];
-
-      if (used > 0)
-        counts[in_state] = used;
-
-      if (in_symbol.equivalence_values(used + 1) > used)
-      {
-        State next(in_state);
-        next[c]++;
-        counts[next] = 1;
-      }
+      Occurrences one(s_classes[&in_symbol] + 1, 0);
+      one.back() = 1;
+      counts[one] = 1;
     }
   }
   else
   {
-    in_progress.insert(progress_key);
+    in_progress.insert(key);
 
     for (vector<Forest_Symbol::Production>::const_iterator a_production =
            in_symbol.productions.begin();
@@ -416,44 +437,42 @@ const Sampler::Counts_By_State& Sampler::Count(
           !Forest::Suffix_Has_Strings(*a_production, 0, in_length))
         continue;
 
-      const Counts_By_State &production_counts =
-        Suffix(*a_production, 0, in_length, in_state);
+      const Counts_By_Occurrences &production_counts =
+        Suffix_Trees(*a_production, 0, in_length);
 
-      for (Counts_By_State::const_iterator a_count =
+      for (Counts_By_Occurrences::const_iterator a_count =
              production_counts.begin();
            a_count != production_counts.end(); a_count++)
         counts[a_count->first] = Add(counts[a_count->first], a_count->second);
     }
 
-    in_progress.erase(progress_key);
+    in_progress.erase(key);
   }
 
-  return s_state_counts[&in_symbol][key] = counts;
+  return s_tree_counts[&in_symbol][in_length] = counts;
 }
 
 // ---------------------------------------------------------------------------
 
-const Sampler::Counts_By_State& Sampler::Suffix(
+const Sampler::Counts_By_Occurrences& Sampler::Suffix_Trees(
   const Forest_Symbol::Production &in_production,
-  const unsigned int in_index, const unsigned int in_length,
-  const State &in_state)
+  const unsigned int in_index, const unsigned int in_length)
 {
-  const pair< pair<unsigned int, unsigned int>, State> key(
-    make_pair(in_index, in_length), in_state);
+  const pair<unsigned int, unsigned int> key(in_index, in_length);
 
-  map< pair< pair<unsigned int, unsigned int>, State>, Counts_By_State >
-    &known = s_state_suffixes[&in_production];
-  map< pair< pair<unsigned int, unsigned int>, State>, Counts_By_State >
-    ::iterator found = known.find(key);
+  map< pair<unsigned int, unsigned int>, Counts_By_Occurrences > &known =
+    s_tree_suffixes[&in_production];
+  map< pair<unsigned int, unsigned int>, Counts_By_Occurrences >::iterator
+    found = known.find(key);
   if (found != known.end())
     return found->second;
 
-  Counts_By_State counts;
+  Counts_By_Occurrences counts;
 
   if (in_index == in_production.children.size())
   {
     if (in_length == 0)
-      counts[in_state] = 1;
+      counts[Occurrences()] = 1;
   }
   else if (!s_overflowed)
   {
@@ -466,34 +485,83 @@ const Sampler::Counts_By_State& Sampler::Suffix(
 
       // References stay valid while computing the rest adds to the maps
       // they are in, since a map's elements don't move
-      const Counts_By_State &child_counts = Count(child, length, in_state);
+      const Counts_By_Occurrences &child_counts = Count_Trees(child, length);
+      if (child_counts.empty())
+        continue;
 
-      for (Counts_By_State::const_iterator a_child_count =
+      const Counts_By_Occurrences &rest_counts = Suffix_Trees(in_production,
+        in_index + 1, in_length - length);
+
+      for (Counts_By_Occurrences::const_iterator a_child_count =
              child_counts.begin();
            a_child_count != child_counts.end(); a_child_count++)
-      {
-        const Counts_By_State &rest_counts = Suffix(in_production,
-          in_index + 1, in_length - length, a_child_count->first);
-
-        for (Counts_By_State::const_iterator a_rest_count =
+        for (Counts_By_Occurrences::const_iterator a_rest_count =
                rest_counts.begin();
              a_rest_count != rest_counts.end(); a_rest_count++)
-          counts[a_rest_count->first] = Add(counts[a_rest_count->first],
+        {
+          Sample_Count &count =
+            counts[Plus(a_child_count->first, a_rest_count->first)];
+          count = Add(count,
             Multiply(a_child_count->second, a_rest_count->second));
-      }
+        }
     }
   }
 
-  return s_state_suffixes[&in_production][key] = counts;
+  return s_tree_suffixes[&in_production][key] = counts;
+}
+
+// ---------------------------------------------------------------------------
+
+// The values of a class's occurrences, in order, up to renaming, are
+// numbered by restricted growth strings: each occurrence takes one of the
+// values the ones before it use, or the next value, if the terminal has one.
+// This is how the generator itself tries them.
+Sample_Count Sampler::Completions(const Forest_Symbol &in_terminal,
+  const unsigned int in_remaining, const unsigned int in_used)
+{
+  if (in_remaining == 0)
+    return 1;
+
+  vector< vector<Sample_Count> > &known = s_completions[&in_terminal];
+  if (known.size() <= in_remaining)
+    known.resize(in_remaining + 1);
+  if (in_used < known[in_remaining].size() &&
+      known[in_remaining][in_used] != 0)
+    return known[in_remaining][in_used] - 1;
+
+  Sample_Count count = Multiply(in_used,
+    Completions(in_terminal, in_remaining - 1, in_used));
+  if (in_terminal.equivalence_values(in_used + 1) > in_used)
+    count = Add(count, Completions(in_terminal, in_remaining - 1,
+      in_used + 1));
+
+  vector<Sample_Count> &memo = s_completions[&in_terminal][in_remaining];
+  if (memo.size() <= in_used)
+    memo.resize(in_used + 1, 0);
+  memo[in_used] = count == MAXIMUM_COUNT ? MAXIMUM_COUNT : count + 1;
+
+  return count;
+}
+
+// ---------------------------------------------------------------------------
+
+Sample_Count Sampler::Value_Choices(const Occurrences &in_occurrences)
+{
+  Sample_Count choices = 1;
+  for (unsigned int c = 0; c < in_occurrences.size(); c++)
+    if (in_occurrences[c] > 0)
+      choices = Multiply(choices,
+        Completions(*s_class_terminals[c], in_occurrences[c], 0));
+  return choices;
 }
 
 // ---------------------------------------------------------------------------
 
 static Sample_Count Count_For(const map<vector<unsigned int>, Sample_Count>
-  &in_counts, const vector<unsigned int> &in_state)
+  &in_counts, const vector<unsigned int> &in_occurrences)
 {
   map<vector<unsigned int>, Sample_Count>::const_iterator found =
-    in_counts.find(in_state);
+    in_counts.find(in_occurrences);
   return found == in_counts.end() ? 0 : found->second;
 }
 
@@ -512,20 +580,64 @@ Sample_Node* Sampler::Unrank(const Forest_Symbol &in_symbol,
     return node;
   }
 
-  // The derivations are numbered by the state they end in, then within it
-  const State start(s_classes.size(), 0);
-  const Counts_By_State counts = Count(in_symbol, in_length, start);
+  // The derivations are numbered by their occurrences of each class, then
+  // by tree, then by the values of the occurrences
+  const Counts_By_Occurrences &counts = Count_Trees(in_symbol, in_length);
 
-  for (Counts_By_State::const_iterator a_count = counts.begin();
+  for (Counts_By_Occurrences::const_iterator a_count = counts.begin();
        a_count != counts.end(); a_count++)
   {
-    if (in_index >= a_count->second)
+    const Sample_Count choices = Value_Choices(a_count->first);
+    const Sample_Count block = Multiply(a_count->second, choices);
+
+    if (in_index >= block)
     {
-      in_index -= a_count->second;
+      in_index -= block;
       continue;
     }
 
-    Unrank_Into(*node, in_symbol, in_length, start, a_count->first, in_index);
+    Unrank_Into(*node, in_symbol, in_length, a_count->first,
+      in_index / choices);
+
+    vector< vector<Sample_Node*> > occurrences(s_class_terminals.size());
+    Collect_Occurrences(node, occurrences);
+
+    Sample_Count values = in_index % choices;
+    for (unsigned int c = 0; c < occurrences.size(); c++)
+    {
+      if (occurrences[c].empty())
+        continue;
+
+      const Forest_Symbol &terminal = *s_class_terminals[c];
+      const unsigned int k = occurrences[c].size();
+      const Sample_Count class_choices = Completions(terminal, k, 0);
+      Sample_Count index = values % class_choices;
+      values /= class_choices;
+
+      // The values in use are tokens 0 to used - 1, and the next one is
+      // token used, in the order the terminal offers them
+      unsigned int used = 0;
+      for (unsigned int i = 0; i < k; i++)
+      {
+        const Sample_Count each = Completions(terminal, k - i - 1, used);
+        const Sample_Count reuse = Multiply(used, each);
+
+        if (index < reuse)
+        {
+          occurrences[c][i]->token = (unsigned int)(index / each);
+          index %= each;
+        }
+        else
+        {
+          index -= reuse;
+          occurrences[c][i]->token = used;
+          used++;
+        }
+      }
+
+      assert(index == 0);
+    }
+
     return node;
   }
 
@@ -535,13 +647,31 @@ Sample_Node* Sampler::Unrank(const Forest_Symbol &in_symbol,
 
 // ---------------------------------------------------------------------------
 
+void Sampler::Collect_Occurrences(Sample_Node *in_node,
+  vector< vector<Sample_Node*> > &io_occurrences)
+{
+  if (in_node->symbol->is_terminal)
+  {
+    if (in_node->symbol->equivalence_values != NULL)
+      io_occurrences[s_classes[in_node->symbol]].push_back(in_node);
+    return;
+  }
+
+  for (vector<Sample_Node*>::const_iterator a_child =
+         in_node->children.begin();
+       a_child != in_node->children.end(); a_child++)
+    Collect_Occurrences(*a_child, io_occurrences);
+}
+
+// ---------------------------------------------------------------------------
+
 void Sampler::Unrank_Into(Sample_Node &out_node,
   const Forest_Symbol &in_symbol, const unsigned int in_length,
-  const State &in_state, const State &in_end_state, Sample_Count in_index)
+  const Occurrences &in_occurrences, Sample_Count in_index)
 {
   if (!Has_Equivalence(in_symbol))
   {
-    assert(in_state == in_end_state);
+    assert(in_occurrences.empty());
     Plain_Unrank_Into(out_node, in_symbol, in_length, in_index);
     return;
   }
@@ -549,24 +679,20 @@ void Sampler::Unrank_Into(Sample_Node &out_node,
   out_node.symbol = &in_symbol;
   out_node.length = in_length;
 
+  // An equivalence terminal's token is set from its class's values later
   if (in_symbol.is_terminal)
-  {
-    // The values in use are tokens 0 to used - 1, and the next one is token
-    // used, in the order the terminal offers them
-    const unsigned int used = in_state[s_classes[&in_symbol]];
-    out_node.token = in_state == in_end_state ? (unsigned int)in_index : used;
     return;
-  }
 
   for (unsigned int p = 0; p < in_symbol.productions.size(); p++)
   {
     const Forest_Symbol::Production &production = in_symbol.productions[p];
 
-    if (!production.Applies(in_length))
+    if (!production.Applies(in_length) ||
+        !Forest::Suffix_Has_Strings(production, 0, in_length))
       continue;
 
     const Sample_Count production_count =
-      Count_For(Suffix(production, 0, in_length, in_state), in_end_state);
+      Count_For(Suffix_Trees(production, 0, in_length), in_occurrences);
 
     if (in_index >= production_count)
     {
@@ -576,11 +702,11 @@ void Sampler::Unrank_Into(Sample_Node &out_node,
 
     out_node.production = p;
 
-    // For each rule in turn: blocks for each of its lengths and the states
-    // it can leave, then within a block the rule's own index and the index
-    // of the rules after it
+    // For each rule in turn: blocks for each of its lengths and the
+    // occurrences it has, then within a block the rule's own index and the
+    // index of the rules after it
     unsigned int remaining = in_length;
-    State state(in_state);
+    Occurrences remaining_occurrences(in_occurrences);
     for (unsigned int i = 0; i < production.children.size(); i++)
     {
       const Forest_Symbol &child = *production.children[i];
@@ -591,14 +717,19 @@ void Sampler::Unrank_Into(Sample_Node &out_node,
         if (!Has_Strings(production, i, length, remaining))
           continue;
 
-        const Counts_By_State &child_counts = Count(child, length, state);
+        const Counts_By_Occurrences &child_counts = Count_Trees(child, length);
 
-        for (Counts_By_State::const_iterator a_child_count =
+        for (Counts_By_Occurrences::const_iterator a_child_count =
                child_counts.begin();
              a_child_count != child_counts.end(); a_child_count++)
         {
-          const Sample_Count rest = Count_For(Suffix(production, i + 1,
-            remaining - length, a_child_count->first), in_end_state);
+          Occurrences rest_occurrences;
+          if (!Minus(remaining_occurrences, a_child_count->first,
+                rest_occurrences))
+            continue;
+
+          const Sample_Count rest = Count_For(Suffix_Trees(production, i + 1,
+            remaining - length), rest_occurrences);
           const Sample_Count block = Multiply(a_child_count->second, rest);
 
           if (in_index >= block)
@@ -609,11 +740,11 @@ void Sampler::Unrank_Into(Sample_Node &out_node,
 
           out_node.allocation.push_back(length);
           out_node.children.push_back(new Sample_Node);
-          Unrank_Into(*out_node.children.back(), child, length, state,
+          Unrank_Into(*out_node.children.back(), child, length,
             a_child_count->first, in_index / rest);
           in_index %= rest;
           remaining -= length;
-          state = a_child_count->first;
+          remaining_occurrences = rest_occurrences;
           found = true;
           break;
         }
@@ -622,7 +753,7 @@ void Sampler::Unrank_Into(Sample_Node &out_node,
       assert(found);
     }
 
-    assert(remaining == 0 && in_index == 0 && state == in_end_state);
+    assert(remaining == 0 && in_index == 0 && remaining_occurrences.empty());
     return;
   }
 

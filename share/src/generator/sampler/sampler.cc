@@ -196,10 +196,18 @@ void Sampler::Plain_Unrank_Into(Sample_Node &out_node,
 
       for (unsigned int length = 0; length <= remaining; length++)
       {
+        // As in Suffix, the rules after this one are counted only at the
+        // lengths that this one has derivations for. Counting them at the
+        // others can overflow, though no derivation has those lengths, and
+        // an overflow stops all counting.
+        const Sample_Count child_count = Plain_Count(child, length);
+        if (child_count == 0)
+          continue;
+
         const Sample_Count rest = Suffix(production, i + 1,
           remaining - length);
         const Sample_Count block = rest == 0 ? 0 :
-          Multiply(Plain_Count(child, length), rest);
+          Multiply(child_count, rest);
 
         if (in_index >= block)
         {

@@ -19,7 +19,7 @@ use File::Path;
 use File::Basename;
 use File::Copy ();
 
-our $VERSION = '1.4400';
+our $VERSION = '2.0000';
 
 # Make unbuffered
 $| = 1;
@@ -198,7 +198,7 @@ usage: $0 [--help|--version] [-X] [-bcdfFm]
 -C Set compiler flags (default is "-Wall -pedantic -O3")
 -d Enable debug output to STDERR
 -f Overwrite existing files in the output directory
--F Fork before every action, ignoring %pure and unaction blocks
+-F Fork before every action, ignoring YAGG_PURE and YAGG_UNDO blocks
 -L Set linker flags (default is "")
 -m Run "make" in the output directory after code generation
 -M Provide extra arguments to "make"
@@ -436,7 +436,7 @@ sub Build_Nonterminal_Grammar
 #   - a list reference with the names of the body of the rule
 #   - the precedence (or undef)
 #   - a list reference with the code for the action block, followed by the
-#     line number. This list will contain two more elements if an unaction block
+#     line number. This list will contain two more elements if a YAGG_UNDO block
 #     was specified (undo code, line number)
 # - RETURN_TYPES: A mapping from nonterminal names to return types, or
 #   undef if there isn't one in the union
@@ -2297,8 +2297,8 @@ sub Generate_Nonterminals
         }
 
         # An action with side effects needs a way to be undone. Without an
-        # unaction block, the generator forks before running it, unless the
-        # user said with %pure that it changes nothing but $$. -F ignores
+        # YAGG_UNDO block, the generator forks before running it, unless the
+        # user said with YAGG_PURE that it changes nothing but $$. -F ignores
         # both, so that users can check them and measure what they save.
         if (defined $rule->[3][0] && $rule->[3][0] !~ /^\s*$/ &&
             ($opts{'F'} || !defined $rule->[3][2] && !$rule->[3][4]))
@@ -4204,8 +4204,8 @@ program how to generate strings for terminals in the grammar.
 If the programmer already has a YACC or Bison parser file, it can be used
 as is: the generator undoes the side effects of action blocks itself, by
 running them in forked processes. Marking actions that have no side effects
-with C<%pure>, or adding "unaction" blocks that undo the side effects, makes
-the generator faster. If the programmer already has a LEX or FLEX
+with C<YAGG_PURE>, or adding C<YAGG_UNDO> blocks that undo the side effects,
+makes the generator faster, and bison still accepts the file. If the programmer already has a LEX or FLEX
 lexer input file, he or she only needs to remove extraneous code and replace
 any regular expressions with one of the terminal generator specifications.
 
@@ -4282,8 +4282,9 @@ no longer has, are always removed, along with what was compiled from them.
 
 =item B<-F>
 
-Fork before every action that has code, ignoring C<%pure> and unaction blocks.
-Use it to check that your C<%pure> marks and unaction blocks are right, since
+Fork before every action that has code, ignoring C<YAGG_PURE> and
+C<YAGG_UNDO> blocks. Use it to check that your C<YAGG_PURE> marks and
+C<YAGG_UNDO> blocks are right, since
 the generator should then produce exactly the same strings, only more slowly.
 It also shows how much time they save. See L</Language Grammar File>.
 
@@ -4384,9 +4385,15 @@ The language grammar file syntax is that of Bison and YACC (see
 L<"Bison Syntax">). B<yagg> should be able to process your F<.y> file
 unchanged.
 (Please report a bug if it can not.) To make the generator faster, you can
-then mark actions that have no side effects with C<%pure>, and add "unaction"
-blocks to reverse the side effects of the others (described in more detail
-shortly).
+then mark actions that have no side effects with C<YAGG_PURE>, and add
+C<YAGG_UNDO> blocks to reverse the side effects of the others (described in
+more detail shortly). Both are written inside the action, so the file still
+works with bison, given these definitions in its C<%{ %}> code:
+
+  #define YAGG_UNDO if (0)
+  #define YAGG_PURE
+
+B<yagg> doesn't need them, but doesn't mind them either.
 
 A couple of things must be kept in mind. First, make very sure that your code
 does not contain memory leaks. While you may not notice them for a single
@@ -4426,30 +4433,33 @@ string.)
 
 =item *
 
-Mark the production C<%pure> if its action changes nothing but C<$$>, so that
-the generator runs the action without forking. Put C<%pure> after the action
-block (or anywhere in the rule, like C<%prec>):
+Write C<YAGG_PURE;> in the action if it changes nothing but C<$$>, so that
+the generator runs the action without forking:
 
-  expression : expression "+" term { $$ = $1 + $3; } %pure ;
+  expression : expression "+" term { $$ = $1 + $3; YAGG_PURE; } ;
 
-Be careful: if a C<%pure> action does have side effects, nothing undoes them,
-and the generator will quietly produce the wrong strings.
+B<yagg> removes C<YAGG_PURE> from the code. Be careful: if a C<YAGG_PURE>
+action does have side effects, nothing undoes them, and the generator will
+quietly produce the wrong strings.
 
 =item *
 
-Provide an unaction block that reverses the side effects, as described below.
-The generator then runs both blocks without forking.
+End the action with a C<YAGG_UNDO { ... }> block that reverses the side
+effects, as described below. The generator then runs both blocks without
+forking.
 
 =back
 
 When forking took more than 10% of the run time, and more than a second, the
 generator reports at exit how long forking took and which productions forked
-most, so that you know which ones to mark C<%pure> or give unaction blocks.
+most, so that you know which ones to mark C<YAGG_PURE> or give C<YAGG_UNDO>
+blocks.
 Set the environment variable YAGG_FORK_REPORT to 1 to always see the report,
 or to 0 to never see it. The report is also printed if you interrupt the
 generator with Ctrl-C.
 
-To check your C<%pure> marks and unaction blocks, run B<yagg> with B<-F>,
+To check your C<YAGG_PURE> marks and C<YAGG_UNDO> blocks, run B<yagg> with
+B<-F>,
 which ignores them, and compare the strings with those of a normal run. They
 should be the same. Comparing the run times shows what the marks and blocks
 save. For example, here is the fault tree example in F<examples/fault_trees>,
@@ -4463,7 +4473,7 @@ for each fork):
     fault_tree.yg:132 (eof: END_OF_FILE): 22004 forks (21936 failed), about 10% of the run time
     fault_tree.yg:169 (node_list: node): 21495 forks (0 failed), about 10% of the run time
     fault_tree.yg:201 (gate: identifier_nonterminal gate_type_and_parameter_specifier identifier_list SEMICOLON): 21900 forks (4572 failed), about 9% of the run time
-  yagg generator: to avoid forking, mark a production %pure if its action only changes $$, or give it an unaction block.
+  yagg generator: to avoid forking, write YAGG_PURE; in an action that only changes $$, or end the action with a YAGG_UNDO { } block.
 
 =over
 
@@ -4474,42 +4484,49 @@ With nothing optimized (B<-F>), the run takes about 90 seconds.
 =item *
 
 Optimizing just the five productions in the report takes it to about 16
-seconds: the first four only change C<$$> and get C<%pure>, and the gate
-production gets an unaction block. The new report then names the next
+seconds: the first four only change C<$$> and get C<YAGG_PURE>, and the
+gate production gets a C<YAGG_UNDO> block. The new report then names the next
 productions to look at.
 
 =item *
 
-With every action that only changes C<$$> marked C<%pure>, and unaction
-blocks for the eight productions that change the fault tree or global
+With every action that only changes C<$$> marked C<YAGG_PURE>, and
+C<YAGG_UNDO> blocks for the eight productions that change the fault tree or global
 variables, nothing forks and the run takes 0.14 seconds, over 600 times
 faster.
 
 =back
 
-An example rule with an unaction block follows:
+An example rule with a C<YAGG_UNDO> block follows:
 
   // nonterminal and rule_1 have a return type of string*
   nonterminal : rule_1 "constant string"
   {
-    // Normal action block
+    // Normal action code
     global_count += $2;
     $$ = new string(*$1);
     delete $1;
-  }
-  {
-    // New unaction block
-    global_count -= $2; // <--- To restore global state
+
+    YAGG_UNDO {
+      global_count -= $2; // <--- To restore global state
+    }
   };
 
+The C<YAGG_UNDO> block can be anywhere in the action, but an action can
+have only one. B<yagg> takes it out of the action and runs it as a separate
+block after the action, and bison never runs it (C<if (0)>). Because it is separate,
+it can't use the action's local variables: under bison it is nested inside
+the action, so it would compile, but under B<yagg> such a name refers to a
+global of that name, if there is one, or doesn't compile.
+
 First, notice that I am careful to delete the C<$1> positional parameter in
-the action block. Failing to do so would cause a memory leak. In the unaction
+the action block. Failing to do so would cause a memory leak. In the YAGG_UNDO
 block, I decrement the C<global_count> variable. Note that you do not have to
 worry about deallocating or otherwise restoring the state of C<$$>--that is
 handled automatically.  Any positional parameters such as C<$2> that are used
-in the unaction block are automatically initialized with copies.  (This means
+in the C<YAGG_UNDO> block are automatically initialized with copies.  (This means
 that any pointers to user-defined types must have a copy constructor defined.)
-Copies will not be made in the unaction block if you do not use a positional
+Copies will not be made in the C<YAGG_UNDO> block if you do not use a positional
 parameter, so you only need to delete C<$1> if you use it.
 
 In an action block, any call to C<yyerror()> is interpreted by the generator
@@ -4530,10 +4547,11 @@ generated strings:
     }
 
     delete $1;
-  }
-  {
-    if (!m_error_occurred) // <--- Only decrement for valid strings
-      global_count -= $2;
+
+    YAGG_UNDO {
+      if (!m_error_occurred) // <--- Only decrement for valid strings
+        global_count -= $2;
+    }
   };
 
 As in yacc and bison, C<YYERROR> also drops the string, and skips the rest
@@ -4916,12 +4934,6 @@ prints the first few, such as C<"if" "(" expression ")" "if" "(" expression
 ")" statement "else" statement> for C's dangling else. Without such a string
 a conflict only hints at ambiguity: some unambiguous grammars have conflicts
 too. Set YAGG_BISON to an empty value to skip the check.
-
-=item Two action blocks in a row are an action and an unaction
-
-In yagg, C<{ ... } { ... }> is an action and its unaction block, while to
-bison it is a mid-rule action and an action. Three in a row are an error.
-See L<https://github.com/coppit/yagg/issues/44>.
 
 =item C<%{ ... %}> and code block parsing is error-prone
 

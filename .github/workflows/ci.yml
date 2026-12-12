@@ -25,12 +25,25 @@ jobs:
   #   5.18  hash order randomized per process
   #   5.26  "." no longer in @INC
   #   5.36  "use v5.36" turns on warnings and signatures
+  #
+  # Each job that passes leaves a marker artifact named after the git tree it
+  # tested (the tree, not the commit, so a merge whose result matches what
+  # the pull request tested counts). A push to master skips the jobs whose
+  # marker exists, so after a merge only the jobs the pull request didn't run,
+  # or didn't finish, run again. "Run workflow" always runs everything.
   perl-versions:
     name: List perl versions
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
     outputs:
       perl-versions: ${{ steps.pick.outputs.perl-versions }}
+      tree: ${{ steps.pick.outputs.tree }}
+      examples: ${{ steps.pick.outputs.examples }}
+      author: ${{ steps.pick.outputs.author }}
     steps:
+      - uses: actions/checkout@v7
       - id: action
         uses: perl-actions/perl-versions@v2
         with:
@@ -40,7 +53,19 @@ jobs:
         env:
           ALL: ${{ steps.action.outputs.perl-versions }}
           EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          # Whether job $1 still has to run: on pushes to master, only if no
+          # run has left its marker for this tree
+          needed() {
+            [ "$EVENT" = push ] && [ "$REF" = refs/heads/master ] || return 0
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=passed-$tree-$1" \
+                  --jq '[.artifacts[] | select(.expired | not)] | length')
+            [ "$n" = 0 ] || { echo "Already passed on this tree: $1" >&2; return 1; }
+          }
           if [ "$EVENT" = pull_request ]; then
             list=$(echo "$ALL" | jq -c '
               (map(select(. != "devel")) | last) as $latest
@@ -48,7 +73,14 @@ jobs:
           else
             list=$ALL
           fi
-          echo "perl-versions=$list" >> "$GITHUB_OUTPUT"
+          keep=$(for v in $(echo "$list" | jq -r '.[]'); do
+                   needed "linux-$v" && echo "$v"
+                 done | jq -R . | jq -sc .)
+          echo "perl-versions=$keep" >> "$GITHUB_OUTPUT"
+          for job in examples author; do
+            if needed "$job"; then r=true; else r=false; fi
+            echo "$job=$r" >> "$GITHUB_OUTPUT"
+          done
 
   # yagg writes C++ code and builds it with GNU make, a C++ compiler and cpp,
   # which the perl-tester images already have. rsync is left out, since yagg
@@ -56,6 +88,7 @@ jobs:
   linux:
     name: Perl ${{ matrix.perl-version }} on Linux
     needs: perl-versions
+    if: needs.perl-versions.outputs.perl-versions != '[]'
     runs-on: ubuntu-latest
     # A failure on perl's development version is worth knowing about, but
     # shouldn't mark the build as broken.
@@ -89,11 +122,20 @@ jobs:
           perl Makefile.PL
           make
           make test
+      - name: Mark these tests as passed on this tree
+        run: echo passed > passed.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: passed-${{ needs.perl-versions.outputs.tree }}-linux-${{ matrix.perl-version }}
+          path: passed.txt
+          retention-days: 30
 
   # Build the example parsers and check that bison can parse the strings
   # yagg generates. macos.yml does the same with macOS's bison 2.3.
   examples:
     name: Example parsers on Linux
+    needs: perl-versions
+    if: needs.perl-versions.outputs.examples == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -137,6 +179,13 @@ jobs:
         run: |
           yagg_check -o "$RUNNER_TEMP/jq" xt/bison_grammars/jq/jq.yg xt/bison_grammars/jq/jq.lg 5
           yagg_check -n 1 -t 60 -o "$RUNNER_TEMP/bistromathic" xt/bison_grammars/bistromathic/bistromathic.yg xt/bison_grammars/bistromathic/bistromathic.lg 100000
+      - name: Mark these tests as passed on this tree
+        run: echo passed > passed.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: passed-${{ needs.perl-versions.outputs.tree }}-examples
+          path: passed.txt
+          retention-days: 30
 
   # The tarball itself is built and tested only when releasing (release.yml),
   # since "make disttest" runs the whole test suite again. Here a quick check
@@ -144,6 +193,8 @@ jobs:
   # that every file it lists exists, catches what disttest usually would.
   author:
     name: Author tests and MANIFEST check
+    needs: perl-versions
+    if: needs.perl-versions.outputs.author == 'true'
     runs-on: ubuntu-latest
     container:
       image: perldocker/perl-tester:latest
@@ -161,3 +212,10 @@ jobs:
         run: |
           perl Makefile.PL
           perl -MExtUtils::Manifest=fullcheck -e '($missing, $extra) = fullcheck(); exit(@$missing || @$extra ? 1 : 0)'
+      - name: Mark these tests as passed on this tree
+        run: echo passed > passed.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: passed-${{ needs.perl-versions.outputs.tree }}-author
+          path: passed.txt
+          retention-days: 30

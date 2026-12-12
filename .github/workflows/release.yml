@@ -59,6 +59,10 @@ jobs:
   macos:
     name: Test on macOS
     uses: ./.github/workflows/macos.yml
+    # Its plan job looks for an earlier pass (though never skips on a tag)
+    permissions:
+      actions: read
+      contents: read
 
   upload:
     name: Upload to CPAN

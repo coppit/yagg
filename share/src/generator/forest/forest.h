@@ -156,6 +156,9 @@ public:
   static bool Has_Same_Length_Cycle() { return s_same_length_cycle; }
 
 private:
+  // The sampler skips the lengths that Suffix_Has_Strings rules out
+  friend class Sampler;
+
   struct Frame
   {
     vector< pair<const Forest_Symbol*,unsigned int> >::size_type depth;

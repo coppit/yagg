@@ -56,6 +56,18 @@ Sample_Count Sampler::Multiply(const Sample_Count a, const Sample_Count b)
 
 // ---------------------------------------------------------------------------
 
+bool Sampler::Has_Strings(const Forest_Symbol::Production &in_production,
+  const unsigned int in_index, const unsigned int in_child_length,
+  const unsigned int in_length)
+{
+  return Forest::Has_Strings(*in_production.children[in_index],
+      in_child_length) &&
+    Forest::Suffix_Has_Strings(in_production, in_index + 1,
+      in_length - in_child_length);
+}
+
+// ---------------------------------------------------------------------------
+
 Sample_Count Sampler::Plain_Count(const Forest_Symbol &in_symbol,
   const unsigned int in_length)
 {
@@ -131,6 +143,9 @@ Sample_Count Sampler::Suffix(const Forest_Symbol::Production &in_production,
   Sample_Count suffix = 0;
   for (unsigned int length = 0; length <= in_length; length++)
   {
+    if (!Has_Strings(in_production, in_index, length, in_length))
+      continue;
+
     const Sample_Count child_count = Plain_Count(child, length);
     if (child_count == 0)
       continue;
@@ -397,7 +412,8 @@ const Sampler::Counts_By_State& Sampler::Count(
            in_symbol.productions.begin();
          a_production != in_symbol.productions.end(); a_production++)
     {
-      if (!a_production->Applies(in_length))
+      if (!a_production->Applies(in_length) ||
+          !Forest::Suffix_Has_Strings(*a_production, 0, in_length))
         continue;
 
       const Counts_By_State &production_counts =
@@ -445,14 +461,18 @@ const Sampler::Counts_By_State& Sampler::Suffix(
 
     for (unsigned int length = 0; length <= in_length; length++)
     {
-      // Copied: computing the rest can add to the maps they are in
-      const Counts_By_State child_counts = Count(child, length, in_state);
+      if (!Has_Strings(in_production, in_index, length, in_length))
+        continue;
+
+      // References stay valid while computing the rest adds to the maps
+      // they are in, since a map's elements don't move
+      const Counts_By_State &child_counts = Count(child, length, in_state);
 
       for (Counts_By_State::const_iterator a_child_count =
              child_counts.begin();
            a_child_count != child_counts.end(); a_child_count++)
       {
-        const Counts_By_State rest_counts = Suffix(in_production,
+        const Counts_By_State &rest_counts = Suffix(in_production,
           in_index + 1, in_length - length, a_child_count->first);
 
         for (Counts_By_State::const_iterator a_rest_count =
@@ -568,7 +588,10 @@ void Sampler::Unrank_Into(Sample_Node &out_node,
 
       for (unsigned int length = 0; length <= remaining && !found; length++)
       {
-        const Counts_By_State child_counts = Count(child, length, state);
+        if (!Has_Strings(production, i, length, remaining))
+          continue;
+
+        const Counts_By_State &child_counts = Count(child, length, state);
 
         for (Counts_By_State::const_iterator a_child_count =
                child_counts.begin();

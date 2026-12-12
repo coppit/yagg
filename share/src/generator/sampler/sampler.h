@@ -107,6 +107,13 @@ private:
   static Sample_Count Plain_Count(const Forest_Symbol &in_symbol,
     const unsigned int in_length);
 
+  // Whether rule in_index of the production can have in_child_length, and
+  // the rules after it the rest of in_length. Counting skips the lengths
+  // that can't, which are most of them in a large grammar.
+  static bool Has_Strings(const Forest_Symbol::Production &in_production,
+    const unsigned int in_index, const unsigned int in_child_length,
+    const unsigned int in_length);
+
   // Each equivalence terminal's number in a State
   static map<const Forest_Symbol*, unsigned int> s_classes;
   // Whether each symbol seen has an equivalence terminal below it

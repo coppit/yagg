@@ -148,9 +148,11 @@ override LDFLAGS := -L$(LIBDIR) $(LDFLAGS)
 
 # The random sampler (generate -n and -R) counts with GMP when it's
 # installed, so that it isn't limited to 2^128 derivations at a length. Set
-# YAGG_GMP=no to build without it. Homebrew's GMP is found with brew.
+# YAGG_GMP=no to build without it. Homebrew's GMP is found with brew, and
+# included with -isystem, so that clang doesn't warn about gmpxx.h, which
+# would fail the tests that expect no output on stderr.
 GMP_PREFIX := $(shell brew --prefix gmp 2>/dev/null)
-GMP_CFLAGS := $(if $(GMP_PREFIX),-I$(GMP_PREFIX)/include)
+GMP_CFLAGS := $(if $(GMP_PREFIX),-isystem $(GMP_PREFIX)/include)
 GMP_LIBS := $(if $(GMP_PREFIX),-L$(GMP_PREFIX)/lib) -lgmpxx -lgmp
 ifeq ($(origin YAGG_GMP),undefined)
 YAGG_GMP := $(shell printf '\043include <gmpxx.h>\nint main() { mpz_class a(1); return a.get_si() - 1; }\n' | \

@@ -4266,9 +4266,10 @@ B<ssh>, or whatever the I<RSYNC_RSH> environment variable is set to.
 
 =item B<-M>
 
-Pass these additional arguments to "make". This is useful if you want to set a
-control what is built on the remote machine. For example, you can send
-"LD=g++" to set g++ as the linker, or send "test" to run the tests.
+Pass these additional arguments to "make", to set its variables or control
+what it builds. For example, "-j4" builds four files at once, "LD=g++" sets
+g++ as the linker, "CFLAGS=-O0" compiles faster without optimizing (the
+makefile still adds its own -I directories), and "test" runs the tests.
 
 =item B<-n <count>>
 

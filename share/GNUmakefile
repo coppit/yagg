@@ -140,9 +140,11 @@ ETCDIR = etc
 UTILSDIR ?= util
 DOCUMENTDIR = doc
 
-# Add $(BUILDDIR) because there may be generated .h files from yacc.
-CFLAGS          := -I$(SRCDIR) -I$(BUILDDIR) -I$(SRCDIR)/model $(CFLAGS)
-LDFLAGS         := -L$(LIBDIR) $(LDFLAGS)
+# Add $(BUILDDIR) because there may be generated .h files from yacc. Use
+# override so that the directories are added to flags set on make's command
+# line too (make CFLAGS=-O0), which otherwise replace them.
+override CFLAGS  := -I$(SRCDIR) -I$(BUILDDIR) -I$(SRCDIR)/model $(CFLAGS)
+override LDFLAGS := -L$(LIBDIR) $(LDFLAGS)
 
 # -----------------------------------------------------------------------------
 

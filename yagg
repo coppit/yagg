@@ -2438,15 +2438,18 @@ EOF
 
   return undef if $code eq '';  ## no critic (ProhibitExplicitReturnUndef)
 
-  # yacc's YYERROR drops the string, as a call to yyerror() does, and skips
-  # the rest of the action
-  if ($code =~ /\bYYERROR\b/)
+  # yacc's YYERROR and YYABORT, and bison's YYNOMEM, make the parse fail, so
+  # they drop the string, as a call to yyerror() does, and skip the rest of
+  # the action. YYACCEPT makes the parse succeed, so it only skips the rest
+  # of the action.
+  if ($code =~ /\b(YYERROR|YYABORT|YYNOMEM|YYACCEPT)\b/)
   {
     my $yyerror = "$terminal_data->{'OPTIONS'}{'prefix'}error";
 
-    $code =~
-      s/\bYYERROR\b/do { $yyerror("YYERROR"); goto yagg_yyerror; } while (0)/g;
-    $code = "{\n$code\n}\nyagg_yyerror: ;";
+    my $reject = qq{do { $yyerror("%s"); goto yagg_end_of_action; } while (0)};
+    $code =~ s/\b(YYERROR|YYABORT|YYNOMEM)\b/sprintf($reject, $1)/ge;
+    $code =~ s/\bYYACCEPT\b/do { goto yagg_end_of_action; } while (0)/g;
+    $code = "{\n$code\n}\nyagg_end_of_action: ;";
   }
 
   return $code;
@@ -4501,6 +4504,11 @@ As in yacc and bison, C<YYERROR> also drops the string, and skips the rest
 of the action block:
 
   nonterminal : rule_1 { if (*$1 == "foo") YYERROR; $$ = new string(*$1); } ;
+
+C<YYABORT>, and bison's C<YYNOMEM>, make bison's parser fail too, so they do
+the same. C<YYACCEPT> makes bison's parser stop and succeed, ignoring the
+rest of its input. B<yagg> skips the rest of the action block for it, but
+does not drop the string, and still generates the rest of it.
 
 =head2 Bison Syntax
 

@@ -17,6 +17,9 @@ Revision history for yagg
     their actions, for testing yagg with yagg_check. Each keeps its own
     license.
   - yagg is now distributed under the GNU General Public License, version 3.
+  - YYABORT in an action drops the string, as YYERROR does, since it too
+    makes bison's parser fail. So does bison's YYNOMEM. YYACCEPT skips the
+    rest of the action and keeps the string.
 
 1.4400  2026-12-11
   - The shared forest is lazy: it computes each next string from the

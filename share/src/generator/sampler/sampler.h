@@ -11,7 +11,7 @@ using namespace std;
 #include "generator/forest/forest.h"
 
 // Uniform random sampling of the strings of a given length, without
-// enumerating them (generate -s). See the "Random sampling" section of yagg's
+// enumerating them (generate -n). See the -n option in yagg's
 // documentation.
 //
 // The derivations of a symbol at a length, ignoring actions, are counted per

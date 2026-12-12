@@ -2352,7 +2352,7 @@ sub Generate_Nonterminals
     }
 
     # Every nonterminal describes its productions as a Forest_Symbol, so
-    # that generate -s can count and sample its derivations
+    # that generate -n can count and sample its derivations
     my $forest_code = Forest_Code($nonterminal, \@productions, $grammar);
 
     Write_Nonterminal_Header_File($tempdir,$nonterminal,\@productions,
@@ -2924,7 +2924,7 @@ sub Generate_Grammar_Properties
       "ambiguous. The generator may repeat strings or never finish.\n");
   }
 
-  # Why generate -s can't sample the grammar, if it can't
+  # Why generate -n can't sample the grammar, if it can't
   my $unsupported = 'NULL';
   if (@cycle)
   {

@@ -89,7 +89,7 @@ public:
   virtual const bool Get_Accessed() const;
   virtual void Set_Accessed(const bool accessed);
 
-  // Force the rule to one derivation when sampling (generate -s): its next
+  // Force the rule to one derivation when sampling (generate -n): its next
   // Initialize and Reset_String offer only that one. NULL when not sampling.
   void Set_Sample(const Sample_Node *in_sample) { m_sample = in_sample; }
   const Sample_Node* Get_Sample() const { return m_sample; }

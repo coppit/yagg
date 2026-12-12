@@ -260,4 +260,13 @@ private:
 };
 
 
+// Instantiated in sampler.cc. Declaring that here keeps clang's
+// -Wundefined-var-template quiet about the static members.
+extern template class Sampler_Of<Sample_Count_128>;
+extern template class Sample_Permutation<Sample_Count_128>;
+#ifdef YAGG_GMP
+extern template class Sampler_Of<mpz_class>;
+extern template class Sample_Permutation<mpz_class>;
+#endif
+
 #endif // SAMPLER_H

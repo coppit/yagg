@@ -4,6 +4,9 @@ Revision history for yagg
   - On macOS, clang warned about Homebrew's gmpxx.h while building the
     generated code, which failed the tests that expect no warnings. GMP's
     headers are now included with -isystem.
+  - clang also warned, while building the generated code on macOS, that the
+    sampler's static members had no definition; the header now declares the
+    instantiations that sampler.cc provides.
   - The random sampler (-n, -R) skips the lengths a rule can't have when it
     counts, and counts the trees of grammars with equivalence terminals,
     such as id_#, by how many instances of each they have, then the ways to

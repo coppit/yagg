@@ -157,7 +157,7 @@ public:
 
 private:
   // The sampler skips the lengths that Suffix_Has_Strings rules out
-  friend class Sampler;
+  template <typename> friend class Sampler_Of;
 
   struct Frame
   {

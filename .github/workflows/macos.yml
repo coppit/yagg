@@ -37,6 +37,8 @@ jobs:
       # Makefile.PL needs Parse::Yapp to write the parsers and
       # File::ShareDir::Install to install share/, so install them before
       # asking Makefile.PL for the other dependencies.
+      - name: Install GMP
+        run: brew install gmp
       - name: Install dependencies
         run: |
           cpanm --notest Parse::Yapp File::ShareDir::Install

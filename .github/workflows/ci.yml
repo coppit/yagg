@@ -68,6 +68,12 @@ jobs:
       image: perldocker/perl-tester:${{ matrix.perl-version }}
     steps:
       - uses: actions/checkout@v7
+      # GMP lets the generated code sample past 2^128 derivations; t/sample.t
+      # tests both with and without it
+      - name: Install GMP
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends libgmp-dev
       # Makefile.PL needs Parse::Yapp to write the parsers and
       # File::ShareDir::Install to install share/, so install them before asking Makefile.PL for the other dependencies.
       - name: Install dependencies
@@ -93,7 +99,7 @@ jobs:
       - name: Install bison and flex
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends bison flex
+          sudo apt-get install -y --no-install-recommends bison flex libgmp-dev
       - name: Install dependencies
         run: |
           cpanm --notest Parse::Yapp File::ShareDir::Install

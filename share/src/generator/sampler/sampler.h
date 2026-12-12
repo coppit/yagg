@@ -28,9 +28,64 @@ using namespace std;
 // the actions accept are thus a uniform sample of the strings the generator
 // would print.
 
-// Counts are 128-bit. Grammars with more derivations at a length than that
-// aren't supported yet.
-__extension__ typedef unsigned __int128 Sample_Count;
+// Counts are 128-bit, and when the generator is built with GMP (the
+// GNUmakefile defines YAGG_GMP when it finds it), GMP integers too, with no
+// limit. Sampling counts in 128 bits first, which is faster, and only with
+// GMP when a length has more derivations than that.
+__extension__ typedef unsigned __int128 Sample_Count_128;
+
+inline unsigned long long Low_64_Bits(const Sample_Count_128 &in_count)
+{
+  return (unsigned long long)in_count;
+}
+
+inline unsigned int To_Unsigned(const Sample_Count_128 &in_count)
+{
+  return (unsigned int)in_count;
+}
+
+// Writes a count in decimal
+string To_String(Sample_Count_128 in_count);
+
+#ifdef YAGG_GMP
+#include <gmpxx.h>
+
+inline unsigned long long Low_64_Bits(const mpz_class &in_count)
+{
+  // The lowest limb, which is 64 bits on the 64-bit platforms yagg supports
+  return (unsigned long long)mpz_getlimbn(in_count.get_mpz_t(), 0);
+}
+
+inline unsigned int To_Unsigned(const mpz_class &in_count)
+{
+  return (unsigned int)in_count.get_ui();
+}
+
+string To_String(const mpz_class &in_count);
+#endif
+
+// Whether a count type has a largest value, and what it is
+template <typename Number> struct Count_Traits;
+
+template <> struct Count_Traits<Sample_Count_128>
+{
+  static const bool bounded = true;
+  static Sample_Count_128 Maximum() { return ~(Sample_Count_128)0; }
+  static Sample_Count_128 From_64_Bits(const unsigned long long in_bits)
+    { return in_bits; }
+};
+
+#ifdef YAGG_GMP
+template <> struct Count_Traits<mpz_class>
+{
+  static const bool bounded = false;
+  // No count is ever this
+  static mpz_class Maximum() { return -1; }
+  // GMP takes unsigned long, which is 64 bits on those platforms
+  static mpz_class From_64_Bits(const unsigned long long in_bits)
+    { return mpz_class((unsigned long)in_bits); }
+};
+#endif
 
 // A derivation: the choice at one of its nodes, and its children
 struct Sample_Node
@@ -53,26 +108,34 @@ private:
   Sample_Node& operator=(const Sample_Node &);
 };
 
+// What doesn't depend on the count type
 class Sampler
 {
 public:
-  // The number of derivations of the symbol at the length, ignoring actions.
-  // Sets Overflowed() if it doesn't fit in a Sample_Count.
-  static Sample_Count Count(const Forest_Symbol &in_symbol,
-    const unsigned int in_length);
-  static bool Overflowed() { return s_overflowed; }
-
-  // The derivation numbered in_index, below Count(in_symbol, in_length).
-  // The caller deletes it.
-  static Sample_Node* Unrank(const Forest_Symbol &in_symbol,
-    const unsigned int in_length, Sample_Count in_index);
-
   // A derivation's tokens, as Forest_Cursor writes them
   static void Append_Tokens(const Sample_Node *in_node, string &out_string);
 
   // Why the grammar can't be sampled, or NULL. Written by yagg in
   // model/utility/grammar_properties.cc.
   static const char* const s_unsupported;
+};
+
+// The counting and unranking, with counts of type Number: Sample_Count_128,
+// or mpz_class with GMP
+template <typename Number>
+class Sampler_Of
+{
+public:
+  // The number of derivations of the symbol at the length, ignoring actions.
+  // Sets Overflowed() if it doesn't fit in a Number.
+  static Number Count(const Forest_Symbol &in_symbol,
+    const unsigned int in_length);
+  static bool Overflowed() { return s_overflowed; }
+
+  // The derivation numbered in_index, below Count(in_symbol, in_length).
+  // The caller deletes it.
+  static Sample_Node* Unrank(const Forest_Symbol &in_symbol,
+    const unsigned int in_length, Number in_index);
 
 private:
   // How many instances of each equivalence terminal a tree has, by the
@@ -82,7 +145,7 @@ private:
   // trees are counted by their occurrences alone. This counts the strings
   // the generator prints, since strings that only rename values are one.
   typedef vector<unsigned int> Occurrences;
-  typedef map<Occurrences, Sample_Count> Counts_By_Occurrences;
+  typedef map<Occurrences, Number> Counts_By_Occurrences;
 
   static Occurrences Plus(const Occurrences &a, const Occurrences &b);
   // a - b, or false if b has more of some class
@@ -104,21 +167,21 @@ private:
   // The ways to give values to in_remaining more instances of the terminal,
   // when earlier ones use in_used values: each reuses one of them or takes
   // the next one, if the terminal has it
-  static Sample_Count Completions(const Forest_Symbol &in_terminal,
+  static Number Completions(const Forest_Symbol &in_terminal,
     const unsigned int in_remaining, const unsigned int in_used);
   // The product of Completions(terminal, k, 0) over the classes
-  static Sample_Count Value_Choices(const Occurrences &in_occurrences);
+  static Number Value_Choices(const Occurrences &in_occurrences);
 
   // The tree numbered in_index among those of the symbol at the length with
   // the occurrences. Equivalence terminals get their tokens afterward.
   static void Unrank_Into(Sample_Node &out_node,
     const Forest_Symbol &in_symbol, const unsigned int in_length,
-    const Occurrences &in_occurrences, Sample_Count in_index);
+    const Occurrences &in_occurrences, Number in_index);
   // The equivalence terminals of a tree, per class, in string order
   static void Collect_Occurrences(Sample_Node *in_node,
     vector< vector<Sample_Node*> > &io_occurrences);
 
-  static Sample_Count Plain_Count(const Forest_Symbol &in_symbol,
+  static Number Plain_Count(const Forest_Symbol &in_symbol,
     const unsigned int in_length);
 
   // Whether rule in_index of the production can have in_child_length, and
@@ -140,30 +203,30 @@ private:
     map< pair<unsigned int, unsigned int>, Counts_By_Occurrences > >
     s_tree_suffixes;
   // Per terminal, Completions by remaining and used, kept like s_counts
-  static map<const Forest_Symbol*, vector< vector<Sample_Count> > >
+  static map<const Forest_Symbol*, vector< vector<Number> > >
     s_completions;
 
   // The number of derivations of the rules of the production from in_index
   // on, when they have in_length in total. It doesn't depend on the length of
   // the production's nonterminal, so it is kept per production.
-  static Sample_Count Suffix(const Forest_Symbol::Production &in_production,
+  static Number Suffix(const Forest_Symbol::Production &in_production,
     const unsigned int in_index, const unsigned int in_length);
 
   // Plain_Count and Plain_Unrank_Into are for symbols with no equivalence
   // terminal below them
   static void Plain_Unrank_Into(Sample_Node &out_node,
     const Forest_Symbol &in_symbol, const unsigned int in_length,
-    Sample_Count in_index);
+    Number in_index);
 
-  static Sample_Count Add(const Sample_Count a, const Sample_Count b);
-  static Sample_Count Multiply(const Sample_Count a, const Sample_Count b);
+  static Number Add(const Number &a, const Number &b);
+  static Number Multiply(const Number &a, const Number &b);
 
   // Per symbol, the count at each length; 0 means unknown, otherwise the
   // count plus 1 (so a count of the maximum is treated as overflow)
-  static map<const Forest_Symbol*, vector<Sample_Count> > s_counts;
+  static map<const Forest_Symbol*, vector<Number> > s_counts;
   // Per production, Suffix at each index and length, kept like s_counts
   static map<const Forest_Symbol::Production*,
-    vector< vector<Sample_Count> > > s_suffixes;
+    vector< vector<Number> > > s_suffixes;
   static bool s_overflowed;
 };
 
@@ -173,25 +236,28 @@ private:
 // the smallest even number of bits that holds N - 1, with cycle walking for
 // the values of N and above. At most 4 tries per value on average. The i-th
 // value for i = 0, 1, ... visits every number below N once.
+template <typename Number>
 class Sample_Permutation
 {
 public:
-  Sample_Permutation(const Sample_Count in_size, const unsigned long long in_seed);
+  Sample_Permutation(const Number in_size, const unsigned long long in_seed);
 
-  Sample_Count operator()(const Sample_Count in_position) const;
+  Number operator()(const Number in_position) const;
 
 private:
   static const unsigned int ROUNDS = 6;
 
-  Sample_Count m_size;
+  Number m_size;
   unsigned int m_half_bits;
-  unsigned long long m_mask;
+  Number m_mask;
   unsigned long long m_keys[ROUNDS];
 
-  Sample_Count Encrypt(const Sample_Count in_value) const;
+  Number Encrypt(const Number in_value) const;
+  // The round function: m_half_bits pseudo-random bits from the right half
+  // and the round's key
+  Number Round(const Number &in_right,
+    const unsigned long long in_key) const;
 };
 
-// Writes a Sample_Count in decimal
-string To_String(Sample_Count in_count);
 
 #endif // SAMPLER_H

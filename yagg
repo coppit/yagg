@@ -4362,16 +4362,23 @@ chosen, as it is printed twice by the full search.
 Equivalence classes count as the full search prints them: with
 C<[ a | b | c ]>, C<a + a> and C<a + b> are the only strings of
 C<VARIABLE "+" VARIABLE>, so each is chosen half the time, and C<c> never
-appears. The sampler counts the derivations by how many values of each
-class the terminals before them use.
+appears. The sampler counts the trees by how many instances of each class
+they have, and each tree's strings by the ways to give those instances
+values.
 
 When the actions reject most derivations, as in the fault tree examples, each
 string takes many tries to find. A handful is still quick, but asking for
 most of the strings can take longer than printing them all.
 
-It can't yet choose at random in grammars that are infinitely ambiguous, nor
-at lengths with more than 2^128 derivations. Then it says so, and prints
-the first strings of the search instead.
+It counts in 128 bits, and with GMP (L<https://gmplib.org/>) at lengths
+with more derivations than that. The generator's GNUmakefile uses GMP when
+it finds it: install libgmp-dev (Debian, Ubuntu), gmp-devel (Fedora) or gmp
+(Homebrew) to sample long strings. Without GMP, -n at such a length says so
+and exits with an error. Set YAGG_GMP=no, as in -M YAGG_GMP=no, to build
+without it.
+
+It can't yet choose at random in grammars that are infinitely ambiguous.
+Then it says so, and prints the first strings of the search instead.
 
 =item B<-r <length>>
 

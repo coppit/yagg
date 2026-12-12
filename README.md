@@ -48,6 +48,10 @@ ar and find. rsync is needed only to write the generated code to a remote
 machine. Set YAGG_MAKE, YAGG_CXX and so on to use other programs;
 see the ENVIRONMENT section of `perldoc yagg`. On Windows, use WSL.
 
+Optionally, the generated code uses GMP, if it's installed (libgmp-dev,
+gmp-devel or Homebrew's gmp), so that `generate -n` can choose strings at
+random at lengths with more than 2^128 derivations.
+
 ## Installation
 
 The easiest way to install is with a CPAN client:

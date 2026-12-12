@@ -4,22 +4,42 @@
 #include <cassert>
 #include <set>
 
-map<const Forest_Symbol*, vector<Sample_Count> > Sampler::s_counts;
-map<const Forest_Symbol::Production*, vector< vector<Sample_Count> > >
-  Sampler::s_suffixes;
-bool Sampler::s_overflowed = false;
-map<const Forest_Symbol*, unsigned int> Sampler::s_classes;
-map<const Forest_Symbol*, bool> Sampler::s_has_equivalence;
-vector<const Forest_Symbol*> Sampler::s_class_terminals;
-map<const Forest_Symbol*, map<unsigned int, Sampler::Counts_By_Occurrences> >
-  Sampler::s_tree_counts;
+template <typename Number>
+map<const Forest_Symbol*, vector<Number> > Sampler_Of<Number>::s_counts;
+template <typename Number>
+map<const Forest_Symbol::Production*, vector< vector<Number> > >
+  Sampler_Of<Number>::s_suffixes;
+template <typename Number>
+bool Sampler_Of<Number>::s_overflowed = false;
+template <typename Number>
+map<const Forest_Symbol*, unsigned int> Sampler_Of<Number>::s_classes;
+template <typename Number>
+map<const Forest_Symbol*, bool> Sampler_Of<Number>::s_has_equivalence;
+template <typename Number>
+vector<const Forest_Symbol*> Sampler_Of<Number>::s_class_terminals;
+template <typename Number>
+map<const Forest_Symbol*,
+  map<unsigned int, typename Sampler_Of<Number>::Counts_By_Occurrences> >
+  Sampler_Of<Number>::s_tree_counts;
+template <typename Number>
 map<const Forest_Symbol::Production*,
-  map< pair<unsigned int, unsigned int>, Sampler::Counts_By_Occurrences > >
-  Sampler::s_tree_suffixes;
-map<const Forest_Symbol*, vector< vector<Sample_Count> > >
-  Sampler::s_completions;
+  map< pair<unsigned int, unsigned int>,
+    typename Sampler_Of<Number>::Counts_By_Occurrences > >
+  Sampler_Of<Number>::s_tree_suffixes;
+template <typename Number>
+map<const Forest_Symbol*, vector< vector<Number> > >
+  Sampler_Of<Number>::s_completions;
 
-static const Sample_Count MAXIMUM_COUNT = ~(Sample_Count)0;
+// ---------------------------------------------------------------------------
+
+static unsigned long long Mix(unsigned long long x)
+{
+  // splitmix64's finalizer
+  x += 0x9e3779b97f4a7c15ULL;
+  x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+  x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
+  return x ^ (x >> 31);
+}
 
 // ---------------------------------------------------------------------------
 
@@ -32,12 +52,14 @@ Sample_Node::~Sample_Node()
 
 // ---------------------------------------------------------------------------
 
-Sample_Count Sampler::Add(const Sample_Count a, const Sample_Count b)
+template <typename Number>
+Number Sampler_Of<Number>::Add(const Number &a, const Number &b)
 {
-  if (MAXIMUM_COUNT - a < b)
+  if (Count_Traits<Number>::bounded &&
+      Count_Traits<Number>::Maximum() - a < b)
   {
     s_overflowed = true;
-    return MAXIMUM_COUNT;
+    return Count_Traits<Number>::Maximum();
   }
 
   return a + b;
@@ -45,12 +67,15 @@ Sample_Count Sampler::Add(const Sample_Count a, const Sample_Count b)
 
 // ---------------------------------------------------------------------------
 
-Sample_Count Sampler::Multiply(const Sample_Count a, const Sample_Count b)
+template <typename Number>
+Number Sampler_Of<Number>::Multiply(const Number &a,
+  const Number &b)
 {
-  if (a != 0 && b > MAXIMUM_COUNT / a)
+  if (Count_Traits<Number>::bounded && a != 0 &&
+      b > Count_Traits<Number>::Maximum() / a)
   {
     s_overflowed = true;
-    return MAXIMUM_COUNT;
+    return Count_Traits<Number>::Maximum();
   }
 
   return a * b;
@@ -58,7 +83,8 @@ Sample_Count Sampler::Multiply(const Sample_Count a, const Sample_Count b)
 
 // ---------------------------------------------------------------------------
 
-bool Sampler::Has_Strings(const Forest_Symbol::Production &in_production,
+template <typename Number>
+bool Sampler_Of<Number>::Has_Strings(const Forest_Symbol::Production &in_production,
   const unsigned int in_index, const unsigned int in_child_length,
   const unsigned int in_length)
 {
@@ -70,15 +96,16 @@ bool Sampler::Has_Strings(const Forest_Symbol::Production &in_production,
 
 // ---------------------------------------------------------------------------
 
-Sample_Count Sampler::Plain_Count(const Forest_Symbol &in_symbol,
+template <typename Number>
+Number Sampler_Of<Number>::Plain_Count(const Forest_Symbol &in_symbol,
   const unsigned int in_length)
 {
   // Once a count is too big, the sample can't be taken: stop counting, so
   // that a long length doesn't take long to find that out
   if (s_overflowed)
-    return MAXIMUM_COUNT;
+    return Count_Traits<Number>::Maximum();
 
-  vector<Sample_Count> &known = s_counts[&in_symbol];
+  vector<Number> &known = s_counts[&in_symbol];
   if (in_length < known.size() && known[in_length] != 0)
     return known[in_length] - 1;
 
@@ -90,7 +117,7 @@ Sample_Count Sampler::Plain_Count(const Forest_Symbol &in_symbol,
   if (in_progress.count(key))
     return 0;
 
-  Sample_Count count = 0;
+  Number count = 0;
 
   if (in_symbol.is_terminal)
   {
@@ -109,21 +136,22 @@ Sample_Count Sampler::Plain_Count(const Forest_Symbol &in_symbol,
     in_progress.erase(key);
   }
 
-  if (count == MAXIMUM_COUNT)
+  if (count == Count_Traits<Number>::Maximum())
     s_overflowed = true;
 
   // s_counts may have grown while counting the productions
-  vector<Sample_Count> &memo = s_counts[&in_symbol];
+  vector<Number> &memo = s_counts[&in_symbol];
   if (memo.size() <= in_length)
     memo.resize(in_length + 1, 0);
-  memo[in_length] = count == MAXIMUM_COUNT ? MAXIMUM_COUNT : count + 1;
+  memo[in_length] = count == Count_Traits<Number>::Maximum() ? Count_Traits<Number>::Maximum() : count + 1;
 
   return count;
 }
 
 // ---------------------------------------------------------------------------
 
-Sample_Count Sampler::Suffix(const Forest_Symbol::Production &in_production,
+template <typename Number>
+Number Sampler_Of<Number>::Suffix(const Forest_Symbol::Production &in_production,
   const unsigned int in_index, const unsigned int in_length)
 {
   const unsigned int rules = in_production.children.size();
@@ -132,9 +160,9 @@ Sample_Count Sampler::Suffix(const Forest_Symbol::Production &in_production,
     return in_length == 0 ? 1 : 0;
 
   if (s_overflowed)
-    return MAXIMUM_COUNT;
+    return Count_Traits<Number>::Maximum();
 
-  vector< vector<Sample_Count> > &all = s_suffixes[&in_production];
+  vector< vector<Number> > &all = s_suffixes[&in_production];
   if (all.size() < rules)
     all.resize(rules);
   if (in_length < all[in_index].size() && all[in_index][in_length] != 0)
@@ -142,39 +170,40 @@ Sample_Count Sampler::Suffix(const Forest_Symbol::Production &in_production,
 
   const Forest_Symbol &child = *in_production.children[in_index];
 
-  Sample_Count suffix = 0;
+  Number suffix = 0;
   for (unsigned int length = 0; length <= in_length; length++)
   {
     if (!Has_Strings(in_production, in_index, length, in_length))
       continue;
 
-    const Sample_Count child_count = Plain_Count(child, length);
+    const Number child_count = Plain_Count(child, length);
     if (child_count == 0)
       continue;
 
-    const Sample_Count rest = Suffix(in_production, in_index + 1,
+    const Number rest = Suffix(in_production, in_index + 1,
       in_length - length);
     if (rest != 0)
       suffix = Add(suffix, Multiply(child_count, rest));
   }
 
-  if (suffix == MAXIMUM_COUNT)
+  if (suffix == Count_Traits<Number>::Maximum())
     s_overflowed = true;
 
   // s_suffixes may have grown while counting
-  vector<Sample_Count> &memo = s_suffixes[&in_production][in_index];
+  vector<Number> &memo = s_suffixes[&in_production][in_index];
   if (memo.size() <= in_length)
     memo.resize(in_length + 1, 0);
-  memo[in_length] = suffix == MAXIMUM_COUNT ? MAXIMUM_COUNT : suffix + 1;
+  memo[in_length] = suffix == Count_Traits<Number>::Maximum() ? Count_Traits<Number>::Maximum() : suffix + 1;
 
   return suffix;
 }
 
 // ---------------------------------------------------------------------------
 
-void Sampler::Plain_Unrank_Into(Sample_Node &out_node,
+template <typename Number>
+void Sampler_Of<Number>::Plain_Unrank_Into(Sample_Node &out_node,
   const Forest_Symbol &in_symbol, const unsigned int in_length,
-  Sample_Count in_index)
+  Number in_index)
 {
   out_node.symbol = &in_symbol;
   out_node.length = in_length;
@@ -182,7 +211,7 @@ void Sampler::Plain_Unrank_Into(Sample_Node &out_node,
   if (in_symbol.is_terminal)
   {
     assert(in_index < in_symbol.terminal_tokens(in_length).size());
-    out_node.token = (unsigned int)in_index;
+    out_node.token = To_Unsigned(in_index);
     return;
   }
 
@@ -193,7 +222,7 @@ void Sampler::Plain_Unrank_Into(Sample_Node &out_node,
     if (!production.Applies(in_length))
       continue;
 
-    const Sample_Count production_count = Suffix(production, 0, in_length);
+    const Number production_count = Suffix(production, 0, in_length);
 
     if (in_index >= production_count)
     {
@@ -217,13 +246,13 @@ void Sampler::Plain_Unrank_Into(Sample_Node &out_node,
         // lengths that this one has derivations for. Counting them at the
         // others can overflow, though no derivation has those lengths, and
         // an overflow stops all counting.
-        const Sample_Count child_count = Plain_Count(child, length);
+        const Number child_count = Plain_Count(child, length);
         if (child_count == 0)
           continue;
 
-        const Sample_Count rest = Suffix(production, i + 1,
+        const Number rest = Suffix(production, i + 1,
           remaining - length);
-        const Sample_Count block = rest == 0 ? 0 :
+        const Number block = rest == 0 ? 0 :
           Multiply(child_count, rest);
 
         if (in_index >= block)
@@ -251,7 +280,8 @@ void Sampler::Plain_Unrank_Into(Sample_Node &out_node,
 
 // ---------------------------------------------------------------------------
 
-void Sampler::Prepare(const Forest_Symbol &in_symbol)
+template <typename Number>
+void Sampler_Of<Number>::Prepare(const Forest_Symbol &in_symbol)
 {
   if (s_has_equivalence.count(&in_symbol))
     return;
@@ -318,16 +348,18 @@ void Sampler::Prepare(const Forest_Symbol &in_symbol)
 
 // ---------------------------------------------------------------------------
 
-bool Sampler::Has_Equivalence(const Forest_Symbol &in_symbol)
+template <typename Number>
+bool Sampler_Of<Number>::Has_Equivalence(const Forest_Symbol &in_symbol)
 {
-  map<const Forest_Symbol*, bool>::const_iterator found =
+  typename map<const Forest_Symbol*, bool>::const_iterator found =
     s_has_equivalence.find(&in_symbol);
   return found != s_has_equivalence.end() && found->second;
 }
 
 // ---------------------------------------------------------------------------
 
-Sample_Count Sampler::Count(const Forest_Symbol &in_symbol,
+template <typename Number>
+Number Sampler_Of<Number>::Count(const Forest_Symbol &in_symbol,
   const unsigned int in_length)
 {
   Prepare(in_symbol);
@@ -339,8 +371,8 @@ Sample_Count Sampler::Count(const Forest_Symbol &in_symbol,
   // equivalence terminals, up to renaming
   const Counts_By_Occurrences &counts = Count_Trees(in_symbol, in_length);
 
-  Sample_Count total = 0;
-  for (Counts_By_Occurrences::const_iterator a_count = counts.begin();
+  Number total = 0;
+  for (typename Counts_By_Occurrences::const_iterator a_count = counts.begin();
        a_count != counts.end(); a_count++)
     total = Add(total, Multiply(a_count->second,
       Value_Choices(a_count->first)));
@@ -350,7 +382,8 @@ Sample_Count Sampler::Count(const Forest_Symbol &in_symbol,
 
 // ---------------------------------------------------------------------------
 
-Sampler::Occurrences Sampler::Plus(const Occurrences &a, const Occurrences &b)
+template <typename Number>
+typename Sampler_Of<Number>::Occurrences Sampler_Of<Number>::Plus(const Occurrences &a, const Occurrences &b)
 {
   Occurrences sum(a.size() > b.size() ? a : b);
   const Occurrences &other = a.size() > b.size() ? b : a;
@@ -361,7 +394,8 @@ Sampler::Occurrences Sampler::Plus(const Occurrences &a, const Occurrences &b)
 
 // ---------------------------------------------------------------------------
 
-bool Sampler::Minus(const Occurrences &a, const Occurrences &b,
+template <typename Number>
+bool Sampler_Of<Number>::Minus(const Occurrences &a, const Occurrences &b,
   Occurrences &out_difference)
 {
   if (b.size() > a.size())
@@ -384,14 +418,15 @@ bool Sampler::Minus(const Occurrences &a, const Occurrences &b,
 
 // ---------------------------------------------------------------------------
 
-const Sampler::Counts_By_Occurrences& Sampler::Count_Trees(
+template <typename Number>
+const typename Sampler_Of<Number>::Counts_By_Occurrences& Sampler_Of<Number>::Count_Trees(
   const Forest_Symbol &in_symbol, const unsigned int in_length)
 {
   static const Counts_By_Occurrences none;
 
   map<unsigned int, Counts_By_Occurrences> &known =
     s_tree_counts[&in_symbol];
-  map<unsigned int, Counts_By_Occurrences>::iterator found =
+  typename map<unsigned int, Counts_By_Occurrences>::iterator found =
     known.find(in_length);
   if (found != known.end())
     return found->second;
@@ -411,7 +446,7 @@ const Sampler::Counts_By_Occurrences& Sampler::Count_Trees(
   }
   else if (!Has_Equivalence(in_symbol))
   {
-    const Sample_Count count = Plain_Count(in_symbol, in_length);
+    const Number count = Plain_Count(in_symbol, in_length);
     if (count != 0)
       counts[Occurrences()] = count;
   }
@@ -440,7 +475,7 @@ const Sampler::Counts_By_Occurrences& Sampler::Count_Trees(
       const Counts_By_Occurrences &production_counts =
         Suffix_Trees(*a_production, 0, in_length);
 
-      for (Counts_By_Occurrences::const_iterator a_count =
+      for (typename Counts_By_Occurrences::const_iterator a_count =
              production_counts.begin();
            a_count != production_counts.end(); a_count++)
         counts[a_count->first] = Add(counts[a_count->first], a_count->second);
@@ -454,7 +489,8 @@ const Sampler::Counts_By_Occurrences& Sampler::Count_Trees(
 
 // ---------------------------------------------------------------------------
 
-const Sampler::Counts_By_Occurrences& Sampler::Suffix_Trees(
+template <typename Number>
+const typename Sampler_Of<Number>::Counts_By_Occurrences& Sampler_Of<Number>::Suffix_Trees(
   const Forest_Symbol::Production &in_production,
   const unsigned int in_index, const unsigned int in_length)
 {
@@ -462,7 +498,7 @@ const Sampler::Counts_By_Occurrences& Sampler::Suffix_Trees(
 
   map< pair<unsigned int, unsigned int>, Counts_By_Occurrences > &known =
     s_tree_suffixes[&in_production];
-  map< pair<unsigned int, unsigned int>, Counts_By_Occurrences >::iterator
+  typename map< pair<unsigned int, unsigned int>, Counts_By_Occurrences >::iterator
     found = known.find(key);
   if (found != known.end())
     return found->second;
@@ -492,14 +528,14 @@ const Sampler::Counts_By_Occurrences& Sampler::Suffix_Trees(
       const Counts_By_Occurrences &rest_counts = Suffix_Trees(in_production,
         in_index + 1, in_length - length);
 
-      for (Counts_By_Occurrences::const_iterator a_child_count =
+      for (typename Counts_By_Occurrences::const_iterator a_child_count =
              child_counts.begin();
            a_child_count != child_counts.end(); a_child_count++)
-        for (Counts_By_Occurrences::const_iterator a_rest_count =
+        for (typename Counts_By_Occurrences::const_iterator a_rest_count =
                rest_counts.begin();
              a_rest_count != rest_counts.end(); a_rest_count++)
         {
-          Sample_Count &count =
+          Number &count =
             counts[Plus(a_child_count->first, a_rest_count->first)];
           count = Add(count,
             Multiply(a_child_count->second, a_rest_count->second));
@@ -516,38 +552,40 @@ const Sampler::Counts_By_Occurrences& Sampler::Suffix_Trees(
 // numbered by restricted growth strings: each occurrence takes one of the
 // values the ones before it use, or the next value, if the terminal has one.
 // This is how the generator itself tries them.
-Sample_Count Sampler::Completions(const Forest_Symbol &in_terminal,
+template <typename Number>
+Number Sampler_Of<Number>::Completions(const Forest_Symbol &in_terminal,
   const unsigned int in_remaining, const unsigned int in_used)
 {
   if (in_remaining == 0)
     return 1;
 
-  vector< vector<Sample_Count> > &known = s_completions[&in_terminal];
+  vector< vector<Number> > &known = s_completions[&in_terminal];
   if (known.size() <= in_remaining)
     known.resize(in_remaining + 1);
   if (in_used < known[in_remaining].size() &&
       known[in_remaining][in_used] != 0)
     return known[in_remaining][in_used] - 1;
 
-  Sample_Count count = Multiply(in_used,
+  Number count = Multiply(in_used,
     Completions(in_terminal, in_remaining - 1, in_used));
   if (in_terminal.equivalence_values(in_used + 1) > in_used)
     count = Add(count, Completions(in_terminal, in_remaining - 1,
       in_used + 1));
 
-  vector<Sample_Count> &memo = s_completions[&in_terminal][in_remaining];
+  vector<Number> &memo = s_completions[&in_terminal][in_remaining];
   if (memo.size() <= in_used)
     memo.resize(in_used + 1, 0);
-  memo[in_used] = count == MAXIMUM_COUNT ? MAXIMUM_COUNT : count + 1;
+  memo[in_used] = count == Count_Traits<Number>::Maximum() ? Count_Traits<Number>::Maximum() : count + 1;
 
   return count;
 }
 
 // ---------------------------------------------------------------------------
 
-Sample_Count Sampler::Value_Choices(const Occurrences &in_occurrences)
+template <typename Number>
+Number Sampler_Of<Number>::Value_Choices(const Occurrences &in_occurrences)
 {
-  Sample_Count choices = 1;
+  Number choices = 1;
   for (unsigned int c = 0; c < in_occurrences.size(); c++)
     if (in_occurrences[c] > 0)
       choices = Multiply(choices,
@@ -557,18 +595,20 @@ Sample_Count Sampler::Value_Choices(const Occurrences &in_occurrences)
 
 // ---------------------------------------------------------------------------
 
-static Sample_Count Count_For(const map<vector<unsigned int>, Sample_Count>
+template <typename Number>
+static Number Count_For(const map<vector<unsigned int>, Number>
   &in_counts, const vector<unsigned int> &in_occurrences)
 {
-  map<vector<unsigned int>, Sample_Count>::const_iterator found =
+  typename map<vector<unsigned int>, Number>::const_iterator found =
     in_counts.find(in_occurrences);
   return found == in_counts.end() ? 0 : found->second;
 }
 
 // ---------------------------------------------------------------------------
 
-Sample_Node* Sampler::Unrank(const Forest_Symbol &in_symbol,
-  const unsigned int in_length, Sample_Count in_index)
+template <typename Number>
+Sample_Node* Sampler_Of<Number>::Unrank(const Forest_Symbol &in_symbol,
+  const unsigned int in_length, Number in_index)
 {
   Prepare(in_symbol);
 
@@ -584,11 +624,11 @@ Sample_Node* Sampler::Unrank(const Forest_Symbol &in_symbol,
   // by tree, then by the values of the occurrences
   const Counts_By_Occurrences &counts = Count_Trees(in_symbol, in_length);
 
-  for (Counts_By_Occurrences::const_iterator a_count = counts.begin();
+  for (typename Counts_By_Occurrences::const_iterator a_count = counts.begin();
        a_count != counts.end(); a_count++)
   {
-    const Sample_Count choices = Value_Choices(a_count->first);
-    const Sample_Count block = Multiply(a_count->second, choices);
+    const Number choices = Value_Choices(a_count->first);
+    const Number block = Multiply(a_count->second, choices);
 
     if (in_index >= block)
     {
@@ -602,7 +642,7 @@ Sample_Node* Sampler::Unrank(const Forest_Symbol &in_symbol,
     vector< vector<Sample_Node*> > occurrences(s_class_terminals.size());
     Collect_Occurrences(node, occurrences);
 
-    Sample_Count values = in_index % choices;
+    Number values = in_index % choices;
     for (unsigned int c = 0; c < occurrences.size(); c++)
     {
       if (occurrences[c].empty())
@@ -610,8 +650,8 @@ Sample_Node* Sampler::Unrank(const Forest_Symbol &in_symbol,
 
       const Forest_Symbol &terminal = *s_class_terminals[c];
       const unsigned int k = occurrences[c].size();
-      const Sample_Count class_choices = Completions(terminal, k, 0);
-      Sample_Count index = values % class_choices;
+      const Number class_choices = Completions(terminal, k, 0);
+      Number index = values % class_choices;
       values /= class_choices;
 
       // The values in use are tokens 0 to used - 1, and the next one is
@@ -619,12 +659,12 @@ Sample_Node* Sampler::Unrank(const Forest_Symbol &in_symbol,
       unsigned int used = 0;
       for (unsigned int i = 0; i < k; i++)
       {
-        const Sample_Count each = Completions(terminal, k - i - 1, used);
-        const Sample_Count reuse = Multiply(used, each);
+        const Number each = Completions(terminal, k - i - 1, used);
+        const Number reuse = Multiply(used, each);
 
         if (index < reuse)
         {
-          occurrences[c][i]->token = (unsigned int)(index / each);
+          occurrences[c][i]->token = To_Unsigned(index / each);
           index %= each;
         }
         else
@@ -647,7 +687,8 @@ Sample_Node* Sampler::Unrank(const Forest_Symbol &in_symbol,
 
 // ---------------------------------------------------------------------------
 
-void Sampler::Collect_Occurrences(Sample_Node *in_node,
+template <typename Number>
+void Sampler_Of<Number>::Collect_Occurrences(Sample_Node *in_node,
   vector< vector<Sample_Node*> > &io_occurrences)
 {
   if (in_node->symbol->is_terminal)
@@ -665,9 +706,10 @@ void Sampler::Collect_Occurrences(Sample_Node *in_node,
 
 // ---------------------------------------------------------------------------
 
-void Sampler::Unrank_Into(Sample_Node &out_node,
+template <typename Number>
+void Sampler_Of<Number>::Unrank_Into(Sample_Node &out_node,
   const Forest_Symbol &in_symbol, const unsigned int in_length,
-  const Occurrences &in_occurrences, Sample_Count in_index)
+  const Occurrences &in_occurrences, Number in_index)
 {
   if (!Has_Equivalence(in_symbol))
   {
@@ -691,7 +733,7 @@ void Sampler::Unrank_Into(Sample_Node &out_node,
         !Forest::Suffix_Has_Strings(production, 0, in_length))
       continue;
 
-    const Sample_Count production_count =
+    const Number production_count =
       Count_For(Suffix_Trees(production, 0, in_length), in_occurrences);
 
     if (in_index >= production_count)
@@ -719,7 +761,7 @@ void Sampler::Unrank_Into(Sample_Node &out_node,
 
         const Counts_By_Occurrences &child_counts = Count_Trees(child, length);
 
-        for (Counts_By_Occurrences::const_iterator a_child_count =
+        for (typename Counts_By_Occurrences::const_iterator a_child_count =
                child_counts.begin();
              a_child_count != child_counts.end(); a_child_count++)
         {
@@ -728,9 +770,9 @@ void Sampler::Unrank_Into(Sample_Node &out_node,
                 rest_occurrences))
             continue;
 
-          const Sample_Count rest = Count_For(Suffix_Trees(production, i + 1,
+          const Number rest = Count_For(Suffix_Trees(production, i + 1,
             remaining - length), rest_occurrences);
-          const Sample_Count block = Multiply(a_child_count->second, rest);
+          const Number block = Multiply(a_child_count->second, rest);
 
           if (in_index >= block)
           {
@@ -780,30 +822,24 @@ void Sampler::Append_Tokens(const Sample_Node *in_node, string &out_string)
 
 // ---------------------------------------------------------------------------
 
-static unsigned long long Mix(unsigned long long x)
-{
-  // splitmix64's finalizer
-  x += 0x9e3779b97f4a7c15ULL;
-  x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
-  x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
-  return x ^ (x >> 31);
-}
 
 // ---------------------------------------------------------------------------
 
-Sample_Permutation::Sample_Permutation(const Sample_Count in_size,
+template <typename Number>
+Sample_Permutation<Number>::Sample_Permutation(const Number in_size,
   const unsigned long long in_seed) : m_size(in_size)
 {
   unsigned int bits = 0;
-  for (Sample_Count largest = in_size > 0 ? in_size - 1 : 0; largest != 0;
-       largest >>= 1)
+  for (Number largest = in_size > 0 ? Number(in_size - 1) :
+         Number(0);
+       largest != 0; largest >>= 1)
     bits++;
 
   m_half_bits = (bits + 1) / 2;
   if (m_half_bits == 0)
     m_half_bits = 1;
 
-  m_mask = m_half_bits >= 64 ? ~0ULL : (1ULL << m_half_bits) - 1;
+  m_mask = (Number(1) << m_half_bits) - 1;
 
   unsigned long long state = in_seed;
   for (unsigned int i = 0; i < ROUNDS; i++)
@@ -815,30 +851,60 @@ Sample_Permutation::Sample_Permutation(const Sample_Count in_size,
 
 // ---------------------------------------------------------------------------
 
-Sample_Count Sample_Permutation::Encrypt(const Sample_Count in_value) const
+template <typename Number>
+Number Sample_Permutation<Number>::Round(const Number &in_right,
+  const unsigned long long in_key) const
 {
-  unsigned long long left = (unsigned long long)(in_value >> m_half_bits);
-  unsigned long long right = (unsigned long long)in_value & m_mask;
+  if (m_half_bits <= 64)
+    return Count_Traits<Number>::From_64_Bits(Mix(Low_64_Bits(in_right) ^ in_key)) & m_mask;
 
-  for (unsigned int i = 0; i < ROUNDS; i++)
+  // Wider halves, which only GMP counts have: hash the half 64 bits at a
+  // time, then draw as many bits as it has from the hash
+  unsigned long long hash = in_key;
+  Number rest = in_right;
+  for (unsigned int bits = 0; bits < m_half_bits; bits += 64)
   {
-    const unsigned long long next = left ^ (Mix(right ^ m_keys[i]) & m_mask);
-    left = right;
-    right = next;
+    hash = Mix(hash ^ Low_64_Bits(rest));
+    rest >>= 64;
   }
 
-  return ((Sample_Count)left << m_half_bits) | right;
+  Number result = 0;
+  for (unsigned int bits = 0, chunk = 1; bits < m_half_bits;
+       bits += 64, chunk++)
+    result = (result << 64) |
+      Count_Traits<Number>::From_64_Bits(Mix(hash ^ (chunk * 0x9e3779b97f4a7c15ULL)));
+
+  return result & m_mask;
 }
 
 // ---------------------------------------------------------------------------
 
-Sample_Count Sample_Permutation::operator()(const Sample_Count in_position) const
+template <typename Number>
+Number Sample_Permutation<Number>::Encrypt(const Number in_value) const
+{
+  Number left = in_value >> m_half_bits;
+  Number right = in_value & m_mask;
+
+  for (unsigned int i = 0; i < ROUNDS; i++)
+  {
+    const Number next = left ^ Round(right, m_keys[i]);
+    left = right;
+    right = next;
+  }
+
+  return (left << m_half_bits) | right;
+}
+
+// ---------------------------------------------------------------------------
+
+template <typename Number>
+Number Sample_Permutation<Number>::operator()(const Number in_position) const
 {
   assert(in_position < m_size);
 
   // Walk the cycle until it comes back into range. The network permutes
   // all 2 * m_half_bits bit values, so this permutes those below m_size.
-  Sample_Count value = in_position;
+  Number value = in_position;
   do
     value = Encrypt(value);
   while (value >= m_size);
@@ -848,7 +914,7 @@ Sample_Count Sample_Permutation::operator()(const Sample_Count in_position) cons
 
 // ---------------------------------------------------------------------------
 
-string To_String(Sample_Count in_count)
+string To_String(Sample_Count_128 in_count)
 {
   if (in_count == 0)
     return "0";
@@ -862,3 +928,21 @@ string To_String(Sample_Count in_count)
 
   return digits;
 }
+
+#ifdef YAGG_GMP
+// ---------------------------------------------------------------------------
+
+string To_String(const mpz_class &in_count)
+{
+  return in_count.get_str();
+}
+#endif
+
+// ---------------------------------------------------------------------------
+
+template class Sampler_Of<Sample_Count_128>;
+template class Sample_Permutation<Sample_Count_128>;
+#ifdef YAGG_GMP
+template class Sampler_Of<mpz_class>;
+template class Sample_Permutation<mpz_class>;
+#endif

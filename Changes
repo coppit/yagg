@@ -8,6 +8,12 @@ Revision history for yagg
     already in use. One random string of length 29 of the C grammar in
     xt/bison_grammars took 55 s, now 0.5 s. A seed gives different strings
     than before for such grammars.
+  - The random sampler counts with GMP, when the generator is built with
+    it, at lengths with more than 2^128 derivations, and in 128 bits
+    elsewhere, which is faster. The generated GNUmakefile uses GMP when it
+    finds it; YAGG_GMP=no turns it off. Without GMP, -n at such a length
+    says to install it and exits with an error, instead of printing the
+    first strings.
   - Incompatible change: -n, in yagg and in the generator, prints that many
     strings of the length chosen uniformly at random, instead of the first
     ones the search finds: generate -n 10 30 prints 10 random strings of

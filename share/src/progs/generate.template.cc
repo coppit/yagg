@@ -138,42 +138,36 @@ void Generate(Rule *in_root, unsigned int in_length,
 // generator/sampler/sampler.h. With several rules, the %start symbols, they
 // are sampled as one set, and each string is headed by its rule's name when
 // it changes. False, with nothing printed, if the grammar can't be sampled
-// at the length: then out_reason says why.
+// at the length: then out_reason says why. A length with more than 2^128
+// derivations needs GMP: without it, this exits with an error.
 
-bool Sample(const vector<string> &in_names, unsigned int in_length,
-            unsigned long in_count, unsigned long long in_seed,
-            string &out_reason)
+template <typename Number>
+bool Sample_With(const vector<string> &in_names, unsigned int in_length,
+                 unsigned long in_count, unsigned long long in_seed,
+                 bool &out_too_many)
 {
-  if (Sampler::s_unsupported != NULL)
-  {
-    out_reason = Sampler::s_unsupported;
-    return false;
-  }
-
   // Each rule's derivations are numbered after those of the rules before it
-  vector<Sample_Count> counts;
-  Sample_Count total = 0;
+  vector<Number> counts;
+  Number total = 0;
   bool overflowed = false;
   for (unsigned int i = 0; i < in_names.size(); i++)
   {
-    counts.push_back(Sampler::Count(*name_to_symbol[in_names[i]], in_length));
+    counts.push_back(Sampler_Of<Number>::Count(*name_to_symbol[in_names[i]], in_length));
 
     if (total + counts.back() < total)
       overflowed = true;
     total += counts.back();
   }
 
-  if (overflowed || Sampler::Overflowed())
-  {
-    out_reason = "it has more than 2^128 derivations at this length";
+  out_too_many = overflowed || Sampler_Of<Number>::Overflowed();
+  if (out_too_many)
     return false;
-  }
 
   cout << "Initializing grammar..." << endl;
 
   Rule::Set_Requested_Length(in_length);
 
-  const Sample_Permutation permutation(total, in_seed);
+  const Sample_Permutation<Number> permutation(total, in_seed);
 
   cout << "Generating strings..." << endl;
 
@@ -182,10 +176,10 @@ bool Sample(const vector<string> &in_names, unsigned int in_length,
 
   // The strings printed are counted in memory shared with any forked
   // processes
-  Sample_Count tried = 0;
+  Number tried = 0;
   while (tried < total && Checkpoint::Strings_Printed() < in_count)
   {
-    Sample_Count index = permutation(tried);
+    Number index = permutation(tried);
     tried++;
 
     unsigned int rule = 0;
@@ -193,7 +187,7 @@ bool Sample(const vector<string> &in_names, unsigned int in_length,
       index -= counts[rule++];
 
     Sample_Node *derivation =
-      Sampler::Unrank(*name_to_symbol[in_names[rule]], in_length, index);
+      Sampler_Of<Number>::Unrank(*name_to_symbol[in_names[rule]], in_length, index);
     Rule *root = name_to_rule[in_names[rule]];
 
     // Every rule offers only its part of the derivation, so the search finds
@@ -231,6 +225,38 @@ bool Sample(const vector<string> &in_names, unsigned int in_length,
   }
 
   return true;
+}
+
+// ---------------------------------------------------------------------------
+
+bool Sample(const vector<string> &in_names, unsigned int in_length,
+            unsigned long in_count, unsigned long long in_seed,
+            string &out_reason)
+{
+  if (Sampler::s_unsupported != NULL)
+  {
+    out_reason = Sampler::s_unsupported;
+    return false;
+  }
+
+  // 128-bit counts are faster, so GMP is only for lengths that need it
+  bool too_many = false;
+  if (Sample_With<Sample_Count_128>(in_names, in_length, in_count, in_seed,
+        too_many))
+    return true;
+
+#ifdef YAGG_GMP
+  if (Sample_With<mpz_class>(in_names, in_length, in_count, in_seed,
+        too_many))
+    return true;
+#endif
+
+  cout.flush();
+  cerr << "Can't choose strings at random: there are more than 2^128 " <<
+    "derivations at length " << in_length << ", and this generator was " <<
+    "built without GMP. Install GMP (libgmp-dev, gmp-devel, or brew " <<
+    "install gmp) and build it again." << endl;
+  exit(1);
 }
 
 // ---------------------------------------------------------------------------

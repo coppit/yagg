@@ -146,6 +146,22 @@ DOCUMENTDIR = doc
 override CFLAGS  := -I$(SRCDIR) -I$(BUILDDIR) -I$(SRCDIR)/model $(CFLAGS)
 override LDFLAGS := -L$(LIBDIR) $(LDFLAGS)
 
+# The random sampler (generate -n and -R) counts with GMP when it's
+# installed, so that it isn't limited to 2^128 derivations at a length. Set
+# YAGG_GMP=no to build without it. Homebrew's GMP is found with brew.
+GMP_PREFIX := $(shell brew --prefix gmp 2>/dev/null)
+GMP_CFLAGS := $(if $(GMP_PREFIX),-I$(GMP_PREFIX)/include)
+GMP_LIBS := $(if $(GMP_PREFIX),-L$(GMP_PREFIX)/lib) -lgmpxx -lgmp
+ifeq ($(origin YAGG_GMP),undefined)
+YAGG_GMP := $(shell printf '\043include <gmpxx.h>\nint main() { mpz_class a(1); return a.get_si() - 1; }\n' | \
+  $(CXX) $(CXXFLAGS) $(GMP_CFLAGS) -x c++ - -o /dev/null $(GMP_LIBS) \
+  >/dev/null 2>&1 && echo yes)
+endif
+ifeq ($(YAGG_GMP),yes)
+override CFLAGS := $(CFLAGS) -DYAGG_GMP $(GMP_CFLAGS)
+GMP_LINK := $(GMP_LIBS)
+endif
+
 # -----------------------------------------------------------------------------
 
 PROGRAMS    = $(CP) $(RM) $(MV) $(FIND) $(GREP) $(CXX) $(LD) $(FC) \
@@ -645,7 +661,7 @@ $(BUILDDIR)/%.$(CCFILEEXT) : $(SRCDIR)/%.$(LEXFILEEXT)
 $(TESTDIR)/% : $(LIBDIR)/lib$(LIBRARY_NAME).a $(BUILDDIR)/tests/%.o
 	$(call make_directory,$(shell $(DIRNAME) $@))
 	@$(call sub_step_msg,Making test case $@)
-	$(LD) $(LDFLAGS) $(CFLAGS) $(BUILDDIR)/tests/$*.o $(LIB_FLAGS) -o $@
+	$(LD) $(LDFLAGS) $(CFLAGS) $(BUILDDIR)/tests/$*.o $(LIB_FLAGS) $(GMP_LINK) -o $@
 
 # Rule to copy tests which are scripts
 $(TESTDIR)/%.$(SCRIPTFILEEXT) : $(PROGS) $(SRCDIR)/$(TESTDIR)/%.$(SCRIPTFILEEXT)
@@ -672,7 +688,7 @@ $(COVERAGEDIR)/individual/% : $(TESTS)
 $(PROGDIR)/% : $(LIBDIR)/lib$(LIBRARY_NAME).a $(BUILDDIR)/progs/%.o
 	$(call make_directory,$(shell $(DIRNAME) $@))
 	@$(call sub_step_msg,Making program $@)
-	$(LD) $(LDFLAGS) $(CFLAGS) $(BUILDDIR)/progs/$*.o $(LIB_FLAGS) -o $@
+	$(LD) $(LDFLAGS) $(CFLAGS) $(BUILDDIR)/progs/$*.o $(LIB_FLAGS) $(GMP_LINK) -o $@
 
 # Object and dependency files whose source file is gone, such as those of a
 # nonterminal that the grammar no longer has

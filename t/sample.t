@@ -44,7 +44,7 @@ my @tests = (
 my $cases = 0;
 $cases += @{ $_->[1] } foreach @tests;
 
-plan tests => 3 * $cases + 12;
+plan tests => 3 * $cases + 16;
 
 diag "Generating, compiling, and running test generators. Please be patient...";
 
@@ -95,26 +95,47 @@ SKIP:
   is(scalar(keys %seen), 5, "No string is printed twice");
 }
 
-# A length with more than 2^128 derivations can't be sampled yet: -n prints
-# the first strings instead, and says so
+# A length with more than 2^128 derivations needs GMP's counts. Without
+# GMP, -n says so and exits with an error.
 SKIP:
 {
   skip("Couldn't build the generator for hexadecimal.yg", 3)
     unless Build('examples/hexadecimal/hexadecimal.yg ' .
-      'examples/hexadecimal/hexadecimal.lg');
+      'examples/hexadecimal/hexadecimal.lg', 'YAGG_GMP=no');
 
-  my @first = Strings(Run("$generate -n 2 -S 1 40"));
+  system "$generate -n 2 -S 1 40 1>" . catfile($TEMPDIR, 'sample.stdout') .
+    " 2>" . catfile($TEMPDIR, 'sample.stderr');
+  my $status = $? >> 8;
   my $stderr = read_text(catfile($TEMPDIR, 'sample.stderr'));
 
-  is(join("\n", @first), join("\n", ('0 ' x 39) . '0', ('0 ' x 39) . '1'),
-    "-n prints the first strings at a length it can't sample");
-  like($stderr, qr/Can't choose strings at random \(it has more than 2\^128/,
+  is($status, 1, "-n fails without GMP at a length past 2^128");
+  like($stderr, qr/more than 2\^128 derivations at length 40, and this generator was built without GMP/,
     "and says why");
 
   my @all = Strings(Run("$generate 3"));
   my @shuffled = Strings(Run("$generate -R -S 1 3"));
   isnt(join("\n", @shuffled), join("\n", @all),
     "-R prints the strings in another order");
+}
+
+# With GMP, it samples there, with 128-bit counts where they fit
+SKIP:
+{
+  skip("Couldn't build the generator for hexadecimal.yg", 4)
+    unless Build('examples/hexadecimal/hexadecimal.yg ' .
+      'examples/hexadecimal/hexadecimal.lg');
+
+  skip("GMP isn't installed", 4)
+    unless read_text(catfile($output_dir, 'make.stdout')) =~ /-DYAGG_GMP/;
+
+  my @first = Strings(Run("$generate -n 3 -S 1 200"));
+  my @again = Strings(Run("$generate -n 3 -S 1 200"));
+  my $stderr = read_text(catfile($TEMPDIR, 'sample.stderr'));
+
+  is(scalar(@first), 3, "-n 3 samples 3 strings at a length past 2^128");
+  is(scalar(grep { /^\S+( \S+){199}$/ } @first), 3, "of that length");
+  is(join("\n", @again), join("\n", @first), "The same seed gives the same strings");
+  unlike($stderr, qr/Can't choose strings at random/, "No fallback to the first strings");
 }
 
 # Counting only what derivations can use: at length 128, s has 2^127
@@ -155,13 +176,16 @@ SKIP:
 sub Build
 {
   my $grammar = shift;
+  # Arguments for make, such as YAGG_GMP=no
+  my $make_arguments = shift;
+  $make_arguments = defined $make_arguments ? " $make_arguments" : '';
 
   # Start with an empty output directory, so that make can't keep objects
   # built for another grammar
   rmtree($output_dir);
 
-  my $command = Yagg_Command() . ' -M -j' . Make_Jobs() .
-    " -m -o $output_dir $grammar";
+  my $command = Yagg_Command() . " -M '-j" . Make_Jobs() .
+    "$make_arguments' -m -o $output_dir $grammar";
 
   print "Running test:\n  $command\n";
 

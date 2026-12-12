@@ -321,6 +321,8 @@ xt/bison_grammars/awk/awk.lg
 xt/bison_grammars/awk/awk.yg
 xt/bison_grammars/bistromathic/bistromathic.lg
 xt/bison_grammars/bistromathic/bistromathic.yg
+xt/bison_grammars/c/c.lg
+xt/bison_grammars/c/c.yg
 xt/bison_grammars/dtc/dtc.lg
 xt/bison_grammars/dtc/dtc.yg
 xt/bison_grammars/jq/COPYING

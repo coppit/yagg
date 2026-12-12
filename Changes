@@ -45,9 +45,9 @@ Revision history for yagg
     gets its alias as its value, as in %token PLUS "+", so a grammar whose
     tokens all have aliases needs no .lg file.
   - The grammars of bison's bistromathic example, dtc, jq, Linux's kconfig,
-    the one true awk, PHP and PostgreSQL are in xt/bison_grammars, without
-    their actions, for testing yagg with yagg_check. Each keeps its own
-    license.
+    the one true awk, PHP and PostgreSQL, and James A. Roskind's ANSI C
+    grammar, are in xt/bison_grammars, without their actions, for testing
+    yagg with yagg_check. Each keeps its own license.
   - yagg is now distributed under the GNU General Public License, version 3.
   - YYABORT in an action drops the string, as YYERROR does, since it too
     makes bison's parser fail. So does bison's YYNOMEM. YYACCEPT skips the

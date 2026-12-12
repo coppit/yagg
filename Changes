@@ -13,6 +13,8 @@ Revision history for yagg
     strings as before. yagg_check -n checks that many
     random strings of each length, and now checks them for duplicates too.
     (Issue #26)
+  - New option -R, in yagg and in the generator, which prints every string
+    of the length in a random order. (Issue #26)
   - Removed the old random_generator script, which -n replaces.
   - Incompatible change: unactions and pure actions are written inside the
     action, so that bison accepts the same file (GitHub #44). End the

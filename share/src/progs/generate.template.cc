@@ -14,6 +14,7 @@
 #include "generator/sampler/sampler.h"
 #include <random>
 #include <ctime>
+#include <climits>
 [[[
 foreach my $rule (@{$grammar->{'NONTERMINALS'}})
 {
@@ -234,22 +235,40 @@ bool Sample(const vector<string> &in_names, unsigned int in_length,
 
 // ---------------------------------------------------------------------------
 
+// Why the strings can't be chosen at random, and what is printed instead:
+// the first in_count of them (of each start symbol, with several), or with
+// -R all of them in order
+void Report_Fallback(const string &in_reason, unsigned long in_count,
+                     bool in_several_starts)
+{
+  cerr << "Can't choose strings at random (" << in_reason << "), so " <<
+    "printing ";
+  if (in_count == 0)
+    cerr << "them in order";
+  else
+    cerr << "the first " << in_count <<
+      (in_several_starts ? " of each start symbol" : "");
+  cerr << " instead" << endl;
+}
+
+// ---------------------------------------------------------------------------
+
 // Print the strings of the rule at the length: all of them, or with -n that
-// many chosen at random. A grammar that can't be sampled prints the first
-// ones instead.
+// many chosen at random, or with -R all of them in a random order. A grammar
+// that can't be sampled prints them in the search's order instead.
 
 void Produce(const string &in_name, unsigned int in_length,
-             unsigned long in_count, unsigned long long in_seed)
+             unsigned long in_count, bool in_shuffle,
+             unsigned long long in_seed)
 {
-  if (in_count != 0)
+  if (in_count != 0 || in_shuffle)
   {
     string reason;
-    if (Sample(vector<string>(1, in_name), in_length, in_count, in_seed,
-          reason))
+    if (Sample(vector<string>(1, in_name), in_length,
+          in_count != 0 ? in_count : ULONG_MAX, in_seed, reason))
       return;
 
-    cerr << "Can't choose strings at random (" << reason << "), so " <<
-      "printing the first " << in_count << " instead" << endl;
+    Report_Fallback(reason, in_count, false);
   }
 
   Generate(name_to_rule[in_name], in_length, in_count);
@@ -260,14 +279,26 @@ void Produce(const string &in_name, unsigned int in_length,
 int main(int argc, char *argv[])
 {
   // -n <count> prints that many strings chosen uniformly at random, instead
-  // of all of them, and -S <seed> makes the choice repeatable
+  // of all of them, -R prints all of them in a random order, and -S <seed>
+  // makes the choice repeatable
   unsigned long maximum_strings = 0;
+  bool shuffle = false;
   unsigned long long seed = 0;
   bool seed_given = false;
 
-  while (argc >= 3 && (string(argv[1]) == "-n" || string(argv[1]) == "-S"))
+  while ((argc >= 2 && string(argv[1]) == "-R") ||
+         (argc >= 3 && (string(argv[1]) == "-n" || string(argv[1]) == "-S")))
   {
     const string option(argv[1]);
+
+    if (option == "-R")
+    {
+      shuffle = true;
+      argc--;
+      argv++;
+      continue;
+    }
+
     istringstream value_string(argv[2]);
 
     if (option == "-S")
@@ -292,7 +323,8 @@ int main(int argc, char *argv[])
 
   if (argc != 2 && argc != 3)
   {
-    cerr << "Usage: generate [-n count [-S seed]] [rule name] <length>\n";
+    cerr << "Usage: generate [-n count | -R] [-S seed] [rule name] " <<
+      "<length>\n";
     return 1;
   }
 
@@ -396,25 +428,25 @@ foreach my $rule ($starting_rule, @{$grammar->{'OTHER_STARTS'} || []})
   {
     // Look the rule up once: a map lookup with a string key for every string
     // took about a quarter of the time for hexadecimal.yg
-    Produce(chosen_rule, allowed_length, maximum_strings, seed);
+    Produce(chosen_rule, allowed_length, maximum_strings, shuffle, seed);
 
     Delete_Rules();
     return 0;
   }
 
-  // With -n, the strings of all the start symbols are sampled as one set
-  if (maximum_strings != 0)
+  // With -n or -R, the strings of all the start symbols are sampled as one
+  // set
+  if (maximum_strings != 0 || shuffle)
   {
     string reason;
-    if (Sample(start_rules, allowed_length, maximum_strings, seed, reason))
+    if (Sample(start_rules, allowed_length,
+          maximum_strings != 0 ? maximum_strings : ULONG_MAX, seed, reason))
     {
       Delete_Rules();
       return 0;
     }
 
-    cerr << "Can't choose strings at random (" << reason << "), so " <<
-      "printing the first " << maximum_strings << " of each start symbol " <<
-      "instead" << endl;
+    Report_Fallback(reason, maximum_strings, true);
   }
 
   // Each start symbol is generated in its own process, so that rules and

@@ -44,7 +44,7 @@ my @tests = (
 my $cases = 0;
 $cases += @{ $_->[1] } foreach @tests;
 
-plan tests => 2 * $cases + 8;
+plan tests => 3 * $cases + 9;
 
 diag "Generating, compiling, and running test generators. Please be patient...";
 
@@ -61,7 +61,7 @@ foreach my $test (@tests)
   {
     SKIP:
     {
-      skip("Couldn't build the generator for $grammar", 2) unless $built;
+      skip("Couldn't build the generator for $grammar", 3) unless $built;
 
       my @all = Strings(Run("$generate $length"));
       my @sampled = Strings(Run("$generate -n 1000000 -S 1 $length"));
@@ -70,6 +70,10 @@ foreach my $test (@tests)
 
       is(join("\n", sort @sampled), join("\n", sort @all),
         "Sampling all of $grammar at length $length gives every string once");
+
+      my @shuffled = Strings(Run("$generate -R -S 2 $length"));
+      is(join("\n", sort @shuffled), join("\n", sort @all),
+        "-R prints every string of $grammar at length $length once");
     }
   }
 }
@@ -95,7 +99,7 @@ SKIP:
 # the first strings instead, and says so
 SKIP:
 {
-  skip("Couldn't build the generator for hexadecimal.yg", 2)
+  skip("Couldn't build the generator for hexadecimal.yg", 3)
     unless Build('examples/hexadecimal/hexadecimal.yg ' .
       'examples/hexadecimal/hexadecimal.lg');
 
@@ -106,6 +110,11 @@ SKIP:
     "-n prints the first strings at a length it can't sample");
   like($stderr, qr/Can't choose strings at random \(it has more than 2\^128/,
     "and says why");
+
+  my @all = Strings(Run("$generate 3"));
+  my @shuffled = Strings(Run("$generate -R -S 1 3"));
+  isnt(join("\n", @shuffled), join("\n", @all),
+    "-R prints the strings in another order");
 }
 
 # With several start symbols, -n samples their strings as one set: at length

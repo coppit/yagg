@@ -190,7 +190,7 @@ sub usage
 usage: $0 [--help|--version] [-X] [-bcdfFm]
   [-o <output directory>] [-u <input user code directory>]
   [-C "<compiler flags>"] [-L "<linker flags>"]
-  [-M "<make arguments>"] [-r <length> [-n <count> [-S <seed>]]]
+  [-M "<make arguments>"] [-r <length> [-n <count> | -R] [-S <seed>]]
   <nonterminal .yg file> [terminal .lg file]
 
 -b Also build progs/check, a bison parser for checking generated strings
@@ -205,7 +205,8 @@ usage: $0 [--help|--version] [-X] [-bcdfFm]
 -n With -r, print this many strings chosen uniformly at random
 -o Specify the output directory (default is "output")
 -r Automatically run the generator for the given length (implies -m)
--S With -n, the random seed, to choose the same strings again
+-R With -r, print every string in a random order
+-S With -n or -R, the random seed, to choose the same strings again
 -u Specify the input user code directory
 -X Suppress output of #line directives in generated code
 EOF
@@ -225,7 +226,7 @@ sub Get_Options_And_Arguments
   print usage() and exit(0) if grep { /^--help$/ } @ARGV;
   print "$VERSION\n" and exit(0) if grep { /^--version$/ } @ARGV;
 
-  my @valid_options = qw( b c C d f F L m M n o r S u X );
+  my @valid_options = qw( b c C d f F L m M n o r R S u X );
 
   # Initialize all options to zero.
   map { $opts{$_} = 0; } @valid_options;
@@ -260,8 +261,12 @@ sub Get_Options_And_Arguments
   report_and_exit("-S needs a number.\n\n" . usage())
     if defined $opts{'S'} && $opts{'S'} !~ /^[0-9]+$/;
 
-  report_and_exit("-S only makes sense with -n.\n\n" . usage())
-    if defined $opts{'S'} && !defined $opts{'n'};
+  report_and_exit("-R only makes sense with -r, and not with -n.\n\n" .
+      usage())
+    if $opts{'R'} && (!defined $opts{'r'} || defined $opts{'n'});
+
+  report_and_exit("-S only makes sense with -n or -R.\n\n" . usage())
+    if defined $opts{'S'} && !defined $opts{'n'} && !$opts{'R'};
 
   report_and_exit("Invalid arguments.\n\n" . usage())
     unless $#ARGV == 0 && $ARGV[0] =~ /\.yg$/i ||
@@ -4182,6 +4187,7 @@ sub Run_Generator
   my $arguments = $opts{'r'};
   $arguments = "-n $opts{'n'} $arguments" if defined $opts{'n'};
   $arguments = "-S $opts{'S'} $arguments" if defined $opts{'S'};
+  $arguments = "-R $arguments" if $opts{'R'};
 
   print "Running \"$opts{'o'}{'path'}/progs/generate $arguments\"";
   print " on $opts{'o'}{'host'}" if $opts{'o'}{'scheme'} ne 'file';
@@ -4382,10 +4388,21 @@ computer.
 WARNING: The makefile uses a set of programs such as ln, g++, etc. The remote
 build will use whatever program paths happen to be in your default path.
 
+=item B<-R>
+
+With B<-r>, print every string of the length in a random order. The
+generator program takes the same option. It works like B<-n> with no limit:
+it tries every derivation once, in the order of the random permutation, so
+it prints the same strings as a normal run, each once. That takes from about
+1.5 times as long as a normal run to about 25 times, for grammars like
+hexadecimal.yg, where a normal run reuses most of each string for the next.
+A grammar that can't be sampled is printed in the normal order, with a
+message saying why.
+
 =item B<-S <seed>>
 
-With B<-n>, the seed for choosing the strings at random, so that a later run
-chooses the same ones.
+With B<-n> or B<-R>, the seed for choosing the strings at random, so that a
+later run chooses the same ones.
 
 =item B<-o directory>
 

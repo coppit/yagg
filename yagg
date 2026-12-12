@@ -18,6 +18,7 @@ use File::Temp;
 use File::Path;
 use File::Basename;
 use File::Copy ();
+use File::Find ();
 
 our $VERSION = '2.0000';
 
@@ -25,6 +26,9 @@ our $VERSION = '2.0000';
 $| = 1;
 
 our %opts;
+
+# The output directory whose files Copy_File backdates before it changes one
+our $backdate_dir;
 
 my $AUTO_GENERATED_ENUM_VALUE = 257;
 my $VIRTUAL_TERMINAL_NUMBER = 1;
@@ -1805,6 +1809,11 @@ sub Mirror_Directory
 
   my $excluded = Exclusion_Regex(@exclusions);
 
+  # Files built from an earlier run's code may be redone below; see
+  # Backdate_Recent_Files
+  local $backdate_dir = $opts{'o'}{'path'}
+    if $out_dir eq $opts{'o'}{'unparsed'} && -d $opts{'o'}{'path'};
+
   my %copied = Copy_Tree($in_dir, $out_dir, $excluded);
 
   # -f: remove everything that isn't part of the generated code. Otherwise
@@ -1908,11 +1917,43 @@ sub Copy_File
   }
   ## use critic
 
+  if (defined $backdate_dir)
+  {
+    Backdate_Recent_Files($backdate_dir);
+    $backdate_dir = undef;
+  }
+
   unlink $to if -e $to && !-w $to;
 
   File::Copy::copy($from, $to)
     or report_and_exit "Couldn't copy $from to $to: $!\n";
   chmod $mode, $to;
+}
+
+# --------------------------------------------------------------------------
+
+# A make that keeps only whole seconds of a file's modification time, such as
+# macOS's make 3.81, thinks that an object file built in the same second as a
+# source file copied over it later is up to date, and links the earlier
+# grammar's code. So before the first changed file is copied into an output
+# directory that already exists, move the files there from the current second
+# back to the one before. Then every file copied now is newer than them. At
+# worst make rebuilds a file it didn't need to.
+
+sub Backdate_Recent_Files
+{
+  my $dir = shift;
+
+  my $now = time;
+
+  File::Find::find({
+    no_chdir => 1,
+    wanted => sub {
+      return if -l $File::Find::name || !-f _;
+      my $mtime = (stat _)[9];
+      utime $now - 1, $now - 1, $File::Find::name if $mtime >= $now;
+    },
+  }, $dir);
 }
 
 # --------------------------------------------------------------------------
@@ -4130,16 +4171,16 @@ sub Build_Code
   my $rsh = $yagg::Config{'programs'}{'ssh'};
   $rsh = $ENV{'RSYNC_RSH'} if defined $ENV{'RSYNC_RSH'};
 
-  print "Running \"make 1>make.stdout\" in $opts{'o'}{'path'}";
+  print "Running \"make progs 1>make.stdout\" in $opts{'o'}{'path'}";
   print " on $opts{'o'}{'host'}" if $opts{'o'}{'scheme'} ne 'file';
   print "...\n";
 
   if ($opts{'o'}{'scheme'} ne 'file')
   {
     dprint "Remote build command:";
-    dprint "  $rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && make $opts{'M'} 1>make.stdout'";
+    dprint "  $rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && make $opts{'M'} progs 1>make.stdout'";
 
-    system("$rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && make $opts{'M'} 1>make.stdout'") == 0
+    system("$rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && make $opts{'M'} progs 1>make.stdout'") == 0
       or report_and_exit "Compilation failed\n";
 
     # A makefile that finds no source files builds nothing and still
@@ -4162,7 +4203,7 @@ sub Build_Code
         if exists $ENV{$variable};
     }
 
-    my $status = system("$yagg::Config{'programs'}{'make'} $opts{'M'} 1>make.stdout");
+    my $status = system("$yagg::Config{'programs'}{'make'} $opts{'M'} progs 1>make.stdout");
 
     @ENV{keys %make_environment} = values %make_environment;
 
@@ -4322,7 +4363,9 @@ by default.
 
 =item B<-m>
 
-Run "make" in the output directory after completing the generation.
+Run "make progs" in the output directory after completing the generation,
+which builds the generator, F<progs/generate>. Run "make" there yourself to
+also build the test programs for the generator's library.
 
 If -o specifies a remote directory, this command will be run remotely using
 B<ssh>, or whatever the I<RSYNC_RSH> environment variable is set to.

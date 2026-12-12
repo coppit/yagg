@@ -11,6 +11,7 @@ Revision history for yagg
     yet, get the first strings as before. yagg_check -n checks that many
     random strings of each length, and now checks them for duplicates too.
     (Issue #26)
+  - Removed the old random_generator script, which -n replaces.
   - Incompatible change: unactions and pure actions are written inside the
     action, so that bison accepts the same file (GitHub #44). End the
     action's side effects with YAGG_UNDO { ... }, anywhere in the action,

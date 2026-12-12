@@ -59,7 +59,6 @@ share/util/compute_coverage.pl
 # The program files
 yagg
 yagg_check
-random_generator
 
 # The module files
 lib/yagg/Grammar.pm

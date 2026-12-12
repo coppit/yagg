@@ -4355,7 +4355,10 @@ derivation and runs its actions as usual, printing the string if they accept
 it. The strings printed are thus a uniform sample of those that the full
 search prints. When the actions reject most derivations, it tries more of
 them, but never more than there are: asking for at least as many strings as
-there are prints every one of them once. In an ambiguous grammar a string
+there are prints every one of them once. With several C<%start> symbols, their
+strings are sampled together, so that 10 strings may come from any of them,
+and each string is headed by its start symbol when it changes. In an
+ambiguous grammar a string
 with two derivations is twice as likely to be chosen, as it is printed twice
 by the full search.
 

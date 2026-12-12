@@ -133,11 +133,13 @@ void Generate(Rule *in_root, unsigned int in_length,
 // ---------------------------------------------------------------------------
 
 // Print in_count strings of the length chosen uniformly at random from all of
-// them, or all of them if there are fewer. See generator/sampler/sampler.h.
-// False, with nothing printed, if the grammar can't be sampled at the
-// length: then out_reason says why.
+// the strings of the rules, or all of them if there are fewer. See
+// generator/sampler/sampler.h. With several rules, the %start symbols, they
+// are sampled as one set, and each string is headed by its rule's name when
+// it changes. False, with nothing printed, if the grammar can't be sampled
+// at the length: then out_reason says why.
 
-bool Sample(const string &in_name, unsigned int in_length,
+bool Sample(const vector<string> &in_names, unsigned int in_length,
             unsigned long in_count, unsigned long long in_seed,
             string &out_reason)
 {
@@ -147,11 +149,20 @@ bool Sample(const string &in_name, unsigned int in_length,
     return false;
   }
 
-  const Forest_Symbol &symbol = *name_to_symbol[in_name];
-  Rule *root = name_to_rule[in_name];
+  // Each rule's derivations are numbered after those of the rules before it
+  vector<Sample_Count> counts;
+  Sample_Count total = 0;
+  bool overflowed = false;
+  for (unsigned int i = 0; i < in_names.size(); i++)
+  {
+    counts.push_back(Sampler::Count(*name_to_symbol[in_names[i]], in_length));
 
-  const Sample_Count total = Sampler::Count(symbol, in_length);
-  if (Sampler::Overflowed())
+    if (total + counts.back() < total)
+      overflowed = true;
+    total += counts.back();
+  }
+
+  if (overflowed || Sampler::Overflowed())
   {
     out_reason = "it has more than 2^128 derivations at this length";
     return false;
@@ -165,14 +176,24 @@ bool Sample(const string &in_name, unsigned int in_length,
 
   cout << "Generating strings..." << endl;
 
+  // The rule whose name heads the strings printed last
+  unsigned int heading = in_names.size();
+
   // The strings printed are counted in memory shared with any forked
   // processes
   Sample_Count tried = 0;
   while (tried < total && Checkpoint::Strings_Printed() < in_count)
   {
-    Sample_Node *derivation =
-      Sampler::Unrank(symbol, in_length, permutation(tried));
+    Sample_Count index = permutation(tried);
     tried++;
+
+    unsigned int rule = 0;
+    while (index >= counts[rule])
+      index -= counts[rule++];
+
+    Sample_Node *derivation =
+      Sampler::Unrank(*name_to_symbol[in_names[rule]], in_length, index);
+    Rule *root = name_to_rule[in_names[rule]];
 
     // Every rule offers only its part of the derivation, so the search finds
     // its string if the actions accept it, and nothing otherwise. Either way
@@ -180,11 +201,20 @@ bool Sample(const string &in_name, unsigned int in_length,
     root->Set_Sample(derivation);
     root->Initialize(in_length);
 
+    const unsigned long printed = Checkpoint::Strings_Printed();
+
     while (root->Check_For_String())
     {
+      // A forked action prints it in another process, so this one learns
+      // that it was printed from the count
+      if (in_names.size() > 1 && rule != heading)
+        cout << "Start symbol " << in_names[rule] << ":" << endl;
       Print_Strings(cout, root);
       Checkpoint::Count_String();
     }
+
+    if (Checkpoint::Strings_Printed() != printed)
+      heading = rule;
 
     delete derivation;
   }
@@ -214,7 +244,8 @@ void Produce(const string &in_name, unsigned int in_length,
   if (in_count != 0)
   {
     string reason;
-    if (Sample(in_name, in_length, in_count, in_seed, reason))
+    if (Sample(vector<string>(1, in_name), in_length, in_count, in_seed,
+          reason))
       return;
 
     cerr << "Can't choose strings at random (" << reason << "), so " <<
@@ -371,6 +402,21 @@ foreach my $rule ($starting_rule, @{$grammar->{'OTHER_STARTS'} || []})
     return 0;
   }
 
+  // With -n, the strings of all the start symbols are sampled as one set
+  if (maximum_strings != 0)
+  {
+    string reason;
+    if (Sample(start_rules, allowed_length, maximum_strings, seed, reason))
+    {
+      Delete_Rules();
+      return 0;
+    }
+
+    cerr << "Can't choose strings at random (" << reason << "), so " <<
+      "printing the first " << maximum_strings << " of each start symbol " <<
+      "instead" << endl;
+  }
+
   // Each start symbol is generated in its own process, so that rules and
   // checkpoint forks begin afresh, and -n counts the strings of each. The
   // child handles Ctrl-C and reports; this process waits for it.
@@ -406,7 +452,7 @@ foreach my $rule ($starting_rule, @{$grammar->{'OTHER_STARTS'} || []})
     if (pid == 0)
     {
       signal(SIGINT, SIG_DFL);
-      Produce(start_rules[i], allowed_length, maximum_strings, seed);
+      Generate(name_to_rule[start_rules[i]], allowed_length, maximum_strings);
 
       if (Checkpoint::Strings_Printed() == 0)
       {

@@ -35,7 +35,7 @@ my @tests = (
 my $cases = 0;
 $cases += @{ $_->[1] } foreach @tests;
 
-plan tests => 2 * $cases + 6;
+plan tests => 2 * $cases + 8;
 
 diag "Generating, compiling, and running test generators. Please be patient...";
 
@@ -97,6 +97,21 @@ SKIP:
     "-n prints the first strings of a grammar it can't sample");
   like($stderr, qr/Can't choose strings at random \(the grammar has equivalence terminals/,
     "and says why");
+}
+
+# With several start symbols, -n samples their strings as one set: at length
+# 4, a and c have one string each and b none
+SKIP:
+{
+  skip("Couldn't build the generator for multiple_starts.yg", 2)
+    unless Build('t/grammars/multiple_starts.yg');
+
+  my $all = Run("$generate -n 100 -S 1 4");
+  my $one = Run("$generate -n 1 -S 1 4");
+
+  is(join(' ', sort map { /(\w) \1 \1 \1/ } Strings($all)), 'x z',
+    "Sampling all the start symbols' strings gives each once");
+  is(scalar(Strings($one)), 1, "-n 1 prints one string for all start symbols");
 }
 
 # ---------------------------------------------------------------------------

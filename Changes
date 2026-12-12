@@ -1,13 +1,14 @@
 Revision history for yagg
 
 2.0000 Not Released
-  - New yagg option -s, and generator option -s, which print a number of
-    strings of the length chosen uniformly at random, without generating
-    the rest: generate -s 10 30 prints 10 of the strings of length 30. It
-    counts the derivations, picks numbers in a random order without
-    repeats, and runs the actions on each derivation it picks, keeping the
-    ones they accept. -S sets the random seed. Grammars with equivalence
-    terminals aren't supported yet. (Issue #26)
+  - Incompatible change: -n, in yagg and in the generator, prints that many
+    strings of the length chosen uniformly at random, instead of the first
+    ones the search finds: generate -n 10 30 prints 10 random strings of
+    length 30, without generating the rest. It counts the derivations,
+    picks numbers in a random order without repeats, and runs the actions
+    on each derivation it picks, keeping the ones they accept. -S sets the
+    random seed. Grammars with equivalence terminals, which it can't sample
+    yet, get the first strings as before. (Issue #26)
   - Incompatible change: unactions and pure actions are written inside the
     action, so that bison accepts the same file (GitHub #44). End the
     action's side effects with YAGG_UNDO { ... }, anywhere in the action,

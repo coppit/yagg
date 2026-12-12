@@ -75,10 +75,11 @@ public:
   static const char* const s_unsupported;
 
 private:
-  // The number of ways the rules of the production from in_index on can have
-  // in_length in total: out_suffix[i][r] for the rules from i on and r
-  static void Suffix_Counts(const Forest_Symbol::Production &in_production,
-    const unsigned int in_length, vector< vector<Sample_Count> > &out_suffix);
+  // The number of derivations of the rules of the production from in_index
+  // on, when they have in_length in total. It doesn't depend on the length of
+  // the production's nonterminal, so it is kept per production.
+  static Sample_Count Suffix(const Forest_Symbol::Production &in_production,
+    const unsigned int in_index, const unsigned int in_length);
 
   static void Unrank_Into(Sample_Node &out_node,
     const Forest_Symbol &in_symbol, const unsigned int in_length,
@@ -90,6 +91,9 @@ private:
   // Per symbol, the count at each length; 0 means unknown, otherwise the
   // count plus 1 (so a count of the maximum is treated as overflow)
   static map<const Forest_Symbol*, vector<Sample_Count> > s_counts;
+  // Per production, Suffix at each index and length, kept like s_counts
+  static map<const Forest_Symbol::Production*,
+    vector< vector<Sample_Count> > > s_suffixes;
   static bool s_overflowed;
 };
 

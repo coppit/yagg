@@ -190,7 +190,7 @@ sub usage
 usage: $0 [--help|--version] [-X] [-bcdfFm]
   [-o <output directory>] [-u <input user code directory>]
   [-C "<compiler flags>"] [-L "<linker flags>"]
-  [-M "<make arguments>"] [-r <length> [-n <count> | -s <count>]]
+  [-M "<make arguments>"] [-r <length> [-n <count> [-S <seed>]]]
   <nonterminal .yg file> [terminal .lg file]
 
 -b Also build progs/check, a bison parser for checking generated strings
@@ -202,10 +202,10 @@ usage: $0 [--help|--version] [-X] [-bcdfFm]
 -L Set linker flags (default is "")
 -m Run "make" in the output directory after code generation
 -M Provide extra arguments to "make"
--n With -r, stop after generating this many strings
+-n With -r, print this many strings chosen uniformly at random
 -o Specify the output directory (default is "output")
 -r Automatically run the generator for the given length (implies -m)
--s With -r, print this many strings chosen uniformly at random
+-S With -n, the random seed, to choose the same strings again
 -u Specify the input user code directory
 -X Suppress output of #line directives in generated code
 EOF
@@ -225,7 +225,7 @@ sub Get_Options_And_Arguments
   print usage() and exit(0) if grep { /^--help$/ } @ARGV;
   print "$VERSION\n" and exit(0) if grep { /^--version$/ } @ARGV;
 
-  my @valid_options = qw( b c C d f F L m M n o r s u X );
+  my @valid_options = qw( b c C d f F L m M n o r S u X );
 
   # Initialize all options to zero.
   map { $opts{$_} = 0; } @valid_options;
@@ -237,10 +237,10 @@ sub Get_Options_And_Arguments
   $opts{'M'} = '';
   $opts{'n'} = undef;
   $opts{'r'} = undef;
-  $opts{'s'} = undef;
+  $opts{'S'} = undef;
   $opts{'u'} = undef;
 
-  getopt('CLMnuors', \%opts);
+  getopt('CLMnuorS', \%opts);
 
   # Make sure no unknown flags were given
   foreach my $option (keys %opts)
@@ -257,12 +257,11 @@ sub Get_Options_And_Arguments
   report_and_exit("-n only makes sense with -r.\n\n" . usage())
     if defined $opts{'n'} && !defined $opts{'r'};
 
-  report_and_exit("-s needs a positive number of strings.\n\n" . usage())
-    if defined $opts{'s'} && $opts{'s'} !~ /^[1-9][0-9]*$/;
+  report_and_exit("-S needs a number.\n\n" . usage())
+    if defined $opts{'S'} && $opts{'S'} !~ /^[0-9]+$/;
 
-  report_and_exit("-s only makes sense with -r, and not with -n.\n\n" .
-      usage())
-    if defined $opts{'s'} && (!defined $opts{'r'} || defined $opts{'n'});
+  report_and_exit("-S only makes sense with -n.\n\n" . usage())
+    if defined $opts{'S'} && !defined $opts{'n'};
 
   report_and_exit("Invalid arguments.\n\n" . usage())
     unless $#ARGV == 0 && $ARGV[0] =~ /\.yg$/i ||
@@ -4190,7 +4189,7 @@ sub Run_Generator
 
   my $arguments = $opts{'r'};
   $arguments = "-n $opts{'n'} $arguments" if defined $opts{'n'};
-  $arguments = "-s $opts{'s'} $arguments" if defined $opts{'s'};
+  $arguments = "-S $opts{'S'} $arguments" if defined $opts{'S'};
 
   print "Running \"$opts{'o'}{'path'}/progs/generate $arguments\"";
   print " on $opts{'o'}{'host'}" if $opts{'o'}{'scheme'} ne 'file';
@@ -4339,11 +4338,31 @@ makefile still adds its own -I directories), and "test" runs the tests.
 
 =item B<-n <count>>
 
-With B<-r>, stop after generating the given number of strings. Use it when
-you only need an example or two of the given length. The generator program
-takes the same option:
+With B<-r>, print the given number of strings of the length, chosen
+uniformly at random from all of them, instead of every string. Use it when
+you only need a few examples of the given length. The generator program
+takes the same option, and B<-S> I<seed> makes its choice repeatable
+(otherwise it prints the seed it chose on standard error):
 
-  ./output/progs/generate -n 1 40
+  ./output/progs/generate -n 10 40
+  ./output/progs/generate -n 10 -S 12345 40
+
+The generator doesn't search for the strings. It counts the derivations of
+the length, ignoring actions, and numbers them. It then tries the numbers in
+the order of a keyed pseudo-random permutation, so that none is tried twice
+and nothing needs to be remembered: for each number it builds that
+derivation and runs its actions as usual, printing the string if they accept
+it. The strings printed are thus a uniform sample of those that the full
+search prints. When the actions reject most derivations, it tries more of
+them, but never more than there are: asking for at least as many strings as
+there are prints every one of them once. In an ambiguous grammar a string
+with two derivations is twice as likely to be chosen, as it is printed twice
+by the full search.
+
+It can't yet choose at random in grammars with equivalence terminals, whose
+strings depend on the terminals before them, or that are infinitely
+ambiguous, nor at lengths with more than 2^128 derivations. Then it says so,
+and prints the first strings of the search instead.
 
 =item B<-r <length>>
 
@@ -4360,28 +4379,10 @@ computer.
 WARNING: The makefile uses a set of programs such as ln, g++, etc. The remote
 build will use whatever program paths happen to be in your default path.
 
-=item B<-s <count>>
+=item B<-S <seed>>
 
-With B<-r>, print I<count> strings of the length chosen uniformly at random
-from all of them, instead of every string. The generator does the same with
-C<progs/generate -s count length>, and C<-S seed> makes its choice
-repeatable (otherwise it prints the seed it chose on standard error).
-
-The generator doesn't search for the strings. It counts the derivations of
-the length, ignoring actions, and numbers them. It then tries the numbers in
-the order of a keyed pseudo-random permutation, so that none is tried twice
-and nothing needs to be remembered: for each number it builds that
-derivation and runs its actions as usual, printing the string if they accept
-it. The strings printed are thus a uniform sample of those that the full
-search prints. When the actions reject most derivations, it tries more of
-them, but never more than there are: asking for at least as many strings as
-there are prints every one of them once.
-
-It doesn't yet work for grammars with equivalence terminals, whose strings
-depend on the terminals before them, or that are infinitely ambiguous, nor
-for lengths with more than 2^128 derivations. In an ambiguous grammar a
-string with two derivations is twice as likely to be chosen, as it is
-printed twice by the full search.
+With B<-n>, the seed for choosing the strings at random, so that a later run
+chooses the same ones.
 
 =item B<-o directory>
 

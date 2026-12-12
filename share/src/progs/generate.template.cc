@@ -33,6 +33,9 @@ string chosen_rule;
 map<string, Rule*> name_to_rule;
 map<string, const Forest_Symbol*> name_to_symbol;
 
+// Whether to report the random seed: when it wasn't given with -S
+bool s_report_seed = false;
+
 // ---------------------------------------------------------------------------
 
 void Print_Strings(ostream &in_stream, Rule* in_rule)
@@ -131,16 +134,17 @@ void Generate(Rule *in_root, unsigned int in_length,
 
 // Print in_count strings of the length chosen uniformly at random from all of
 // them, or all of them if there are fewer. See generator/sampler/sampler.h.
-// Returns the exit status.
+// False, with nothing printed, if the grammar can't be sampled at the
+// length: then out_reason says why.
 
-int Sample(const string &in_name, unsigned int in_length,
-           unsigned long in_count, unsigned long long in_seed)
+bool Sample(const string &in_name, unsigned int in_length,
+            unsigned long in_count, unsigned long long in_seed,
+            string &out_reason)
 {
   if (Sampler::s_unsupported != NULL)
   {
-    cerr << "generate -s can't sample this grammar: " <<
-      Sampler::s_unsupported << endl;
-    return 1;
+    out_reason = Sampler::s_unsupported;
+    return false;
   }
 
   const Forest_Symbol &symbol = *name_to_symbol[in_name];
@@ -149,19 +153,17 @@ int Sample(const string &in_name, unsigned int in_length,
   const Sample_Count total = Sampler::Count(symbol, in_length);
   if (Sampler::Overflowed())
   {
-    cerr << "generate -s can't sample this grammar at length " << in_length <<
-      ": it has more than 2^128 derivations" << endl;
-    return 1;
+    out_reason = "it has more than 2^128 derivations at this length";
+    return false;
   }
 
-  cerr << "Sampling " << in_count << " strings from " << To_String(total) <<
-    " derivations, seed " << in_seed << endl;
-
-  cout << "Sampling strings..." << endl;
+  cout << "Initializing grammar..." << endl;
 
   Rule::Set_Requested_Length(in_length);
 
   const Sample_Permutation permutation(total, in_seed);
+
+  cout << "Generating strings..." << endl;
 
   // The strings printed are counted in memory shared with any forked
   // processes
@@ -187,27 +189,52 @@ int Sample(const string &in_name, unsigned int in_length,
     delete derivation;
   }
 
-  cout.flush();
-  cerr << "Tried " << To_String(tried) << " derivations, " <<
-    Checkpoint::Strings_Printed() << " accepted" << endl;
+  // Say which seed was chosen, so that the same strings can be printed
+  // again with -S
+  if (s_report_seed)
+  {
+    cout.flush();
+    cerr << "Chose " << Checkpoint::Strings_Printed() << " strings at " <<
+      "random with seed " << in_seed << " (-S), trying " << To_String(tried) <<
+      " of " << To_String(total) << " derivations" << endl;
+  }
 
-  return 0;
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+
+// Print the strings of the rule at the length: all of them, or with -n that
+// many chosen at random. A grammar that can't be sampled prints the first
+// ones instead.
+
+void Produce(const string &in_name, unsigned int in_length,
+             unsigned long in_count, unsigned long long in_seed)
+{
+  if (in_count != 0)
+  {
+    string reason;
+    if (Sample(in_name, in_length, in_count, in_seed, reason))
+      return;
+
+    cerr << "Can't choose strings at random (" << reason << "), so " <<
+      "printing the first " << in_count << " instead" << endl;
+  }
+
+  Generate(name_to_rule[in_name], in_length, in_count);
 }
 
 // ---------------------------------------------------------------------------
 
 int main(int argc, char *argv[])
 {
-  // -n <count> stops after printing that many strings. -s <count> prints
-  // that many strings chosen uniformly at random instead, and -S <seed>
-  // seeds the choice.
+  // -n <count> prints that many strings chosen uniformly at random, instead
+  // of all of them, and -S <seed> makes the choice repeatable
   unsigned long maximum_strings = 0;
-  unsigned long sample_strings = 0;
   unsigned long long seed = 0;
   bool seed_given = false;
 
-  while (argc >= 3 && (string(argv[1]) == "-n" || string(argv[1]) == "-s" ||
-                       string(argv[1]) == "-S"))
+  while (argc >= 3 && (string(argv[1]) == "-n" || string(argv[1]) == "-S"))
   {
     const string option(argv[1]);
     istringstream value_string(argv[2]);
@@ -222,32 +249,26 @@ int main(int argc, char *argv[])
 
       seed_given = true;
     }
-    else
+    else if (!(value_string >> maximum_strings) || maximum_strings == 0)
     {
-      unsigned long &count =
-        option == "-n" ? maximum_strings : sample_strings;
-
-      if (!(value_string >> count) || count == 0)
-      {
-        cerr << "The " << option << " option needs a positive number of " <<
-          "strings\n";
-        return 1;
-      }
+      cerr << "The -n option needs a positive number of strings\n";
+      return 1;
     }
 
     argc -= 2;
     argv += 2;
   }
 
-  if ((argc != 2 && argc != 3) || (maximum_strings != 0 && sample_strings != 0))
+  if (argc != 2 && argc != 3)
   {
-    cerr << "Usage: generate [-n count | -s count [-S seed]] [rule name] " <<
-      "<length>\n";
+    cerr << "Usage: generate [-n count [-S seed]] [rule name] <length>\n";
     return 1;
   }
 
-  if (sample_strings != 0 && !seed_given)
+  if (!seed_given)
   {
+    s_report_seed = true;
+
     random_device device;
     seed = ((unsigned long long)device() << 32) ^ device() ^
       (unsigned long long)time(NULL);
@@ -344,15 +365,10 @@ foreach my $rule ($starting_rule, @{$grammar->{'OTHER_STARTS'} || []})
   {
     // Look the rule up once: a map lookup with a string key for every string
     // took about a quarter of the time for hexadecimal.yg
-    int status = 0;
-
-    if (sample_strings != 0)
-      status = Sample(chosen_rule, allowed_length, sample_strings, seed);
-    else
-      Generate(name_to_rule[chosen_rule], allowed_length, maximum_strings);
+    Produce(chosen_rule, allowed_length, maximum_strings, seed);
 
     Delete_Rules();
-    return status;
+    return 0;
   }
 
   // Each start symbol is generated in its own process, so that rules and
@@ -390,19 +406,7 @@ foreach my $rule ($starting_rule, @{$grammar->{'OTHER_STARTS'} || []})
     if (pid == 0)
     {
       signal(SIGINT, SIG_DFL);
-      if (sample_strings != 0)
-      {
-        int sample_status =
-          Sample(start_rules[i], allowed_length, sample_strings, seed);
-        if (sample_status != 0)
-        {
-          Delete_Rules();
-          exit(sample_status);
-        }
-      }
-      else
-        Generate(name_to_rule[start_rules[i]], allowed_length,
-          maximum_strings);
+      Produce(start_rules[i], allowed_length, maximum_strings, seed);
 
       if (Checkpoint::Strings_Printed() == 0)
       {

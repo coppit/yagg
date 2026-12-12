@@ -5,6 +5,8 @@
 #include <set>
 
 map<const Forest_Symbol*, vector<Sample_Count> > Sampler::s_counts;
+map<const Forest_Symbol::Production*, vector< vector<Sample_Count> > >
+  Sampler::s_suffixes;
 bool Sampler::s_overflowed = false;
 
 static const Sample_Count MAXIMUM_COUNT = ~(Sample_Count)0;
@@ -71,17 +73,11 @@ Sample_Count Sampler::Count(const Forest_Symbol &in_symbol,
   {
     in_progress.insert(key);
 
-    vector< vector<Sample_Count> > suffix;
     for (vector<Forest_Symbol::Production>::const_iterator a_production =
            in_symbol.productions.begin();
          a_production != in_symbol.productions.end(); a_production++)
-    {
-      if (!a_production->Applies(in_length))
-        continue;
-
-      Suffix_Counts(*a_production, in_length, suffix);
-      count = Add(count, suffix[0][in_length]);
-    }
+      if (a_production->Applies(in_length))
+        count = Add(count, Suffix(*a_production, 0, in_length));
 
     in_progress.erase(key);
   }
@@ -100,30 +96,45 @@ Sample_Count Sampler::Count(const Forest_Symbol &in_symbol,
 
 // ---------------------------------------------------------------------------
 
-void Sampler::Suffix_Counts(const Forest_Symbol::Production &in_production,
-  const unsigned int in_length, vector< vector<Sample_Count> > &out_suffix)
+Sample_Count Sampler::Suffix(const Forest_Symbol::Production &in_production,
+  const unsigned int in_index, const unsigned int in_length)
 {
   const unsigned int rules = in_production.children.size();
 
-  out_suffix.assign(rules + 1, vector<Sample_Count>(in_length + 1, 0));
-  out_suffix[rules][0] = 1;
+  if (in_index == rules)
+    return in_length == 0 ? 1 : 0;
 
-  for (unsigned int i = rules; i-- > 0; )
+  vector< vector<Sample_Count> > &all = s_suffixes[&in_production];
+  if (all.size() < rules)
+    all.resize(rules);
+  if (in_length < all[in_index].size() && all[in_index][in_length] != 0)
+    return all[in_index][in_length] - 1;
+
+  const Forest_Symbol &child = *in_production.children[in_index];
+
+  Sample_Count suffix = 0;
+  for (unsigned int length = 0; length <= in_length; length++)
   {
-    const Forest_Symbol &child = *in_production.children[i];
+    const Sample_Count child_count = Count(child, length);
+    if (child_count == 0)
+      continue;
 
-    for (unsigned int length = 0; length <= in_length; length++)
-    {
-      const Sample_Count child_count = Count(child, length);
-      if (child_count == 0)
-        continue;
-
-      for (unsigned int rest = 0; rest + length <= in_length; rest++)
-        if (out_suffix[i+1][rest] != 0)
-          out_suffix[i][rest + length] = Add(out_suffix[i][rest + length],
-            Multiply(child_count, out_suffix[i+1][rest]));
-    }
+    const Sample_Count rest = Suffix(in_production, in_index + 1,
+      in_length - length);
+    if (rest != 0)
+      suffix = Add(suffix, Multiply(child_count, rest));
   }
+
+  if (suffix == MAXIMUM_COUNT)
+    s_overflowed = true;
+
+  // s_suffixes may have grown while counting
+  vector<Sample_Count> &memo = s_suffixes[&in_production][in_index];
+  if (memo.size() <= in_length)
+    memo.resize(in_length + 1, 0);
+  memo[in_length] = suffix == MAXIMUM_COUNT ? MAXIMUM_COUNT : suffix + 1;
+
+  return suffix;
 }
 
 // ---------------------------------------------------------------------------
@@ -152,8 +163,6 @@ void Sampler::Unrank_Into(Sample_Node &out_node,
     return;
   }
 
-  vector< vector<Sample_Count> > suffix;
-
   for (unsigned int p = 0; p < in_symbol.productions.size(); p++)
   {
     const Forest_Symbol::Production &production = in_symbol.productions[p];
@@ -161,11 +170,11 @@ void Sampler::Unrank_Into(Sample_Node &out_node,
     if (!production.Applies(in_length))
       continue;
 
-    Suffix_Counts(production, in_length, suffix);
+    const Sample_Count production_count = Suffix(production, 0, in_length);
 
-    if (in_index >= suffix[0][in_length])
+    if (in_index >= production_count)
     {
-      in_index -= suffix[0][in_length];
+      in_index -= production_count;
       continue;
     }
 
@@ -181,7 +190,8 @@ void Sampler::Unrank_Into(Sample_Node &out_node,
 
       for (unsigned int length = 0; length <= remaining; length++)
       {
-        const Sample_Count rest = suffix[i+1][remaining - length];
+        const Sample_Count rest = Suffix(production, i + 1,
+          remaining - length);
         const Sample_Count block = rest == 0 ? 0 :
           Multiply(Count(child, length), rest);
 

@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 
-# generate -s samples the strings of a length uniformly at random, by
+# generate -n samples the strings of a length uniformly at random, by
 # counting derivations and checking the actions on the ones it picks (see
 # generator/sampler/sampler.h). It tries each derivation once, so asking for
 # more strings than there are must print every string the full search prints,
@@ -35,7 +35,7 @@ my @tests = (
 my $cases = 0;
 $cases += @{ $_->[1] } foreach @tests;
 
-plan tests => 2 * $cases + 4;
+plan tests => 2 * $cases + 6;
 
 diag "Generating, compiling, and running test generators. Please be patient...";
 
@@ -55,7 +55,7 @@ foreach my $test (@tests)
       skip("Couldn't build the generator for $grammar", 2) unless $built;
 
       my @all = Strings(Run("$generate $length"));
-      my @sampled = Strings(Run("$generate -s 1000000 -S 1 $length"));
+      my @sampled = Strings(Run("$generate -n 1000000 -S 1 $length"));
 
       ok(@all > 0, "$grammar has strings at length $length");
 
@@ -70,16 +70,33 @@ SKIP:
 {
   skip("Couldn't build the generator", 4) unless -x $generate;
 
-  my @first = Strings(Run("$generate -s 5 -S 42 7"));
-  my @again = Strings(Run("$generate -s 5 -S 42 7"));
-  my @other = Strings(Run("$generate -s 5 -S 43 7"));
+  my @first = Strings(Run("$generate -n 5 -S 42 7"));
+  my @again = Strings(Run("$generate -n 5 -S 42 7"));
+  my @other = Strings(Run("$generate -n 5 -S 43 7"));
 
-  is(scalar(@first), 5, "-s 5 prints 5 strings");
+  is(scalar(@first), 5, "-n 5 prints 5 strings");
   is(join("\n", @again), join("\n", @first), "The same seed gives the same strings");
   isnt(join("\n", @other), join("\n", @first), "Another seed gives others");
 
   my %seen = map { $_ => 1 } @first;
   is(scalar(keys %seen), 5, "No string is printed twice");
+}
+
+# A grammar with equivalence terminals can't be sampled yet: -n prints the
+# first strings instead, and says so
+SKIP:
+{
+  skip("Couldn't build the generator for unquoted_words.yg", 2)
+    unless Build('t/grammars/unquoted_words.yg t/grammars/unquoted_words.lg');
+
+  my @all = Strings(Run("$generate 3"));
+  my @first = Strings(Run("$generate -n 2 -S 1 3"));
+  my $stderr = read_text(catfile($TEMPDIR, 'sample.stderr'));
+
+  is(join("\n", @first), join("\n", @all[0, 1]),
+    "-n prints the first strings of a grammar it can't sample");
+  like($stderr, qr/Can't choose strings at random \(the grammar has equivalence terminals/,
+    "and says why");
 }
 
 # ---------------------------------------------------------------------------

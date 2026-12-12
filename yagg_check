@@ -25,7 +25,7 @@ Builds a generator for the grammar with yagg, and a parser for it with bison,
 then generates the strings of each length from 1 to max_length and checks
 that bison's parser accepts every one, and that none is printed twice.
 
--n Generate only this many strings of each length (no duplicate check)
+-n Check only this many random strings of each length (no duplicate check)
 -t Stop after this many seconds in all
 -o The directory for the generator and parser. The default is the grammar's
    name with "_check" added, in the current directory. A later run with the
@@ -357,8 +357,9 @@ whose grammar, terminal file and yagg are unchanged skips building them.
 
 =item B<-n> count
 
-Generate only this many strings of each length. Without this option every
-string is generated, and duplicates are reported.
+Check only this many strings of each length, chosen at random (see B<-n> in
+L<yagg>). Without this option every string is generated, and duplicates are
+reported.
 
 =item B<-t> seconds
 

@@ -7,8 +7,10 @@ Revision history for yagg
     length 30, without generating the rest. It counts the derivations,
     picks numbers in a random order without repeats, and runs the actions
     on each derivation it picks, keeping the ones they accept. -S sets the
-    random seed. Grammars with equivalence terminals, which it can't sample
-    yet, get the first strings as before. yagg_check -n checks that many
+    random seed. Equivalence classes are sampled as the search prints them,
+    counting the values the terminals before them use. Lengths with more
+    than 2^128 derivations, which it can't sample yet, get the first
+    strings as before. yagg_check -n checks that many
     random strings of each length, and now checks them for duplicates too.
     (Issue #26)
   - Removed the old random_generator script, which -n replaces.

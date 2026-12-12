@@ -6,7 +6,8 @@
 # more strings than there are must print every string the full search prints,
 # no more and no fewer, whatever order they come in. The grammars here have
 # actions that reject strings, values passed up through $$, cached
-# nonterminals and empty productions.
+# nonterminals, empty productions and equivalence terminals, whose values
+# depend on the values before them.
 
 use strict;
 use warnings;
@@ -29,6 +30,14 @@ my @tests = (
   [ 't/grammars/side_effects.yg', [2, 3] ],
   [ 't/grammars/mid_rule_values.yg', [5] ],
   [ 't/grammars/nullable.yg t/grammars/nullable.lg', [5] ],
+  # Equivalence terminals, and actions that reject most strings
+  [ '-u examples/fault_trees/user_code examples/fault_trees/fault_tree.yg ' .
+    'examples/fault_trees/fault_tree.lg', [11, 12] ],
+  [ 't/grammars/bare_values.yg t/grammars/bare_values.lg', [6] ],
+  [ 't/grammars/class_terminal.yg t/grammars/class_terminal.lg', [8] ],
+  [ 't/grammars/skip_releases_claims.yg t/grammars/skip_releases_claims.lg',
+    [4] ],
+  # The checks below use its generator, so keep it last
   [ 't/grammars/caching.yg', [7] ],
 );
 
@@ -82,20 +91,20 @@ SKIP:
   is(scalar(keys %seen), 5, "No string is printed twice");
 }
 
-# A grammar with equivalence terminals can't be sampled yet: -n prints the
-# first strings instead, and says so
+# A length with more than 2^128 derivations can't be sampled yet: -n prints
+# the first strings instead, and says so
 SKIP:
 {
-  skip("Couldn't build the generator for unquoted_words.yg", 2)
-    unless Build('t/grammars/unquoted_words.yg t/grammars/unquoted_words.lg');
+  skip("Couldn't build the generator for hexadecimal.yg", 2)
+    unless Build('examples/hexadecimal/hexadecimal.yg ' .
+      'examples/hexadecimal/hexadecimal.lg');
 
-  my @all = Strings(Run("$generate 3"));
-  my @first = Strings(Run("$generate -n 2 -S 1 3"));
+  my @first = Strings(Run("$generate -n 2 -S 1 40"));
   my $stderr = read_text(catfile($TEMPDIR, 'sample.stderr'));
 
-  is(join("\n", @first), join("\n", @all[0, 1]),
-    "-n prints the first strings of a grammar it can't sample");
-  like($stderr, qr/Can't choose strings at random \(the grammar has equivalence terminals/,
+  is(join("\n", @first), join("\n", ('0 ' x 39) . '0', ('0 ' x 39) . '1'),
+    "-n prints the first strings at a length it can't sample");
+  like($stderr, qr/Can't choose strings at random \(it has more than 2\^128/,
     "and says why");
 }
 

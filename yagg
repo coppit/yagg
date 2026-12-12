@@ -2897,7 +2897,7 @@ sub Generate_Utilities
     \@terminals,$terminal_filename);
 
   # An infinitely ambiguous grammar already gets its own warning
-  my @cycle = Generate_Grammar_Properties($tempdir,$grammar,$terminal_data);
+  my @cycle = Generate_Grammar_Properties($tempdir,$grammar);
 
   Check_For_Ambiguity($grammar, $terminal_data) unless @cycle;
 }
@@ -2910,7 +2910,6 @@ sub Generate_Grammar_Properties
 {
   my $tempdir = shift @_;
   my $grammar = shift @_;
-  my $terminal_data = shift @_;
 
   my @cycle = Find_Same_Length_Cycle($grammar);
 
@@ -2929,13 +2928,6 @@ sub Generate_Grammar_Properties
   if (@cycle)
   {
     $unsupported = '"the grammar is infinitely ambiguous"';
-  }
-  elsif (grep { exists $terminal_data->{'TERMINALS'}{$_} &&
-                $terminal_data->{'TERMINALS'}{$_}{'type'} =~ /^equivalence/ }
-           @{ $grammar->{'TERMINALS'} })
-  {
-    $unsupported = '"the grammar has equivalence terminals, whose strings ' .
-      'depend on the ones before them"';
   }
 
   my $replay = @cycle ? 'false' : 'true';
@@ -4358,14 +4350,22 @@ them, but never more than there are: asking for at least as many strings as
 there are prints every one of them once. With several C<%start> symbols, their
 strings are sampled together, so that 10 strings may come from any of them,
 and each string is headed by its start symbol when it changes. In an
-ambiguous grammar a string
-with two derivations is twice as likely to be chosen, as it is printed twice
-by the full search.
+ambiguous grammar a string with two derivations is twice as likely to be
+chosen, as it is printed twice by the full search.
 
-It can't yet choose at random in grammars with equivalence terminals, whose
-strings depend on the terminals before them, or that are infinitely
-ambiguous, nor at lengths with more than 2^128 derivations. Then it says so,
-and prints the first strings of the search instead.
+Equivalence classes count as the full search prints them: with
+C<[ a | b | c ]>, C<a + a> and C<a + b> are the only strings of
+C<VARIABLE "+" VARIABLE>, so each is chosen half the time, and C<c> never
+appears. The sampler counts the derivations by how many values of each
+class the terminals before them use.
+
+When the actions reject most derivations, as in the fault tree examples, each
+string takes many tries to find. A handful is still quick, but asking for
+most of the strings can take longer than printing them all.
+
+It can't yet choose at random in grammars that are infinitely ambiguous, nor
+at lengths with more than 2^128 derivations. Then it says so, and prints
+the first strings of the search instead.
 
 =item B<-r <length>>
 

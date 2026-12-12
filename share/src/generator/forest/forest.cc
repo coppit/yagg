@@ -14,14 +14,16 @@ static const Symbol_Stack::size_type NO_CUT = (Symbol_Stack::size_type) -1;
 // ---------------------------------------------------------------------------
 
 Forest_Symbol::Forest_Symbol(const type_index &in_type)
-  : type(in_type), is_terminal(false), terminal_tokens(NULL), filled(false)
+  : type(in_type), is_terminal(false), terminal_tokens(NULL),
+    equivalence_values(NULL), filled(false)
 {
 }
 
 // ---------------------------------------------------------------------------
 
 Forest_Symbol::Forest_Symbol(const type_index &in_type, Token_Getter in_tokens)
-  : type(in_type), is_terminal(true), terminal_tokens(in_tokens), filled(true)
+  : type(in_type), is_terminal(true), terminal_tokens(in_tokens),
+    equivalence_values(NULL), filled(true)
 {
 }
 

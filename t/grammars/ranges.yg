@@ -15,5 +15,5 @@
 
 %%
 value : SMALL | STEPPED | QUARTERS | HUNDRED
-      | DOWN { if ($1 == 0) yyerror("zero"); } %pure
-      | TENTHS { if ($1 == 0.3) yyerror("0.3"); } %pure ;
+      | DOWN { if ($1 == 0) yyerror("zero"); YAGG_PURE; }
+      | TENTHS { if ($1 == 0.3) yyerror("0.3"); YAGG_PURE; } ;

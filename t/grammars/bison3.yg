@@ -19,12 +19,12 @@ int sums = 0;
 %%
 
 exp[result] :
-    term.opt[t] { $result = $t; } %pure
+    term.opt[t] { $result = $t; YAGG_PURE; }
   | exp[left] '+' term.opt[right] %?{ sums >= 0 }
-      { $$ = $left + $right; if ($$ > 2) yyerror("too big"); } %pure
+      { $$ = $left + $right; if ($$ > 2) yyerror("too big"); YAGG_PURE; }
   ;
 
 term.opt :
-    %empty { $$ = 0; } %pure
-  | num.lit { $$ = 1; } %pure
+    %empty { $$ = 0; YAGG_PURE; }
+  | num.lit { $$ = 1; YAGG_PURE; }
   ;

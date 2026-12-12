@@ -14,5 +14,5 @@
 %%
 statements : statement | statement statements ;
 statement : NAME EQUALS letters
-          | NAME EQUALS TEN PLUS TEN { if ($3 + $5 != 30) yyerror("not 30"); } %pure ;
+          | NAME EQUALS TEN PLUS TEN { if ($3 + $5 != 30) yyerror("not 30"); YAGG_PURE; } ;
 letters : LETTER | LETTER PLUS letters ;

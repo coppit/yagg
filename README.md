@@ -12,9 +12,12 @@ to limit the generated strings. The LEX-like terminal generator file provides
 specifications that instruct the program how to generate strings for terminals
 in the grammar.
 
-If you already have a YACC or Bison parser file, you only need to add
-"unaction" blocks to allow the recursive generator to undo the side effects of
-the action blocks. If you already have a LEX or FLEX lexer input file, you only
+If you already have a YACC or Bison parser file, yagg can use it as is: it
+undoes the side effects of action blocks by running them in forked processes.
+To make the generator faster, mark actions that only set `$$` with `YAGG_PURE`,
+and give the others `YAGG_UNDO { ... }` blocks that undo their side effects.
+Bison still accepts the file, with `#define YAGG_UNDO if (0)` and
+`#define YAGG_PURE` in its prologue. If you already have a LEX or FLEX lexer input file, you only
 need to remove extraneous code and replace any regular expressions with one of
 the terminal generator specifications.
 

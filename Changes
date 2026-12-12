@@ -1,6 +1,17 @@
 Revision history for yagg
 
-1.4401 Not Released
+2.0000 Not Released
+  - Incompatible change: unactions and pure actions are written inside the
+    action, so that bison accepts the same file (GitHub #44). End the
+    action's side effects with YAGG_UNDO { ... }, anywhere in the action,
+    where yagg 1 had a second { ... } block after it, and write YAGG_PURE;
+    in an action that only sets $$, where yagg 1 had %pure. For bison,
+    #define YAGG_UNDO if (0) and #define YAGG_PURE as nothing. %pure is now
+    an error that says what to write instead. Two blocks in a row, { A } { B },
+    are now a mid-rule action and an action, as in bison, and yagg warns
+    that this was an unaction in yagg 1. YAGG_PURE also works in mid-rule
+    actions. The examples, test grammars and documentation use the new
+    syntax.
   - New program yagg_check, which tests the generator for a grammar with
     bison: "yagg_check grammar.yg [terminals.lg] 5" builds the generator
     and a bison parser, then checks that the parser accepts every string

@@ -124,8 +124,8 @@ void Generate(Rule *in_root, unsigned int in_length,
     strings_printed = Checkpoint::Count_String();
   }
 
-  // When -n stops the search early, this may be a forked process. End them
-  // all.
+  // When -n stops the search early (in a grammar that can't be sampled),
+  // this may be a forked process. End them all.
   if (in_maximum_strings != 0 && strings_printed >= in_maximum_strings)
     Checkpoint::Finish_Early();
 }
@@ -418,8 +418,9 @@ foreach my $rule ($starting_rule, @{$grammar->{'OTHER_STARTS'} || []})
   }
 
   // Each start symbol is generated in its own process, so that rules and
-  // checkpoint forks begin afresh, and -n counts the strings of each. The
-  // child handles Ctrl-C and reports; this process waits for it.
+  // checkpoint forks begin afresh, and -n (when the grammar can't be
+  // sampled) counts the strings of each. The child handles Ctrl-C and
+  // reports; this process waits for it.
   signal(SIGINT, SIG_IGN);
 
   int status = 0;

@@ -51,6 +51,11 @@ Sample_Count Sampler::Multiply(const Sample_Count a, const Sample_Count b)
 Sample_Count Sampler::Count(const Forest_Symbol &in_symbol,
   const unsigned int in_length)
 {
+  // Once a count is too big, the sample can't be taken: stop counting, so
+  // that a long length doesn't take long to find that out
+  if (s_overflowed)
+    return MAXIMUM_COUNT;
+
   vector<Sample_Count> &known = s_counts[&in_symbol];
   if (in_length < known.size() && known[in_length] != 0)
     return known[in_length] - 1;
@@ -103,6 +108,9 @@ Sample_Count Sampler::Suffix(const Forest_Symbol::Production &in_production,
 
   if (in_index == rules)
     return in_length == 0 ? 1 : 0;
+
+  if (s_overflowed)
+    return MAXIMUM_COUNT;
 
   vector< vector<Sample_Count> > &all = s_suffixes[&in_production];
   if (all.size() < rules)

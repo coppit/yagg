@@ -56,6 +56,7 @@ share/util/compute_coverage.pl
 
 # The program files
 yagg
+yagg_check
 random_generator
 
 # The module files
@@ -86,6 +87,7 @@ t/parse.t
 t/ranges.t
 t/precedence.t
 t/terminal_parser.t
+t/yagg_check.t
 
 # Test input files
 t/grammars/ambiguous.yg
@@ -308,3 +310,21 @@ t/results/yacc_calc
 t/results/yystype_int
 t/grammars/yyerror_macro.yg
 t/results/yyerror_macro
+xt/bison_grammars/README
+xt/bison_grammars/awk/awk.lg
+xt/bison_grammars/awk/awk.yg
+xt/bison_grammars/bistromathic/bistromathic.lg
+xt/bison_grammars/bistromathic/bistromathic.yg
+xt/bison_grammars/dtc/dtc.lg
+xt/bison_grammars/dtc/dtc.yg
+xt/bison_grammars/jq/COPYING
+xt/bison_grammars/jq/jq.lg
+xt/bison_grammars/jq/jq.yg
+xt/bison_grammars/kconfig/kconfig.lg
+xt/bison_grammars/kconfig/kconfig.yg
+xt/bison_grammars/php/LICENSE
+xt/bison_grammars/php/php.lg
+xt/bison_grammars/php/php.yg
+xt/bison_grammars/postgresql/COPYRIGHT
+xt/bison_grammars/postgresql/postgresql.lg
+xt/bison_grammars/postgresql/postgresql.yg

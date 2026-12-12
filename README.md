@@ -88,7 +88,8 @@ along with any output files that the failing test names.
 ## Copyright
 
 Copyright (c) 2004-2026 David Coppit. All rights reserved, save those granted
-by the license. See the file LICENSE for licensing terms.
+by the license. yagg is distributed under the GNU General Public License,
+version 3. See the file LICENSE for its terms.
 
 ## Author
 

@@ -311,6 +311,8 @@ t/results/yacc_calc
 t/results/yystype_int
 t/grammars/yyerror_macro.yg
 t/results/yyerror_macro
+t/grammars/yyabort_macro.yg
+t/results/yyabort_macro
 xt/bison_grammars/README
 xt/bison_grammars/awk/awk.lg
 xt/bison_grammars/awk/awk.yg

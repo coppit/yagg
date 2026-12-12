@@ -574,7 +574,9 @@ rhs:
     }
 | rhs type_opt action named_ref_opt
     {
-      push(@{$_[1]}, [ 'BRACED_CODE', _Undo_Block($_[3]), $_[4], $_[2] ] );
+      my ($action, $unaction) = _Yagg_Macros($_[3]);
+      _Check_Old_Unaction($_[1], $action);
+      push(@{$_[1]}, [ 'BRACED_CODE', $action, $unaction, $_[4], $_[2] ] );
       $_[1];
     }
 | rhs PREDICATE
@@ -828,19 +830,7 @@ sub _Lexer {
     and do {
         my $code = _BracedCode();
 
-        # In yagg 1, a second block right after an action was its unaction.
-        # Now, as in bison, the first is a mid-rule action.
-        {
-          my $old_pos = pos $$input;
-              $$input =~ /\G\s*\{/
-          and $code !~ /^\s*$/
-          and _SyntaxError(0,"Two code blocks in a row are a mid-rule action ".
-                "and an action, as in bison. If the second was meant to undo ".
-                "the first, as in yagg 1, put it at the end of the action as ".
-                "YAGG_UNDO { ... }",$lineno[0]);
-          pos $$input = $old_pos;
-          return('BRACED_CODE',[ $code, $lineno[0] ]);
-        }
+        return('BRACED_CODE',[ $code, $lineno[0] ]);
     };
 
     # A semantic predicate: %?{ expression }
@@ -979,13 +969,13 @@ sub _BracedCode {
     return $code;
 }
 
-# Splits an action's YAGG_UNDO { ... } block, which can be anywhere in it,
-# from the action, and finds YAGG_PURE, which says the action changes nothing
-# but $$. Line breaks in the block are kept in the action, so that its line
+# Handles yagg's macros in an action: splits its YAGG_UNDO { ... } block,
+# which can be anywhere in it, from the action, and finds YAGG_PURE, which
+# says the action changes nothing but $$. Line breaks in the block are kept in the action, so that its line
 # numbers still match the file. Returns the action as [ code, line, undef, undef,
 # pure ] and the unaction as [ code, line ], or undef if there is none. For
 # bison, the user defines YAGG_UNDO as if (0) and YAGG_PURE as nothing.
-sub _Undo_Block {
+sub _Yagg_Macros {
     my ($code, $line) = @{$_[0]};
 
     my $skip = qr{ "(?:[^"\\]|\\.)*" | '(?:[^'\\]|\\.)*'
@@ -1042,6 +1032,28 @@ sub _Undo_Block {
     }
 
     return ([ $action, $line, undef, undef, $pure ], $undo);
+}
+
+# In yagg 1, a second block right after an action was its unaction. Now, as
+# in bison, the first is a mid-rule action. That is only certainly a mistake
+# when the second block reads m_error_occurred, which only an unaction can
+# use, so only then is there an error.
+sub _Check_Old_Unaction {
+    my ($rhs, $action) = @_;
+
+        @$rhs
+    and $$rhs[-1][0] eq 'BRACED_CODE'
+    or  return;
+
+    (my $code = $$action[0]) =~ s{ "(?:[^"\\]|\\.)*" | '(?:[^'\\]|\\.)*'
+                                 | /\*.*?\*/ | //[^\n]* }{}xsg;
+
+        $code =~ /\bm_error_occurred\b/
+    and _SyntaxError(1,"This block reads m_error_occurred, as an unaction ".
+                       "in yagg 1 did, but it follows another block, which ".
+                       "makes that a mid-rule action, as in bison. Put the ".
+                       "unaction in the action as YAGG_UNDO { ... }",
+                       $$action[1]);
 }
 
 sub _SyntaxError {

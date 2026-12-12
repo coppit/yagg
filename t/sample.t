@@ -44,7 +44,7 @@ my @tests = (
 my $cases = 0;
 $cases += @{ $_->[1] } foreach @tests;
 
-plan tests => 3 * $cases + 9;
+plan tests => 3 * $cases + 12;
 
 diag "Generating, compiling, and running test generators. Please be patient...";
 
@@ -115,6 +115,24 @@ SKIP:
   my @shuffled = Strings(Run("$generate -R -S 1 3"));
   isnt(join("\n", @shuffled), join("\n", @all),
     "-R prints the strings in another order");
+}
+
+# Counting only what derivations can use: at length 128, s has 2^127
+# derivations, but b alone has 2^128, more than a count holds. Choosing a
+# derivation used to count b at that length, for an a of length 0, which
+# then stopped all counting and failed an assertion (dtc and kconfig at
+# lengths 46 and 59).
+SKIP:
+{
+  skip("Couldn't build the generator for sample_overflow.yg", 3)
+    unless Build('t/grammars/sample_overflow.yg');
+
+  my @strings = Strings(Run("$generate -n 3 -S 1 128"));
+  my $stderr = read_text(catfile($TEMPDIR, 'sample.stderr'));
+
+  is(scalar(@strings), 3, "-n 3 samples 3 strings at a length near 2^128");
+  is(scalar(grep { /^x( [yz]){127}$/ } @strings), 3, "They are strings of s");
+  unlike($stderr, qr/Can't choose strings at random/, "No fallback to the first strings");
 }
 
 # With several start symbols, -n samples their strings as one set: at length

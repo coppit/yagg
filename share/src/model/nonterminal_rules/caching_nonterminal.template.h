@@ -5,6 +5,7 @@
 #include "model/utility/nonterminal_utility.h"
 
 #include "generator/forest/forest.h"
+#include "generator/sampler/sampler.h"
 
 #include <list>
 
@@ -38,6 +39,9 @@ if (defined $return_type)
   static const Forest_Symbol& Symbol();
 
 protected:
+  // Whether the sampled derivation hasn't been given yet
+  bool m_sample_first;
+
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
   // The current string, as a choice at each node of the forest. No search
   // and no stored strings: the tokens are written out from the forest.

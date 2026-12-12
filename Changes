@@ -1,6 +1,17 @@
 Revision history for yagg
 
 2.0000 Not Released
+  - Incompatible change: -n, in yagg and in the generator, prints that many
+    strings of the length chosen uniformly at random, instead of the first
+    ones the search finds: generate -n 10 30 prints 10 random strings of
+    length 30, without generating the rest. It counts the derivations,
+    picks numbers in a random order without repeats, and runs the actions
+    on each derivation it picks, keeping the ones they accept. -S sets the
+    random seed. Grammars with equivalence terminals, which it can't sample
+    yet, get the first strings as before. yagg_check -n checks that many
+    random strings of each length, and now checks them for duplicates too.
+    (Issue #26)
+  - Removed the old random_generator script, which -n replaces.
   - Incompatible change: unactions and pure actions are written inside the
     action, so that bison accepts the same file (GitHub #44). End the
     action's side effects with YAGG_UNDO { ... }, anywhere in the action,

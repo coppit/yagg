@@ -11,6 +11,9 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include "generator/checkpoint/checkpoint.h"
+#include "generator/sampler/sampler.h"
+#include <random>
+#include <ctime>
 [[[
 foreach my $rule (@{$grammar->{'NONTERMINALS'}})
 {
@@ -28,6 +31,10 @@ using namespace std;
 
 string chosen_rule;
 map<string, Rule*> name_to_rule;
+map<string, const Forest_Symbol*> name_to_symbol;
+
+// Whether to report the random seed: when it wasn't given with -S
+bool s_report_seed = false;
 
 // ---------------------------------------------------------------------------
 
@@ -117,23 +124,163 @@ void Generate(Rule *in_root, unsigned int in_length,
     strings_printed = Checkpoint::Count_String();
   }
 
-  // When -n stops the search early, this may be a forked process. End them
-  // all.
+  // When -n stops the search early (in a grammar that can't be sampled),
+  // this may be a forked process. End them all.
   if (in_maximum_strings != 0 && strings_printed >= in_maximum_strings)
     Checkpoint::Finish_Early();
 }
 
 // ---------------------------------------------------------------------------
 
+// Print in_count strings of the length chosen uniformly at random from all of
+// the strings of the rules, or all of them if there are fewer. See
+// generator/sampler/sampler.h. With several rules, the %start symbols, they
+// are sampled as one set, and each string is headed by its rule's name when
+// it changes. False, with nothing printed, if the grammar can't be sampled
+// at the length: then out_reason says why.
+
+bool Sample(const vector<string> &in_names, unsigned int in_length,
+            unsigned long in_count, unsigned long long in_seed,
+            string &out_reason)
+{
+  if (Sampler::s_unsupported != NULL)
+  {
+    out_reason = Sampler::s_unsupported;
+    return false;
+  }
+
+  // Each rule's derivations are numbered after those of the rules before it
+  vector<Sample_Count> counts;
+  Sample_Count total = 0;
+  bool overflowed = false;
+  for (unsigned int i = 0; i < in_names.size(); i++)
+  {
+    counts.push_back(Sampler::Count(*name_to_symbol[in_names[i]], in_length));
+
+    if (total + counts.back() < total)
+      overflowed = true;
+    total += counts.back();
+  }
+
+  if (overflowed || Sampler::Overflowed())
+  {
+    out_reason = "it has more than 2^128 derivations at this length";
+    return false;
+  }
+
+  cout << "Initializing grammar..." << endl;
+
+  Rule::Set_Requested_Length(in_length);
+
+  const Sample_Permutation permutation(total, in_seed);
+
+  cout << "Generating strings..." << endl;
+
+  // The rule whose name heads the strings printed last
+  unsigned int heading = in_names.size();
+
+  // The strings printed are counted in memory shared with any forked
+  // processes
+  Sample_Count tried = 0;
+  while (tried < total && Checkpoint::Strings_Printed() < in_count)
+  {
+    Sample_Count index = permutation(tried);
+    tried++;
+
+    unsigned int rule = 0;
+    while (index >= counts[rule])
+      index -= counts[rule++];
+
+    Sample_Node *derivation =
+      Sampler::Unrank(*name_to_symbol[in_names[rule]], in_length, index);
+    Rule *root = name_to_rule[in_names[rule]];
+
+    // Every rule offers only its part of the derivation, so the search finds
+    // its string if the actions accept it, and nothing otherwise. Either way
+    // it ends with every action undone.
+    root->Set_Sample(derivation);
+    root->Initialize(in_length);
+
+    const unsigned long printed = Checkpoint::Strings_Printed();
+
+    while (root->Check_For_String())
+    {
+      // A forked action prints it in another process, so this one learns
+      // that it was printed from the count
+      if (in_names.size() > 1 && rule != heading)
+        cout << "Start symbol " << in_names[rule] << ":" << endl;
+      Print_Strings(cout, root);
+      Checkpoint::Count_String();
+    }
+
+    if (Checkpoint::Strings_Printed() != printed)
+      heading = rule;
+
+    delete derivation;
+  }
+
+  // Say which seed was chosen, so that the same strings can be printed
+  // again with -S
+  if (s_report_seed)
+  {
+    cout.flush();
+    cerr << "Chose " << Checkpoint::Strings_Printed() << " strings at " <<
+      "random with seed " << in_seed << " (-S), trying " << To_String(tried) <<
+      " of " << To_String(total) << " derivations" << endl;
+  }
+
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+
+// Print the strings of the rule at the length: all of them, or with -n that
+// many chosen at random. A grammar that can't be sampled prints the first
+// ones instead.
+
+void Produce(const string &in_name, unsigned int in_length,
+             unsigned long in_count, unsigned long long in_seed)
+{
+  if (in_count != 0)
+  {
+    string reason;
+    if (Sample(vector<string>(1, in_name), in_length, in_count, in_seed,
+          reason))
+      return;
+
+    cerr << "Can't choose strings at random (" << reason << "), so " <<
+      "printing the first " << in_count << " instead" << endl;
+  }
+
+  Generate(name_to_rule[in_name], in_length, in_count);
+}
+
+// ---------------------------------------------------------------------------
+
 int main(int argc, char *argv[])
 {
-  // -n <count> stops after printing that many strings
+  // -n <count> prints that many strings chosen uniformly at random, instead
+  // of all of them, and -S <seed> makes the choice repeatable
   unsigned long maximum_strings = 0;
+  unsigned long long seed = 0;
+  bool seed_given = false;
 
-  if (argc >= 3 && string(argv[1]) == "-n")
+  while (argc >= 3 && (string(argv[1]) == "-n" || string(argv[1]) == "-S"))
   {
-    istringstream count_string(argv[2]);
-    if (!(count_string >> maximum_strings) || maximum_strings == 0)
+    const string option(argv[1]);
+    istringstream value_string(argv[2]);
+
+    if (option == "-S")
+    {
+      if (!(value_string >> seed))
+      {
+        cerr << "The -S option needs a number\n";
+        return 1;
+      }
+
+      seed_given = true;
+    }
+    else if (!(value_string >> maximum_strings) || maximum_strings == 0)
     {
       cerr << "The -n option needs a positive number of strings\n";
       return 1;
@@ -145,9 +292,19 @@ int main(int argc, char *argv[])
 
   if (argc != 2 && argc != 3)
   {
-    cerr << "Usage: generate [-n count] [rule name] <length>\n";
+    cerr << "Usage: generate [-n count [-S seed]] [rule name] <length>\n";
     return 1;
   }
+
+  if (!seed_given)
+  {
+    s_report_seed = true;
+
+    random_device device;
+    seed = ((unsigned long long)device() << 32) ^ device() ^
+      (unsigned long long)time(NULL);
+  }
+
 
 [[[
 foreach my $rule (@{$grammar->{'NONTERMINALS'}})
@@ -157,6 +314,16 @@ foreach my $rule (@{$grammar->{'NONTERMINALS'}})
 foreach my $rule (@{$grammar->{'TERMINALS'}})
 {
   $OUT .= qq{  name_to_rule["$rule"] = new yagg_${rule}();\n};
+}
+
+foreach my $rule (@{$grammar->{'NONTERMINALS'}})
+{
+  $OUT .= qq{  name_to_symbol["$rule"] = &yagg_${rule}::Symbol();\n};
+}
+
+foreach my $rule (@{$grammar->{'TERMINALS'}})
+{
+  $OUT .= qq{  name_to_symbol["$rule"] = &Terminal_Symbol<yagg_${rule}>();\n};
 }
 ]]]
   map<string, unsigned int> name_to_minimum_length;
@@ -229,15 +396,31 @@ foreach my $rule ($starting_rule, @{$grammar->{'OTHER_STARTS'} || []})
   {
     // Look the rule up once: a map lookup with a string key for every string
     // took about a quarter of the time for hexadecimal.yg
-    Generate(name_to_rule[chosen_rule], allowed_length, maximum_strings);
+    Produce(chosen_rule, allowed_length, maximum_strings, seed);
 
     Delete_Rules();
     return 0;
   }
 
+  // With -n, the strings of all the start symbols are sampled as one set
+  if (maximum_strings != 0)
+  {
+    string reason;
+    if (Sample(start_rules, allowed_length, maximum_strings, seed, reason))
+    {
+      Delete_Rules();
+      return 0;
+    }
+
+    cerr << "Can't choose strings at random (" << reason << "), so " <<
+      "printing the first " << maximum_strings << " of each start symbol " <<
+      "instead" << endl;
+  }
+
   // Each start symbol is generated in its own process, so that rules and
-  // checkpoint forks begin afresh, and -n counts the strings of each. The
-  // child handles Ctrl-C and reports; this process waits for it.
+  // checkpoint forks begin afresh, and -n (when the grammar can't be
+  // sampled) counts the strings of each. The child handles Ctrl-C and
+  // reports; this process waits for it.
   signal(SIGINT, SIG_IGN);
 
   int status = 0;

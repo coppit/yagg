@@ -54,7 +54,7 @@ unsigned long Count_String();
 unsigned long Strings_Printed();
 
 // Stop generating before the search is over, such as after the number of
-// strings asked for with -n. In a forked process this ends the whole chain,
+// strings asked for with -n, in a grammar that can't be sampled. In a forked process this ends the whole chain,
 // and the original process exits normally. In the original process it
 // returns.
 void Finish_Early();

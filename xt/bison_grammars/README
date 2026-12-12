@@ -24,8 +24,8 @@ each with a bison parser for the same grammar:
   yagg_check xt/bison_grammars/jq/jq.yg xt/bison_grammars/jq/jq.lg 5
 
 The number of strings grows quickly with the length, and fastest for PHP and
-PostgreSQL. To reach long strings, check only some strings of each length,
-for half an hour:
+PostgreSQL. To reach long strings, check only a few random strings of each
+length, for half an hour:
 
   yagg_check -n 1 -t 1800 xt/bison_grammars/jq/jq.yg xt/bison_grammars/jq/jq.lg 100000
 

@@ -25,7 +25,7 @@ Builds a generator for the grammar with yagg, and a parser for it with bison,
 then generates the strings of each length from 1 to max_length and checks
 that bison's parser accepts every one, and that none is printed twice.
 
--n Generate only this many strings of each length (no duplicate check)
+-n Check this many random strings of each length
 -t Stop after this many seconds in all
 -o The directory for the generator and parser. The default is the grammar's
    name with "_check" added, in the current directory. A later run with the
@@ -188,15 +188,14 @@ sub Check_Lengths
     $total_duplicates += $result->{'duplicates'};
 
     print "Length $length: $result->{'checked'} strings, " .
-      "$result->{'rejected'} rejected" .
-      (defined $count ? '' : ", $result->{'duplicates'} duplicates") .
+      "$result->{'rejected'} rejected, $result->{'duplicates'} duplicates" .
       " (${elapsed} s)\n";
     print "  $_\n" foreach @{ $result->{'problems'} };
     print "  ... and more\n" if $result->{'more problems'};
   }
 
-  print "In all: $total strings, $total_rejected rejected" .
-    (defined $count ? '' : ", $total_duplicates duplicates") . "\n";
+  print "In all: $total strings, $total_rejected rejected, " .
+    "$total_duplicates duplicates\n";
 
   return $failed || $total_rejected || $total_duplicates ? 1 : 0;
 }
@@ -220,7 +219,7 @@ sub Check_Length
   my $command = "{ '$directory/progs/generate' " .
     (defined $count ? "-n $count " : '') . "$start " .
     "$length 2> '$generate_errors'; echo \$? > '$generate_status'; } | " .
-    "'$directory/progs/check'" . (defined $count ? '' : ' -d');
+    "'$directory/progs/check' -d";
 
   # The generator and checker run in a process group of their own, so that
   # they can be stopped together when time is up
@@ -357,8 +356,8 @@ whose grammar, terminal file and yagg are unchanged skips building them.
 
 =item B<-n> count
 
-Generate only this many strings of each length. Without this option every
-string is generated, and duplicates are reported.
+Check this many random strings of each length (see B<-n> in L<yagg>),
+instead of all of them.
 
 =item B<-t> seconds
 

@@ -930,8 +930,27 @@ sub Parser_Tables
 
   my %term = %{ $grammar->{'TERM'} || {} };
 
+  # Parse::Yapp has no "string" literals, so they get names of their own in
+  # its grammar, and back in its tables
+  my (%yapp_name, %name_of);
+  my $literals = 0;
+  my $yapp = sub
+  {
+    my $symbol = shift;
+    return $symbol unless $symbol =~ /^"/;
+    unless (exists $yapp_name{$symbol})
+    {
+      my $name = 'YAGG_LITERAL_' . ++$literals;
+      $name = 'YAGG_LITERAL_' . ++$literals while exists $term{$name};
+      $yapp_name{$symbol} = $name;
+      $name_of{$name} = $symbol;
+    }
+    return $yapp_name{$symbol};
+  };
+
   my $text = '';
-  my @tokens = sort grep { !/^\0/ && $_ ne 'error' && !/^'/ } keys %term;
+  my @tokens = map { $yapp->($_) }
+    sort grep { !/^\0/ && $_ ne 'error' && !/^'/ } keys %term;
   $text .= "%token @tokens\n" if @tokens;
 
   # Precedence levels, lowest first, and a token for each level for %prec.
@@ -946,8 +965,9 @@ sub Parser_Tables
   foreach my $level (sort { $a <=> $b } keys %by_level)
   {
     my @level_tokens = @{ $by_level{$level} };
-    $token_of_level{$level} = $level_tokens[0];
     my $assoc = $term{ $level_tokens[0] }[0];
+    @level_tokens = map { $yapp->($_) } @level_tokens;
+    $token_of_level{$level} = $level_tokens[0];
     $assoc = 'RIGHT' if $assoc eq 'PRECEDENCE';
     $text .= '%' . lc($assoc) . " @level_tokens\n";
   }
@@ -963,9 +983,10 @@ sub Parser_Tables
   {
     my ($lhs, $rhs, $level) = @{ $grammar->{'RULES'}[$i] };
     push @order, $lhs unless $alternatives{$lhs};
-    push @{ $alternatives{$lhs} }, "@$rhs" .
+    my @yapp_rhs = map { $yapp->($_) } @$rhs;
+    push @{ $alternatives{$lhs} }, "@yapp_rhs" .
       (defined $level ? " %prec $token_of_level{$level}" : '');
-    push @{ $indices_of_rule{ join ' ', $lhs, @$rhs } }, $i;
+    push @{ $indices_of_rule{ join ' ', $lhs, @yapp_rhs } }, $i;
   }
   $text .= "$_ : " . join("\n  | ", @{ $alternatives{$_} }) . " ;\n"
     foreach @order;
@@ -991,19 +1012,33 @@ sub Parser_Tables
     $yapp_rule_of[$n] = shift @{ $indices_of_rule{ join ' ', $lhs, @$rhs } };
   }
 
+  # The literals' own names in the tables
+  my $states = $parser->{'STATES'};
+  if (%name_of)
+  {
+    foreach my $state (@$states)
+    {
+      my $actions = $state->{'ACTIONS'} or next;
+      $state->{'ACTIONS'} = { map { (exists $name_of{$_} ? $name_of{$_} : $_)
+        => $actions->{$_} } keys %$actions };
+    }
+  }
+  my $grammar_name = sub { exists $name_of{$_[0]} ? $name_of{$_[0]} : $_[0] };
+
   my %cp;
   my $conflicts = $parser->{'CONFLICTS'};
   foreach my $state (keys %{ $conflicts->{'SOLVED'} })
   {
-    $cp{$state}{ $_->[1] } = 1 foreach @{ $conflicts->{'SOLVED'}{$state} };
+    $cp{$state}{ $grammar_name->($_->[1]) } = 1
+      foreach @{ $conflicts->{'SOLVED'}{$state} };
   }
   foreach my $state (keys %{ $conflicts->{'FORCED'}{'DETAIL'} })
   {
-    $cp{$state}{ $_->[0] } = 1
+    $cp{$state}{ $grammar_name->($_->[0]) } = 1
       foreach @{ $conflicts->{'FORCED'}{'DETAIL'}{$state}{'LIST'} || [] };
   }
 
-  return [ $parser->{'STATES'}, \%cp, \@yapp_rule_of,
+  return [ $states, \%cp, \@yapp_rule_of,
     $yapp_rules->[0][1][-1] ];
 }
 

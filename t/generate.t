@@ -10,7 +10,7 @@ use File::Find;
 use File::Spec::Functions qw( :ALL );
 use yagg::Config;
 
-plan tests => 11;
+plan tests => 13;
 
 my $output_dir = catdir($TEMPDIR, 'output');
 
@@ -72,24 +72,58 @@ SKIP:
 
 # Rules whose names differ only in case get their own headers. On a case-insensitive file system, every header name in
 # the directory is escaped.
-Run_Yagg("-f -o $output_dir t/grammars/case_names.yg t/grammars/case_names.lg") and do
+my @plain_headers = sort qw( expr.h Expr.h EXPR.h _E_X_P_R.h );
+my @escaped_headers = sort qw( expr.h _Expr.h _E_X_P_R.h ___E___X___P___R.h );
+my $case_names = 't/grammars/case_names.yg t/grammars/case_names.lg';
+
+Run_Yagg("-f -o $output_dir $case_names") and do
 {
   my $case_insensitive = Case_Insensitive($TEMPDIR);
-  my $directory = catdir($output_dir, 'src', 'model', 'nonterminal_rules');
-
-  opendir my $dir_fh, $directory or die "Can't read $directory: $!";
-  my @headers = sort grep { /\.h$/ } readdir $dir_fh;
-  closedir $dir_fh;
 
   is_deeply(
-    \@headers,
-    $case_insensitive
-    ? [sort qw( expr.h _Expr.h _E_X_P_R.h ___E___X___P___R.h )]
-    : [sort qw( expr.h Expr.h EXPR.h _E_X_P_R.h )],
+    [Nonterminal_Headers($output_dir)],
+    $case_insensitive ? \@escaped_headers : \@plain_headers,
     'Headers of nonterminals whose names differ only in case, on a case-'
       . ($case_insensitive ? 'insensitive' : 'sensitive') . ' file system'
   );
 };
+
+# A remote output directory is checked through the remote shell. These fake ones run the commands here, and the second
+# makes the check's uppercase probe name find the lowercase file, as a case-insensitive file system would.
+SKIP:
+{
+  skip('rsync is not installed', 2) unless defined $yagg::Config{'programs'}{'rsync'};
+  skip('The fake remote shells need a Unix shell', 2) if $^O eq 'MSWin32';
+  skip("$TEMPDIR is case-insensitive", 2) if Case_Insensitive($TEMPDIR);
+
+  local $ENV{'YAGG_RSYNC'} = $yagg::Config{'programs'}{'rsync'};
+
+  my %shells = (
+    'sensitive' => qq{#!/bin/sh\nshift\nexec sh -c "\$*"\n},
+    'insensitive' => qq{#!/bin/sh\nshift\nexec sh -c "\$(echo "\$*" | sed 's/YAGG-CASE-PROBE/yagg-case-probe/')"\n},
+  );
+
+  foreach my $kind (sort keys %shells)
+  {
+    my $shell = catfile($TEMPDIR, "${kind}_rsh");
+    open my $shell_fh, '>', $shell or die "Can't write $shell: $!";
+    print $shell_fh $shells{$kind};
+    close $shell_fh;
+    chmod 0755, $shell;
+
+    local $ENV{'RSYNC_RSH'} = $shell;
+
+    my $remote_dir = catdir($TEMPDIR, "remote_$kind");
+    mkdir $remote_dir;
+
+    Run_Yagg("-o localhost:$remote_dir $case_names")
+      and is_deeply(
+        [Nonterminal_Headers($remote_dir)],
+        $kind eq 'insensitive' ? \@escaped_headers : \@plain_headers,
+        "Headers of nonterminals whose names differ only in case, on a case-$kind remote file system"
+      );
+  }
+}
 
 # A file that yagg didn't generate, outside src
 my $other_file = catfile($output_dir, 'notes.txt');
@@ -130,6 +164,19 @@ sub Run_Yagg
   ok(0, "Encountered an error executing the test.\nSTDOUT:\n$stdout\nSTDERR:\n$stderr\n");
 
   return 0;
+}
+
+#-----------------------------------------------------------------------------------------------------------------------
+
+sub Nonterminal_Headers
+{
+  my $directory = catdir(shift, 'src', 'model', 'nonterminal_rules');
+
+  opendir my $dir_fh, $directory or die "Can't read $directory: $!";
+  my @headers = sort grep { /\.h$/ } readdir $dir_fh;
+  closedir $dir_fh;
+
+  return @headers;
 }
 
 #-----------------------------------------------------------------------------------------------------------------------

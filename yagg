@@ -1724,17 +1724,22 @@ sub Write_Cpp_Generator_code
 # case, such as expr and EXPR, would share one file. So when the temporary or output directory is on such a file system
 # and two terminals, or two nonterminals, collide, every name in that directory is escaped: each "_" becomes "__", and
 # each capital letter gets a "_" before it, so that EXPR's header is _E_X_P_R.h. Escaping every name, and not just the
-# colliding ones, keeps an escaped name from matching another rule's real name, such as a rule named _E_X_P_R. yagg
-# can't check a remote output directory, so it escapes names that collide there too.
+# colliding ones, keeps an escaped name from matching another rule's real name, such as a rule named _E_X_P_R.
 sub Rule_File_Names
 {
   my $grammar = shift;
   my $tempdir = shift;
 
-  my $case_insensitive =
-       Case_Insensitive_Directory($tempdir)
-    || $opts{'o'}{'scheme'} ne 'file'
-    || Case_Insensitive_Directory($opts{'o'}{'path'});
+  my $case_insensitive = Case_Insensitive_Directory($tempdir);
+
+  # Only probe the output directory if the answer can change. A remote one costs a round trip.
+  if (!$case_insensitive)
+  {
+    $case_insensitive =
+      $opts{'o'}{'scheme'} eq 'file'
+      ? Case_Insensitive_Directory($opts{'o'}{'path'})
+      : Case_Insensitive_Remote_Directory($opts{'o'}{'path'});
+  }
 
   my %names;
 
@@ -1781,6 +1786,30 @@ sub Case_Insensitive_Directory
   unlink $probe;
 
   return $case_insensitive;
+}
+
+#-----------------------------------------------------------------------------------------------------------------------
+
+# Case_Insensitive_Directory for the remote output directory, run through the same remote shell as the build. If the
+# shell fails, the directory is assumed to be case-insensitive.
+sub Case_Insensitive_Remote_Directory
+{
+  my $directory = shift;
+
+  my $rsh = $yagg::Config{'programs'}{'ssh'};
+  $rsh = $ENV{'RSYNC_RSH'} if defined $ENV{'RSYNC_RSH'};
+
+  my $script = 'd=' . Shell_Quote($directory) . '; while [ ! -d "$d" ] && [ "$d" != "`dirname "$d"`" ]; do'
+    . ' d=`dirname "$d"`; done; p="$d/yagg-case-probe-$$";'
+    . ' if touch "$p" 2>/dev/null; then if [ -e "$d/YAGG-CASE-PROBE-$$" ]; then echo 1; else echo 0; fi; rm -f "$p";'
+    . ' else echo 1; fi';
+
+  dprint "Remote case check command:";
+  dprint "  $rsh $opts{'o'}{'host'} " . Shell_Quote($script);
+
+  my $answer = `$rsh $opts{'o'}{'host'} @{[Shell_Quote($script)]}`;
+
+  return !(defined $answer && $answer =~ /^0$/m);
 }
 
 #-----------------------------------------------------------------------------------------------------------------------
@@ -4388,12 +4417,12 @@ F<src/model/nonterminal_rules/expr.h>. That way no grammar symbol can clash
 with a C++ keyword, a library name or one of yagg's own classes. On a
 case-insensitive file system, such as macOS's default one, two rules whose
 names differ only in case, such as C<expr> and C<EXPR>, can't each have their
-own file. If yagg's temporary directory or the output directory is on such a
-file system, or the output directory is remote, and two terminals or two
-nonterminals collide this way, then yagg escapes every header name in their
-directory: each C<_> becomes C<__>, and each capital letter gets a C<_> before
-it, so C<EXPR>'s header is F<_E_X_P_R.h>. Their code
-is in files of 50 rules each, such as
+own file. If yagg's temporary directory or the output directory (checked
+over ssh when it is remote) is on such a file system, and two terminals or
+two nonterminals collide this way, then yagg escapes every header name in
+their directory: each C<_> becomes C<__>, and each capital letter gets a C<_>
+before it, so C<EXPR>'s header is F<_E_X_P_R.h>. Their code is in files of
+50 rules each, such as
 F<src/model/nonterminal_rules/nonterminals_1.cc>. The classes are internal to
 the generator and may change; to test a rule, run C<generate> with the rule's
 name, as the fault_trees example's tests do.

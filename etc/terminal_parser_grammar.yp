@@ -5,16 +5,9 @@
 # Written by David Coppit <david@coppit.org>
 #
 # This grammar is based on that of Flex 2.54.
-#
-# Use: yapp -m 'yagg::TerminalParser' -o lib/yagg/TerminalParser.pm etc/terminal_parser_grammar.yp
-#
-# to generate the Parser module.
-#
 %}
 
 %{
-require 5.004;
-
 # The number of equal steps a float range with no step is cut into
 my $DEFAULT_FLOAT_INTERVALS = 100;
 

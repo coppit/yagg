@@ -7,16 +7,9 @@
 # This grammar is based on that of Bison 3.8 (src/parse-gram.y), and before that Bison 1.05. I've left out undocumented
 # features, and definitions that are unused. A version of this file was submitted to Francois Desarmenien, the author of
 # Parse::Yapp. Hopefully he will decide to use it to update his grammar parser.
-#
-# Use: yapp -m 'yagg::NonterminalParser' -o lib/yagg/NonterminalParser.pm etc/nonterminal_parser_grammar.yp
-#
-# to generate the Parser module.
-#
 %}
 
 %{
-require 5.004;
-
 use Carp;
 
 my ($input, $lexlevel, @lineno, $nberr, $prec, $precedences, $labelno);

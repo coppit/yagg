@@ -13,7 +13,7 @@ use yagg::TerminalParser;
 use yagg::Config;
 use Text::Template;
 use IPC::Open3;
-use FileHandle;
+use Symbol ();
 use URI;
 use URI::Escape ();
 use Cwd;
@@ -23,6 +23,7 @@ use File::Path;
 use File::Basename;
 use File::Copy ();
 use File::Find ();
+use File::Spec;
 
 our $VERSION = '2.0000';
 
@@ -2393,7 +2394,7 @@ sub Generate_Action_Code
 
   unless ($opts{'X'})
   {
-    $grammar_filename = getcwd . "/$grammar_filename" unless $grammar_filename =~ m!^/!;
+    $grammar_filename = File::Spec->rel2abs($grammar_filename);
 
     $code = <<"EOF";
 #line $line_number "$grammar_filename"
@@ -2504,9 +2505,9 @@ sub Escape_Macros
     report_and_exit "Could not execute $yagg::Config{'programs'}{'cpp'}\n";
   };
 
-  my $input = FileHandle->new;
-  my $output = FileHandle->new;
-  my $error = FileHandle->new;
+  # open3 sends standard error to standard output unless its handle is already a glob
+  my ($input, $output);
+  my $error = Symbol::gensym;
 
   my $pid = eval { open3($input, $output, $error, "$yagg::Config{'programs'}{'cpp'} -P -C -CC -w -undef$flags") };
 
@@ -3671,7 +3672,7 @@ sub Generate_Utility_Files
 
     unless ($opts{'X'})
     {
-      $filename = getcwd . "/$filename" unless $filename =~ m!^/!;
+      $filename = File::Spec->rel2abs($filename);
 
       $code = <<"EOF";
 #line $line_number "$filename"
@@ -3692,7 +3693,7 @@ EOF
 
       unless ($opts{'X'})
       {
-        $filename = getcwd . "/$filename" unless $filename =~ m!^/!;
+        $filename = File::Spec->rel2abs($filename);
         $tail_line_number = $grammar->{'TAIL'}[1];
 
         $tail = <<"EOF";
@@ -3714,7 +3715,7 @@ EOF
 
       unless ($opts{'X'})
       {
-        $filename = getcwd . "/$filename" unless $filename =~ m!^/!;
+        $filename = File::Spec->rel2abs($filename);
         $tail_line_number = $terminal_data->{'TAIL'}[1];
 
         $tail = <<"EOF";

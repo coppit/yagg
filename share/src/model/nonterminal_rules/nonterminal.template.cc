@@ -1,4 +1,4 @@
-#include "model/nonterminal_rules/[[[$nonterminal]]].h"
+#include "model/nonterminal_rules/[[[$rule_file_name{$nonterminal}]]].h"
 [[[
   my %rules;
   foreach my $production (@productions)
@@ -17,11 +17,11 @@
 
     if (grep { $_ eq $rule } @{$grammar->{'TERMINALS'}})
     {
-      $OUT .= qq{#include "model/terminal_rules/$rule.h"\n};
+      $OUT .= qq{#include "model/terminal_rules/$rule_file_name{$rule}.h"\n};
     }
     else
     {
-      $OUT .= qq{#include "model/nonterminal_rules/$rule.h"\n};
+      $OUT .= qq{#include "model/nonterminal_rules/$rule_file_name{$rule}.h"\n};
     }
   }
 ]]]

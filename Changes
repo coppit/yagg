@@ -56,6 +56,12 @@ Revision history for yagg
     directory (-o) for a grammar whose symbol names differ from the last
     one's only in case, like "A" and then "a", deleted the new code for
     that symbol, and the build failed with "a.h: file not found".
+  - On a case-insensitive file system, a grammar with two rules or two
+    tokens whose names differ only in case, like "expr" and "EXPR", wrote
+    both headers to one file. yagg now escapes the header names in that
+    directory: each "_" becomes "__" and each capital letter gets a "_"
+    before it, so EXPR's header is _E_X_P_R.h. Other grammars, and every
+    grammar on a case-sensitive file system, keep the plain names.
 
 2.0000 2026-12-12
   - On macOS, clang warned about Homebrew's gmpxx.h while building the

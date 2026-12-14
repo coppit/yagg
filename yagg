@@ -43,6 +43,10 @@ my $next_virtual_terminal = 1;
 # How many terminals or nonterminals are implemented in each generated .cc file
 my $RULES_PER_FILE = 50;
 
+# The base name of each terminal's header in src/model/terminal_rules and each nonterminal's in
+# src/model/nonterminal_rules. See Rule_File_Names.
+my %rule_file_name;
+
 #-----------------------------------------------------------------------------------------------------------------------
 
 sub dprint;
@@ -1665,6 +1669,8 @@ sub Write_Cpp_Generator_code
 
   my $tempdir = File::Temp::tempdir('yagg-XXXXX', TMPDIR => 1, CLEANUP => 1);
 
+  %rule_file_name = Rule_File_Names($grammar, $tempdir);
+
   print "Copying generator files...\n";
 
   Mirror_Directory($yagg::Config{'template_path'}, $tempdir, ['*.template.*']);
@@ -1710,6 +1716,71 @@ sub Write_Cpp_Generator_code
   rmtree $tempdir;
 
   return;
+}
+
+#-----------------------------------------------------------------------------------------------------------------------
+
+# Each rule's header is named for the rule. On a case-insensitive file system, though, rules whose names differ only in
+# case, such as expr and EXPR, would share one file. So when the temporary or output directory is on such a file system
+# and two terminals, or two nonterminals, collide, every name in that directory is escaped: each "_" becomes "__", and
+# each capital letter gets a "_" before it, so that EXPR's header is _E_X_P_R.h. Escaping every name, and not just the
+# colliding ones, keeps an escaped name from matching another rule's real name, such as a rule named _E_X_P_R. yagg
+# can't check a remote output directory, so it escapes names that collide there too.
+sub Rule_File_Names
+{
+  my $grammar = shift;
+  my $tempdir = shift;
+
+  my $case_insensitive =
+       Case_Insensitive_Directory($tempdir)
+    || $opts{'o'}{'scheme'} ne 'file'
+    || Case_Insensitive_Directory($opts{'o'}{'path'});
+
+  my %names;
+
+  foreach my $symbols ($grammar->{'TERMINALS'}, $grammar->{'NONTERMINALS'})
+  {
+    my %seen;
+    my $escape = $case_insensitive && grep { $seen{lc $_}++ } @$symbols;
+
+    foreach my $symbol (@$symbols)
+    {
+      my $name = $symbol;
+
+      if ($escape)
+      {
+        $name =~ s/_/__/g;
+        $name =~ s/([A-Z])/_$1/g;
+        dprint "Naming the header of $symbol $name.h, since another rule's name differs only in case";
+      }
+
+      $names{$symbol} = $name;
+    }
+  }
+
+  return %names;
+}
+
+#-----------------------------------------------------------------------------------------------------------------------
+
+# Whether names that differ only in case are the same file in the directory, or in its closest existing parent. A
+# directory that can't be written to is assumed to be case-insensitive, since then the names are escaped needlessly at
+# worst.
+sub Case_Insensitive_Directory
+{
+  my $directory = shift;
+
+  $directory = dirname($directory) until -d $directory || $directory eq dirname($directory);
+
+  my $probe = "$directory/yagg-case-probe-$$";
+  open(my $probe_fh, '>', $probe) or return 1;
+  close $probe_fh;
+
+  my $case_insensitive = -e "$directory/YAGG-CASE-PROBE-$$";
+
+  unlink $probe;
+
+  return $case_insensitive;
 }
 
 #-----------------------------------------------------------------------------------------------------------------------
@@ -2200,6 +2271,7 @@ sub Generate_Terminals
 
     my %parameters = (
       terminal => $terminal,
+      rule_file_name => \%rule_file_name,
       strings => \@strings,
       return_type => $return_type,
       nonpointer_return_type => Get_Nonpointer_Type($return_type),
@@ -2221,7 +2293,7 @@ sub Generate_Terminals
     report_and_exit "Unknown terminal type \"$terminal_type\" for template."
       unless $terminal_type =~ /^(simple|alternation|class|range|equivalence (alternation|generator|class))$/;
 
-    Write_File("$tempdir/src/model/terminal_rules/$terminal.h",
+    Write_File("$tempdir/src/model/terminal_rules/$rule_file_name{$terminal}.h",
       Fill_Terminal_Template("$template_name.template.h", \%parameters));
 
     push @implementations, Fill_Terminal_Template("$template_name.template.cc", \%parameters);
@@ -2359,7 +2431,7 @@ sub Generate_Nonterminals
 
     Describe_Production_Types($nonterminal, \@productions, $return_type);
 
-    Write_File("$tempdir/src/model/nonterminal_rules/$nonterminal.h",
+    Write_File("$tempdir/src/model/nonterminal_rules/$rule_file_name{$nonterminal}.h",
       Fill_Nonterminal_Template('h', $nonterminal, \@productions, $grammar, $base_class, $return_type));
 
     push @implementations,
@@ -2799,6 +2871,7 @@ sub Describe_Production_Types
     my $code = $templates{$extension}->fill_in(
       HASH => {
         nonterminal => $nonterminal,
+        rule_file_name => \%rule_file_name,
         productions => $productions,
         grammar => \$grammar,
         base_class => $base_class,
@@ -3153,7 +3226,7 @@ sub Generate_Bison_Checker
     {
       # The generator's own class for the terminal says what its values are
       my $pattern = $data->{'kind'} eq 'int' ? '-?[0-9]+' : '-?[0-9]+(\\\\.[0-9]+)?';
-      $headers{"terminal_rules/$terminal"} = 1;
+      $headers{"terminal_rules/$rule_file_name{$terminal}"} = 1;
       $table .= "  Add_Range< Values_Of<yagg_$terminal> >(\"$pattern\", $code);\n";
     }
     elsif ($type eq 'equivalence generator')
@@ -3982,7 +4055,12 @@ sub Generate_Main_Program
     DELIMITERS => ['[[[', ']]]']) or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
 
   print $out_fh $template->fill_in(
-    HASH => {grammar => \$grammar, starting_rule => $starting_rule, minimum_lengths => \%minimum_lengths,});
+    HASH => {
+      grammar => \$grammar,
+      starting_rule => $starting_rule,
+      minimum_lengths => \%minimum_lengths,
+      rule_file_name => \%rule_file_name,
+    });
 
   close $out_fh;
 
@@ -4307,7 +4385,14 @@ F<src/progs/generate.cc> file for the main program.
 The class for each rule and token is its name with a C<yagg_> prefix, so a
 rule named C<expr> is the class C<yagg_expr> in
 F<src/model/nonterminal_rules/expr.h>. That way no grammar symbol can clash
-with a C++ keyword, a library name or one of yagg's own classes. Their code
+with a C++ keyword, a library name or one of yagg's own classes. On a
+case-insensitive file system, such as macOS's default one, two rules whose
+names differ only in case, such as C<expr> and C<EXPR>, can't each have their
+own file. If yagg's temporary directory or the output directory is on such a
+file system, or the output directory is remote, and two terminals or two
+nonterminals collide this way, then yagg escapes every header name in their
+directory: each C<_> becomes C<__>, and each capital letter gets a C<_> before
+it, so C<EXPR>'s header is F<_E_X_P_R.h>. Their code
 is in files of 50 rules each, such as
 F<src/model/nonterminal_rules/nonterminals_1.cc>. The classes are internal to
 the generator and may change; to test a rule, run C<generate> with the rule's

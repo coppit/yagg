@@ -101,6 +101,8 @@ t/grammars/bison_syntax.lg
 t/grammars/bison_syntax.yg
 t/grammars/cached_reset.yg
 t/grammars/cached_value.yg
+t/grammars/case_names.lg
+t/grammars/case_names.yg
 t/grammars/cpp_names.lg
 t/grammars/cpp_names.yg
 t/grammars/parser_choices.lg
@@ -154,6 +156,7 @@ t/results/cached_reset
 t/results/bison3
 t/results/bison_syntax
 t/results/cached_value
+t/results/case_names
 t/results/cpp_names
 t/results/precedence_alias
 t/results/precedence_token_value

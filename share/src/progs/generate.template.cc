@@ -18,12 +18,12 @@
 [[[
 foreach my $rule (@{$grammar->{'NONTERMINALS'}})
 {
-  $OUT .= qq{#include "model/nonterminal_rules/$rule.h"\n};
+  $OUT .= qq{#include "model/nonterminal_rules/$rule_file_name{$rule}.h"\n};
 }
 
 foreach my $rule (@{$grammar->{'TERMINALS'}})
 {
-  $OUT .= qq{#include "model/terminal_rules/$rule.h"\n};
+  $OUT .= qq{#include "model/terminal_rules/$rule_file_name{$rule}.h"\n};
 }
 
 chomp $OUT;

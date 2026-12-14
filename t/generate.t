@@ -10,7 +10,7 @@ use File::Find;
 use File::Spec::Functions qw( :ALL );
 use yagg::Config;
 
-plan tests => 10;
+plan tests => 11;
 
 my $output_dir = catdir($TEMPDIR, 'output');
 
@@ -70,6 +70,27 @@ SKIP:
   );
 }
 
+# Rules whose names differ only in case get their own headers. On a case-insensitive file system, every header name in
+# the directory is escaped.
+Run_Yagg("-f -o $output_dir t/grammars/case_names.yg t/grammars/case_names.lg") and do
+{
+  my $case_insensitive = Case_Insensitive($TEMPDIR);
+  my $directory = catdir($output_dir, 'src', 'model', 'nonterminal_rules');
+
+  opendir my $dir_fh, $directory or die "Can't read $directory: $!";
+  my @headers = sort grep { /\.h$/ } readdir $dir_fh;
+  closedir $dir_fh;
+
+  is_deeply(
+    \@headers,
+    $case_insensitive
+    ? [sort qw( expr.h _Expr.h _E_X_P_R.h ___E___X___P___R.h )]
+    : [sort qw( expr.h Expr.h EXPR.h _E_X_P_R.h )],
+    'Headers of nonterminals whose names differ only in case, on a case-'
+      . ($case_insensitive ? 'insensitive' : 'sensitive') . ' file system'
+  );
+};
+
 # A file that yagg didn't generate, outside src
 my $other_file = catfile($output_dir, 'notes.txt');
 open my $fh, '>', $other_file or die "Can't write $other_file: $!";
@@ -109,6 +130,22 @@ sub Run_Yagg
   ok(0, "Encountered an error executing the test.\nSTDOUT:\n$stdout\nSTDERR:\n$stderr\n");
 
   return 0;
+}
+
+#-----------------------------------------------------------------------------------------------------------------------
+
+sub Case_Insensitive
+{
+  my $directory = shift;
+
+  my $probe = catfile($directory, 'case-probe');
+  open my $probe_fh, '>', $probe or die "Can't write $probe: $!";
+  close $probe_fh;
+
+  my $case_insensitive = -e catfile($directory, 'CASE-PROBE');
+  unlink $probe;
+
+  return $case_insensitive;
 }
 
 #-----------------------------------------------------------------------------------------------------------------------

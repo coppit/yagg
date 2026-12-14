@@ -9,8 +9,7 @@ use Test::More;
 use File::Spec::Functions qw( :ALL );
 use yagg::Config;
 
-my @missing = yagg::Config::Missing_Programs(@yagg::Config::BUILD_PROGRAMS,
-  'bison');
+my @missing = yagg::Config::Missing_Programs(@yagg::Config::BUILD_PROGRAMS, 'bison');
 plan skip_all => "Missing programs: @missing" if @missing;
 
 plan tests => 9;
@@ -21,6 +20,8 @@ local $ENV{'YAGG_RSYNC'} = '';
 (my $command = Yagg_Command()) =~ s/yagg$/yagg_check/;
 $command .= ' -j' . Make_Jobs();
 
+#-----------------------------------------------------------------------------------------------------------------------
+
 sub Run_Check
 {
   my $arguments = shift;
@@ -29,44 +30,36 @@ sub Run_Check
   return ($? >> 8, $output);
 }
 
-# Ranges, whose values the checker gets from the generator's own classes.
-# Two terminals have the values 1 and 2, so each is printed twice, and
-# neither is a duplicate.
+# Ranges, whose values the checker gets from the generator's own classes. Two terminals have the values 1 and 2, so each
+# is printed twice, and neither is a duplicate.
 my $ranges_dir = Output_Dir('ranges');
-my ($status, $output) =
-  Run_Check("-o $ranges_dir t/grammars/ranges.yg t/grammars/ranges.lg 2");
+my ($status, $output) = Run_Check("-o $ranges_dir t/grammars/ranges.yg t/grammars/ranges.lg 2");
 is($status, 0, 'yagg_check passes the ranges grammar') or diag $output;
-like($output, qr/^Length 1: 125 strings, 0 rejected, 0 duplicates/m,
-  'Every value of the ranges is checked');
+like($output, qr/^Length 1: 125 strings, 0 rejected, 0 duplicates/m, 'Every value of the ranges is checked');
 
 # A second run with nothing changed doesn't build again
-($status, $output) =
-  Run_Check("-o $ranges_dir t/grammars/ranges.yg t/grammars/ranges.lg 1");
-like($output, qr/^Generator and parser are up to date/m,
-  'A second run skips the build');
+($status, $output) = Run_Check("-o $ranges_dir t/grammars/ranges.yg t/grammars/ranges.lg 1");
+like($output, qr/^Generator and parser are up to date/m, 'A second run skips the build');
 
 # The checker rejects a string that isn't in the language
 my $check = catfile($ranges_dir, 'progs', 'check');
 $output = `printf -- '--\\n1 2\\n--\\n3\\n' | '$check'`;
 is($? >> 8, 1, 'The checker fails for a string that bison rejects');
-like($output, qr/^REJECTED \(syntax error\): 1 2\nChecked 2 strings, 1 rejected$/m,
-  'The checker names the string that bison rejects');
+like(
+  $output,
+  qr/^REJECTED \(syntax error\): 1 2\nChecked 2 strings, 1 rejected$/m,
+  'The checker names the string that bison rejects'
+);
 
-# Values from the user's classes, in the .lg file and in the .yg file, where
-# two terminals share theirs
-($status, $output) = Run_Check('-o ' . Output_Dir('class_terminal') .
-  ' t/grammars/class_terminal.yg t/grammars/class_terminal.lg 5');
+# Values from the user's classes, in the .lg file and in the .yg file, where two terminals share theirs
+($status, $output) =
+  Run_Check('-o ' . Output_Dir('class_terminal') . ' t/grammars/class_terminal.yg t/grammars/class_terminal.lg 5');
 is($status, 0, "yagg_check passes the user's classes") or diag $output;
 
-($status, $output) = Run_Check('-o ' . Output_Dir('grammar_values') .
-  ' t/grammars/grammar_values.yg 3');
-is($status, 0, 'yagg_check passes terminals that share values')
-  or diag $output;
-like($output, qr/^In all: 11 strings, 0 rejected, 0 duplicates$/m,
-  'Every string of the shared values is checked');
+($status, $output) = Run_Check('-o ' . Output_Dir('grammar_values') . ' t/grammars/grammar_values.yg 3');
+is($status, 0, 'yagg_check passes terminals that share values') or diag $output;
+like($output, qr/^In all: 11 strings, 0 rejected, 0 duplicates$/m, 'Every string of the shared values is checked');
 
 # Several start symbols: the strings of the first
-($status, $output) = Run_Check('-o ' . Output_Dir('multiple_starts') .
-  ' t/grammars/multiple_starts.yg 3');
-is($status, 0, 'yagg_check checks the first of several start symbols')
-  or diag $output;
+($status, $output) = Run_Check('-o ' . Output_Dir('multiple_starts') . ' t/grammars/multiple_starts.yg 3');
+is($status, 0, 'yagg_check checks the first of several start symbols') or diag $output;

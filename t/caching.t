@@ -1,10 +1,8 @@
 #!/usr/bin/perl
 
-# Caching a nonterminal's strings must not change them: each grammar here
-# has cached nonterminals, and its generator must print the same strings
-# with caching turned off by -c. The lengths are a little longer than the
-# number of rules, so that every rule is used at several lengths, but short
-# enough to run quickly.
+# Caching a nonterminal's strings must not change them: each grammar here has cached nonterminals, and its generator
+# must print the same strings with caching turned off by -c. The lengths are a little longer than the number of rules,
+# so that every rule is used at several lengths, but short enough to run quickly.
 
 use strict;
 use warnings;
@@ -19,13 +17,10 @@ local $ENV{'YAGG_RSYNC'} = '';
 
 my @tests = (
   # Its strings all have odd lengths
-  [ 't/grammars/caching.yg', 7 ],
-  [ 't/grammars/cached_reset.yg', 4 ],
-  [ 't/grammars/left_recursion.yg', 4 ],
+  ['t/grammars/caching.yg', 7], ['t/grammars/cached_reset.yg', 4], ['t/grammars/left_recursion.yg', 4],
   # Values from a user's class in a cached nonterminal
-  [ 't/grammars/class_terminal.yg t/grammars/class_terminal.lg', 8, 48 ],
-  [ 'examples/hexadecimal/hexadecimal.yg ' .
-    'examples/hexadecimal/hexadecimal.lg', 4, 16**4 ],
+  ['t/grammars/class_terminal.yg t/grammars/class_terminal.lg', 8, 48],
+  ['examples/hexadecimal/hexadecimal.yg ' . 'examples/hexadecimal/hexadecimal.lg', 4, 16**4],
 );
 
 plan tests => scalar(@tests) * 3 + scalar(grep { defined $_->[2] } @tests);
@@ -39,19 +34,16 @@ foreach my $test (@tests)
   my ($cached, $cached_rules) = Generate($grammar, $length, '');
   my ($uncached, $uncached_rules) = Generate($grammar, $length, '-c');
 
-  ok($cached_rules > 0 && $uncached_rules == 0,
-    "$grammar has cached nonterminals, and none with -c");
+  ok($cached_rules > 0 && $uncached_rules == 0, "$grammar has cached nonterminals, and none with -c");
 
-  SKIP:
+SKIP:
   {
-    skip("Couldn't generate the strings for $grammar", 2)
-      unless defined $cached && defined $uncached;
+    skip("Couldn't generate the strings for $grammar", 2) unless defined $cached && defined $uncached;
 
     my $strings = () = $cached =~ /^--$/mg;
     ok($strings > 0, "$grammar generates strings at length $length");
 
-    is($cached, $uncached,
-      "$grammar gives the same strings with and without -c");
+    is($cached, $uncached, "$grammar gives the same strings with and without -c");
   }
 
   if (defined $count)
@@ -61,18 +53,17 @@ foreach my $test (@tests)
   }
 }
 
-# ---------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# Build and run the generator. Returns what it printed after the build, and
-# how many of the nonterminals cache their strings.
+# Build and run the generator. Returns what it printed after the build, and how many of the nonterminals cache their
+# strings.
 sub Generate
 {
   my ($grammar, $length, $flags) = @_;
 
   my $output_dir = Output_Dir('output');
 
-  my $command = Yagg_Command() . ' ' . Make_Option() .
-    " $flags -r $length -o $output_dir $grammar";
+  my $command = Yagg_Command() . ' ' . Make_Option() . " $flags -r $length -o $output_dir $grammar";
 
   print "Running test:\n  $command\n";
 
@@ -86,14 +77,12 @@ sub Generate
   if ($?)
   {
     my $stderr = read_text($stderr_file);
-    diag("Encountered an error running $command\nSTDOUT:\n$stdout\n" .
-      "STDERR:\n$stderr\n");
+    diag("Encountered an error running $command\nSTDOUT:\n$stdout\nSTDERR:\n$stderr\n");
     return (undef, 0);
   }
 
   my $cached_rules = 0;
-  foreach my $file (glob catfile($output_dir, 'src', 'model',
-    'nonterminal_rules', '*.h'))
+  foreach my $file (glob catfile($output_dir, 'src', 'model', 'nonterminal_rules', '*.h'))
   {
     $cached_rules++ if read_text($file) =~ /Forest_Cursor m_cursor/;
   }

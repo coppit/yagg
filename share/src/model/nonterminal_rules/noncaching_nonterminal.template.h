@@ -31,7 +31,7 @@ $OUT .= "\n  static const Forest_Symbol& Symbol();\n"
 ]]]
 protected:
 [[[
-foreach my $i (1..$#productions+1)
+foreach my $i (1 .. $#productions + 1)
 {
   $OUT .= "  match_$i *m_$i;\n";
 }

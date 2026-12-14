@@ -36,22 +36,22 @@ if (defined $return_type)
   virtual void Append_Tokens(string &out_string) const;
 
   // This nonterminal's productions, for the lazy shared forest
-  static const Forest_Symbol& Symbol();
+  static const Forest_Symbol &Symbol();
 
 protected:
   // Whether the sampled derivation hasn't been given yet
   bool m_sample_first;
 
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-  // The current string, as a choice at each node of the forest. No search
-  // and no stored strings: the tokens are written out from the forest.
+  // The current string, as a choice at each node of the forest. No search and no stored strings: the tokens are written
+  // out from the forest.
   Forest_Cursor m_cursor;
   bool m_first_string;
   bool m_exhausted;
 #endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
 
 [[[
-foreach my $i (1..$#productions+1)
+foreach my $i (1 .. $#productions + 1)
 {
   $OUT .= "  match_$i *m_$i;\n";
 }

@@ -4,34 +4,31 @@
 
 using namespace std;
 
-typedef vector< pair<const Forest_Symbol*,unsigned int> > Symbol_Stack;
+typedef vector<pair<const Forest_Symbol *, unsigned int>> Symbol_Stack;
 
 Symbol_Stack Forest::s_building;
-Symbol_Stack::size_type Forest::s_lowest_cut = (Symbol_Stack::size_type) -1;
+Symbol_Stack::size_type Forest::s_lowest_cut = (Symbol_Stack::size_type)-1;
 
-static const Symbol_Stack::size_type NO_CUT = (Symbol_Stack::size_type) -1;
+static const Symbol_Stack::size_type NO_CUT = (Symbol_Stack::size_type)-1;
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 Forest_Symbol::Forest_Symbol(const type_index &in_type)
-  : type(in_type), is_terminal(false), terminal_tokens(NULL),
-    equivalence_values(NULL), filled(false)
+    : type(in_type), is_terminal(false), terminal_tokens(NULL), equivalence_values(NULL), filled(false)
 {
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 Forest_Symbol::Forest_Symbol(const type_index &in_type, Token_Getter in_tokens)
-  : type(in_type), is_terminal(true), terminal_tokens(in_tokens),
-    equivalence_values(NULL), filled(true)
+    : type(in_type), is_terminal(true), terminal_tokens(in_tokens), equivalence_values(NULL), filled(true)
 {
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-void Forest_Symbol::Add_Production(const bool in_exact,
-  const unsigned int in_length,
-  const vector<const Forest_Symbol*> &in_children)
+void Forest_Symbol::Add_Production(const bool in_exact, const unsigned int in_length,
+                                   const vector<const Forest_Symbol *> &in_children)
 {
   Production production;
   production.exact = in_exact;
@@ -42,10 +39,9 @@ void Forest_Symbol::Add_Production(const bool in_exact,
   productions.push_back(production);
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-bool Forest::Enter(const Forest_Symbol &in_symbol,
-  const unsigned int in_length, Frame &out_frame)
+bool Forest::Enter(const Forest_Symbol &in_symbol, const unsigned int in_length, Frame &out_frame)
 {
   for (Symbol_Stack::size_type i = 0; i < s_building.size(); i++)
   {
@@ -67,14 +63,13 @@ bool Forest::Enter(const Forest_Symbol &in_symbol,
   return true;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 bool Forest::Leave(const Frame &in_frame)
 {
   s_building.pop_back();
 
-  // Cut at a nonterminal being computed outside this one: the answer
-  // depends on that, and the cut carries on outward
+  // Cut at a nonterminal being computed outside this one: the answer depends on that, and the cut carries on outward
   const bool keep = s_lowest_cut >= in_frame.depth;
 
   if (keep)
@@ -85,32 +80,29 @@ bool Forest::Leave(const Frame &in_frame)
   return keep;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-bool Forest::Compute_Has_Strings(const Forest_Symbol &in_symbol,
-  const unsigned int in_length)
+bool Forest::Compute_Has_Strings(const Forest_Symbol &in_symbol, const unsigned int in_length)
 {
   if (in_symbol.is_terminal)
   {
     if (in_symbol.has_strings.size() <= in_length)
       in_symbol.has_strings.resize(in_length + 1, -1);
-    in_symbol.has_strings[in_length] =
-      in_symbol.terminal_tokens(in_length).empty() ? 0 : 1;
+    in_symbol.has_strings[in_length] = in_symbol.terminal_tokens(in_length).empty() ? 0 : 1;
     return in_symbol.has_strings[in_length] != 0;
   }
 
   Frame frame;
+
   if (!Enter(in_symbol, in_length, frame))
     return false;
 
   bool result = false;
 
-  for (vector<Forest_Symbol::Production>::const_iterator a_production =
-         in_symbol.productions.begin();
+  for (vector<Forest_Symbol::Production>::const_iterator a_production = in_symbol.productions.begin();
        a_production != in_symbol.productions.end(); a_production++)
   {
-    if (a_production->Applies(in_length) &&
-        Suffix_Has_Strings(*a_production, 0, in_length))
+    if (a_production->Applies(in_length) && Suffix_Has_Strings(*a_production, 0, in_length))
     {
       result = true;
       break;
@@ -127,11 +119,10 @@ bool Forest::Compute_Has_Strings(const Forest_Symbol &in_symbol,
   return result;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-bool Forest::Compute_Suffix_Has_Strings(
-  const Forest_Symbol::Production &in_production,
-  const unsigned int in_index, const unsigned int in_length)
+bool Forest::Compute_Suffix_Has_Strings(const Forest_Symbol::Production &in_production, const unsigned int in_index,
+                                        const unsigned int in_length)
 {
   const unsigned int child_count = in_production.children.size();
 
@@ -150,9 +141,7 @@ bool Forest::Compute_Suffix_Has_Strings(
   {
     for (unsigned int length = in_length + 1; length > 0; length--)
     {
-      if (Has_Strings(child, length - 1) &&
-          Suffix_Has_Strings(in_production, in_index + 1,
-            in_length - (length - 1)))
+      if (Has_Strings(child, length - 1) && Suffix_Has_Strings(in_production, in_index + 1, in_length - (length - 1)))
       {
         result = true;
         break;
@@ -161,6 +150,7 @@ bool Forest::Compute_Suffix_Has_Strings(
   }
 
   const bool dependent = s_lowest_cut != NO_CUT;
+
   if (saved_cut < s_lowest_cut)
     s_lowest_cut = saved_cut;
 
@@ -174,10 +164,9 @@ bool Forest::Compute_Suffix_Has_Strings(
   return result;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-bool Forest::Is_Leaf(const Forest_Symbol &in_symbol,
-  const unsigned int in_length)
+bool Forest::Is_Leaf(const Forest_Symbol &in_symbol, const unsigned int in_length)
 {
   if (in_symbol.is_terminal)
     return true;
@@ -198,16 +187,14 @@ bool Forest::Is_Leaf(const Forest_Symbol &in_symbol,
   in_symbol.leaf[in_length] = 2;
 
   bool leaf = false;
-  for (vector<Forest_Symbol::Production>::const_iterator a_production =
-         in_symbol.productions.begin();
+
+  for (vector<Forest_Symbol::Production>::const_iterator a_production = in_symbol.productions.begin();
        a_production != in_symbol.productions.end(); a_production++)
   {
-    if (!a_production->Applies(in_length) ||
-        !Suffix_Has_Strings(*a_production, 0, in_length))
+    if (!a_production->Applies(in_length) || !Suffix_Has_Strings(*a_production, 0, in_length))
       continue;
 
-    leaf = a_production->children.size() == 1 &&
-      Is_Leaf(*a_production->children[0], in_length);
+    leaf = a_production->children.size() == 1 && Is_Leaf(*a_production->children[0], in_length);
 
     if (!leaf)
       break;
@@ -218,13 +205,11 @@ bool Forest::Is_Leaf(const Forest_Symbol &in_symbol,
   return leaf;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-const vector<string>& Forest::Leaf_Tokens(const Forest_Symbol &in_symbol,
-  const unsigned int in_length)
+const vector<string> &Forest::Leaf_Tokens(const Forest_Symbol &in_symbol, const unsigned int in_length)
 {
-  if (in_length < in_symbol.leaf_tokens_at.size() &&
-      in_symbol.leaf_tokens_at[in_length] != NULL)
+  if (in_length < in_symbol.leaf_tokens_at.size() && in_symbol.leaf_tokens_at[in_length] != NULL)
     return *in_symbol.leaf_tokens_at[in_length];
 
   if (in_symbol.leaf_tokens_at.size() <= in_length)
@@ -237,16 +222,14 @@ const vector<string>& Forest::Leaf_Tokens(const Forest_Symbol &in_symbol,
   }
 
   vector<string> tokens;
-  for (vector<Forest_Symbol::Production>::const_iterator a_production =
-         in_symbol.productions.begin();
+
+  for (vector<Forest_Symbol::Production>::const_iterator a_production = in_symbol.productions.begin();
        a_production != in_symbol.productions.end(); a_production++)
   {
-    if (!a_production->Applies(in_length) ||
-        !Suffix_Has_Strings(*a_production, 0, in_length))
+    if (!a_production->Applies(in_length) || !Suffix_Has_Strings(*a_production, 0, in_length))
       continue;
 
-    const vector<string> &child_tokens =
-      Leaf_Tokens(*a_production->children[0], in_length);
+    const vector<string> &child_tokens = Leaf_Tokens(*a_production->children[0], in_length);
     tokens.insert(tokens.end(), child_tokens.begin(), child_tokens.end());
   }
 
@@ -257,22 +240,19 @@ const vector<string>& Forest::Leaf_Tokens(const Forest_Symbol &in_symbol,
   return kept;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-// Give rules in_index and after the largest lengths first, in order, so that
-// they all have strings. Rules in_index and after must have strings at
-// in_length in total.
+// Give rules in_index and after the largest lengths first, in order, so that they all have strings. Rules in_index and
+// after must have strings at in_length in total.
 
-void Forest::Fill_Allocation(const Forest_Symbol::Production &in_production,
-  unsigned int in_index, unsigned int in_length,
-  vector<unsigned int> &io_allocation)
+void Forest::Fill_Allocation(const Forest_Symbol::Production &in_production, unsigned int in_index,
+                             unsigned int in_length, vector<unsigned int> &io_allocation)
 {
   const unsigned int child_count = in_production.children.size();
 
   for (; in_index + 1 < child_count; in_index++)
   {
-    const unsigned int length =
-      Largest_Length(in_production, in_index, in_length);
+    const unsigned int length = Largest_Length(in_production, in_index, in_length);
 
     io_allocation[in_index] = length;
     in_length -= length;
@@ -282,11 +262,10 @@ void Forest::Fill_Allocation(const Forest_Symbol::Production &in_production,
     io_allocation[child_count - 1] = in_length;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-unsigned int Forest::Largest_Length(
-  const Forest_Symbol::Production &in_production,
-  const unsigned int in_index, const unsigned int in_length)
+unsigned int Forest::Largest_Length(const Forest_Symbol::Production &in_production, const unsigned int in_index,
+                                    const unsigned int in_length)
 {
   const bool keep = !s_same_length_cycle;
 
@@ -307,8 +286,7 @@ unsigned int Forest::Largest_Length(
   {
     length--;
 
-    if (Has_Strings(child, length) &&
-        Suffix_Has_Strings(in_production, in_index + 1, in_length - length))
+    if (Has_Strings(child, length) && Suffix_Has_Strings(in_production, in_index + 1, in_length - length))
       break;
   }
 
@@ -323,15 +301,14 @@ unsigned int Forest::Largest_Length(
   return length;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-bool Forest::First_Allocation(const Forest_Symbol::Production &in_production,
-  const unsigned int in_length, vector<unsigned int> &out_allocation)
+bool Forest::First_Allocation(const Forest_Symbol::Production &in_production, const unsigned int in_length,
+                              vector<unsigned int> &out_allocation)
 {
   out_allocation.assign(in_production.children.size(), 0);
 
-  if (!in_production.Applies(in_length) ||
-      !Suffix_Has_Strings(in_production, 0, in_length))
+  if (!in_production.Applies(in_length) || !Suffix_Has_Strings(in_production, 0, in_length))
     return false;
 
   Fill_Allocation(in_production, 0, in_length, out_allocation);
@@ -339,14 +316,13 @@ bool Forest::First_Allocation(const Forest_Symbol::Production &in_production,
   return true;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-// The odometer order is reverse lexicographic order of the allocations. So
-// the next one lowers the last rule it can, short of the last rule, and
-// gives the ones after it the largest lengths that work.
+// The odometer order is reverse lexicographic order of the allocations. So the next one lowers the last rule it can,
+// short of the last rule, and gives the ones after it the largest lengths that work.
 
-bool Forest::Next_Allocation(const Forest_Symbol::Production &in_production,
-  const unsigned int in_length, vector<unsigned int> &io_allocation)
+bool Forest::Next_Allocation(const Forest_Symbol::Production &in_production, const unsigned int in_length,
+                             vector<unsigned int> &io_allocation)
 {
   const unsigned int child_count = in_production.children.size();
 
@@ -354,6 +330,7 @@ bool Forest::Next_Allocation(const Forest_Symbol::Production &in_production,
     return false;
 
   unsigned int before = 0;
+
   for (unsigned int i = 0; i + 2 < child_count; i++)
     before += io_allocation[i];
 
@@ -365,13 +342,10 @@ bool Forest::Next_Allocation(const Forest_Symbol::Production &in_production,
 
     for (unsigned int length = io_allocation[index]; length > 0; length--)
     {
-      if (Has_Strings(child, length - 1) &&
-          Suffix_Has_Strings(in_production, index + 1,
-            remaining - (length - 1)))
+      if (Has_Strings(child, length - 1) && Suffix_Has_Strings(in_production, index + 1, remaining - (length - 1)))
       {
         io_allocation[index] = length - 1;
-        Fill_Allocation(in_production, index + 1, remaining - (length - 1),
-          io_allocation);
+        Fill_Allocation(in_production, index + 1, remaining - (length - 1), io_allocation);
         return true;
       }
     }
@@ -383,16 +357,16 @@ bool Forest::Next_Allocation(const Forest_Symbol::Production &in_production,
   return false;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-bool Forest_Cursor::On_Path(const Forest_Symbol *in_symbol,
-  const unsigned int in_length) const
+bool Forest_Cursor::On_Path(const Forest_Symbol *in_symbol, const unsigned int in_length) const
 {
   // Lengths only go down along a path, so the ones at this length are last
   for (Symbol_Stack::size_type i = m_path.size(); i > 0; i--)
   {
     if (m_path[i - 1].second != in_length)
       return false;
+
     if (m_path[i - 1].first == in_symbol)
       return true;
   }
@@ -400,11 +374,10 @@ bool Forest_Cursor::On_Path(const Forest_Symbol *in_symbol,
   return false;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-// The path down to the nonterminal at in_position, itself included. Only the
-// ones at its length matter, and only for a grammar with a cycle at the
-// same length through more than one nonterminal.
+// The path down to the nonterminal at in_position, itself included. Only the ones at its length matter, and only for a
+// grammar with a cycle at the same length through more than one nonterminal.
 
 void Forest_Cursor::Set_Path(const vector<Entry>::size_type in_position)
 {
@@ -429,8 +402,7 @@ void Forest_Cursor::Set_Path(const vector<Entry>::size_type in_position)
       if (m_entries[position].length != entry.length)
         break;
 
-      m_path.push_back(make_pair(m_entries[position].symbol,
-        m_entries[position].length));
+      m_path.push_back(make_pair(m_entries[position].symbol, m_entries[position].length));
       depth--;
     }
 
@@ -440,19 +412,17 @@ void Forest_Cursor::Set_Path(const vector<Entry>::size_type in_position)
   m_path.push_back(make_pair(entry.symbol, entry.length));
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-bool Forest_Cursor::Append_Children(
-  const Forest_Symbol::Production &in_production,
-  const vector<unsigned int> &in_allocation, const unsigned int in_depth,
-  vector<Entry> &out)
+bool Forest_Cursor::Append_Children(const Forest_Symbol::Production &in_production,
+                                    const vector<unsigned int> &in_allocation, const unsigned int in_depth,
+                                    vector<Entry> &out)
 {
   const vector<Entry>::size_type start = out.size();
 
   for (unsigned int i = 0; i < in_production.children.size(); i++)
   {
-    if (!Append_First(in_production.children[i], in_allocation[i], in_depth,
-          out))
+    if (!Append_First(in_production.children[i], in_allocation[i], in_depth, out))
     {
       out.resize(start);
       return false;
@@ -462,11 +432,10 @@ bool Forest_Cursor::Append_Children(
   return true;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-bool Forest_Cursor::Append_First(const Forest_Symbol *in_symbol,
-  const unsigned int in_length, const unsigned int in_depth,
-  vector<Entry> &out)
+bool Forest_Cursor::Append_First(const Forest_Symbol *in_symbol, const unsigned int in_length,
+                                 const unsigned int in_depth, vector<Entry> &out)
 {
   Entry entry;
   entry.symbol = in_symbol;
@@ -480,6 +449,7 @@ bool Forest_Cursor::Append_First(const Forest_Symbol *in_symbol,
   if (Forest::Is_Leaf(*in_symbol, in_length))
   {
     entry.tokens = &Forest::Leaf_Tokens(*in_symbol, in_length);
+
     if (entry.tokens->empty())
       return false;
 
@@ -487,12 +457,10 @@ bool Forest_Cursor::Append_First(const Forest_Symbol *in_symbol,
     return true;
   }
 
-  // Without a same-length cycle the first derivation doesn't depend on the
-  // nonterminals above, so it is computed once
+  // Without a same-length cycle the first derivation doesn't depend on the nonterminals above, so it is computed once
   const bool keep = !Forest::Has_Same_Length_Cycle();
 
-  if (keep && in_length < in_symbol->first_known.size() &&
-      in_symbol->first_known[in_length] >= 0)
+  if (keep && in_length < in_symbol->first_known.size() && in_symbol->first_known[in_length] >= 0)
   {
     if (in_symbol->first_known[in_length] == 0)
       return false;
@@ -500,6 +468,7 @@ bool Forest_Cursor::Append_First(const Forest_Symbol *in_symbol,
     const vector<Entry> &kept = in_symbol->first_derivation[in_length];
     const vector<Entry>::size_type start = out.size();
     out.insert(out.end(), kept.begin(), kept.end());
+
     for (vector<Entry>::size_type i = start; i < out.size(); i++)
       out[i].depth += in_depth;
 
@@ -509,8 +478,7 @@ bool Forest_Cursor::Append_First(const Forest_Symbol *in_symbol,
   bool found = false;
   const vector<Entry>::size_type position = out.size();
 
-  if ((keep || !On_Path(in_symbol, in_length)) &&
-      Forest::Has_Strings(*in_symbol, in_length))
+  if ((keep || !On_Path(in_symbol, in_length)) && Forest::Has_Strings(*in_symbol, in_length))
   {
     if (!keep)
       m_path.push_back(make_pair(in_symbol, in_length));
@@ -559,6 +527,7 @@ bool Forest_Cursor::Append_First(const Forest_Symbol *in_symbol,
     {
       vector<Entry> &kept = in_symbol->first_derivation[in_length];
       kept.assign(out.begin() + position, out.end());
+
       for (vector<Entry>::size_type i = 0; i < kept.size(); i++)
         kept[i].depth -= in_depth;
     }
@@ -567,7 +536,7 @@ bool Forest_Cursor::Append_First(const Forest_Symbol *in_symbol,
   return found;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 bool Forest_Cursor::Next_Alternative(const vector<Entry>::size_type in_position)
 {
@@ -575,12 +544,10 @@ bool Forest_Cursor::Next_Alternative(const vector<Entry>::size_type in_position)
   const Forest_Symbol *symbol = entry.symbol;
   const bool keep = !Forest::Has_Same_Length_Cycle();
 
-  if (keep && entry.first && entry.length < symbol->only_first.size() &&
-      symbol->only_first[entry.length] == 1)
+  if (keep && entry.first && entry.length < symbol->only_first.size() && symbol->only_first[entry.length] == 1)
     return false;
 
-  // Where its derivation ends, and its current allocation: the lengths of
-  // its rules
+  // Where its derivation ends, and its current allocation: the lengths of its rules
   vector<unsigned int> &allocation = m_allocation;
   allocation.clear();
 
@@ -601,14 +568,12 @@ bool Forest_Cursor::Next_Alternative(const vector<Entry>::size_type in_position)
   {
     const Forest_Symbol::Production &production = symbol->productions[p];
 
-    if (have_allocation ?
-          Forest::Next_Allocation(production, entry.length, allocation) :
-          Forest::First_Allocation(production, entry.length, allocation))
+    if (have_allocation ? Forest::Next_Allocation(production, entry.length, allocation)
+                        : Forest::First_Allocation(production, entry.length, allocation))
     {
       have_allocation = true;
 
-      if (Append_Children(production, allocation, entry.depth + 1,
-            m_rebuilt))
+      if (Append_Children(production, allocation, entry.depth + 1, m_rebuilt))
       {
         advanced = true;
         break;
@@ -635,6 +600,7 @@ bool Forest_Cursor::Next_Alternative(const vector<Entry>::size_type in_position)
       return false;
 
     m_rebuilt.clear();
+
     if (!m_path.empty())
       m_path.pop_back();
     Append_First(symbol, entry.length, entry.depth, m_rebuilt);
@@ -654,12 +620,11 @@ bool Forest_Cursor::Next_Alternative(const vector<Entry>::size_type in_position)
   return true;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 // Put m_rebuilt in place of the entries from in_start to in_end
 
-void Forest_Cursor::Replace(const vector<Entry>::size_type in_start,
-  const vector<Entry>::size_type in_end)
+void Forest_Cursor::Replace(const vector<Entry>::size_type in_start, const vector<Entry>::size_type in_end)
 {
   const vector<Entry>::size_type old_size = in_end - in_start;
 
@@ -672,21 +637,17 @@ void Forest_Cursor::Replace(const vector<Entry>::size_type in_start,
   if (m_rebuilt.size() < old_size)
   {
     copy(m_rebuilt.begin(), m_rebuilt.end(), m_entries.begin() + in_start);
-    m_entries.erase(m_entries.begin() + in_start + m_rebuilt.size(),
-      m_entries.begin() + in_end);
+    m_entries.erase(m_entries.begin() + in_start + m_rebuilt.size(), m_entries.begin() + in_end);
     return;
   }
 
-  copy(m_rebuilt.begin(), m_rebuilt.begin() + old_size,
-    m_entries.begin() + in_start);
-  m_entries.insert(m_entries.begin() + in_end,
-    m_rebuilt.begin() + old_size, m_rebuilt.end());
+  copy(m_rebuilt.begin(), m_rebuilt.begin() + old_size, m_entries.begin() + in_start);
+  m_entries.insert(m_entries.begin() + in_end, m_rebuilt.begin() + old_size, m_rebuilt.end());
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-bool Forest_Cursor::Reset(const Forest_Symbol *in_symbol,
-  const unsigned int in_length)
+bool Forest_Cursor::Reset(const Forest_Symbol *in_symbol, const unsigned int in_length)
 {
   m_entries.clear();
   m_path.clear();
@@ -699,14 +660,12 @@ bool Forest_Cursor::Reset(const Forest_Symbol *in_symbol,
   return found;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-// The next string is the next derivation in odometer order: the last rule
-// of a production moves fastest. In preorder, that means trying each entry
-// from the last one back: a leaf moves on to its next token, and a
-// nonterminal to its next production or allocation once everything below it
-// has gone back to its first. Everything after the entry that moves is back
-// at its first.
+// The next string is the next derivation in odometer order: the last rule of a production moves fastest. In preorder,
+// that means trying each entry from the last one back: a leaf moves on to its next token, and a nonterminal to its next
+// production or allocation once everything below it has gone back to its first. Everything after the entry that moves
+// is back at its first.
 
 bool Forest_Cursor::Next()
 {
@@ -742,7 +701,7 @@ bool Forest_Cursor::Next()
   return false;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 void Forest_Cursor::Update_Offsets()
 {
@@ -752,6 +711,7 @@ void Forest_Cursor::Update_Offsets()
   {
     const Entry &previous = m_entries[m_first_changed - 1];
     offset = previous.offset;
+
     if (previous.tokens != NULL)
       offset += (*previous.tokens)[previous.choice].size() + 1;
   }
@@ -760,6 +720,7 @@ void Forest_Cursor::Update_Offsets()
   {
     Entry &entry = m_entries[i];
     entry.offset = offset;
+
     if (entry.tokens != NULL)
       offset += (*entry.tokens)[entry.choice].size() + 1;
   }
@@ -767,23 +728,21 @@ void Forest_Cursor::Update_Offsets()
   m_total_bytes = offset;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 void Forest_Cursor::Append_Tokens(string &out_string) const
 {
-  for (vector<Entry>::const_iterator an_entry = m_entries.begin();
-       an_entry != m_entries.end(); an_entry++)
+  for (vector<Entry>::const_iterator an_entry = m_entries.begin(); an_entry != m_entries.end(); an_entry++)
     if (an_entry->tokens != NULL)
       Rule::Append_Token((*an_entry->tokens)[an_entry->choice], out_string);
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 void Forest_Cursor::Append_Changed_Tokens(string &out_string) const
 {
-  for (vector<Entry>::const_iterator an_entry =
-         m_entries.begin() + m_first_changed;
-       an_entry < m_entries.end(); an_entry++)
+  for (vector<Entry>::const_iterator an_entry = m_entries.begin() + m_first_changed; an_entry < m_entries.end();
+       an_entry++)
     if (an_entry->tokens != NULL)
       Rule::Append_Token((*an_entry->tokens)[an_entry->choice], out_string);
 }

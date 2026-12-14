@@ -1,4 +1,4 @@
-#include "model/terminal_rules/[[[$terminal]]].h"
+#include "model/terminal_rules/[[[$rule_file_name{$terminal}]]].h"
 #include <sstream>
 #include <deque>
 [[[

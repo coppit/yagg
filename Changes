@@ -1,6 +1,6 @@
 Revision history for yagg
 
-2.0100 Not Released
+2.0100 2026-12-14
   - The code follows one style: 120 columns, 2-space indents, separator
     lines between subs and functions, a bare return at the end of subs
     that return nothing, and no commented-out code. The generated code

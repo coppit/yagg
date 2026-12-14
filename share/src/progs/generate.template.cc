@@ -219,7 +219,7 @@ bool Sample_With(const vector<string> &in_names, unsigned int in_length, unsigne
 bool Sample(const vector<string> &in_names, unsigned int in_length, unsigned long in_count, unsigned long long in_seed,
             string &out_reason)
 {
-  if (Sampler::s_unsupported != NULL)
+  if (Sampler::s_unsupported != nullptr)
   {
     out_reason = Sampler::s_unsupported;
     return false;
@@ -354,7 +354,7 @@ int main(int argc, char *argv[])
     s_report_seed = true;
 
     random_device device;
-    seed = ((unsigned long long)device() << 32) ^ device() ^ (unsigned long long)time(NULL);
+    seed = ((unsigned long long)device() << 32) ^ device() ^ (unsigned long long)time(nullptr);
   }
 
 [[[
@@ -494,7 +494,7 @@ foreach my $rule ($starting_rule, @{$grammar->{'OTHER_STARTS'} || []})
     }
 
     cout.flush();
-    fflush(NULL);
+    fflush(nullptr);
 
     pid_t pid = fork();
 

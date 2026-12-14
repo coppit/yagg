@@ -17,6 +17,7 @@ Revision history for yagg
   - yagg_check reused a generator and parser built by an older yagg after
     only yagg's modules changed, such as after an upgrade. Its record of
     what a build came from now covers yagg's modules too.
+  - The C++ uses nullptr instead of NULL.
   - yagg -m and -r run "make progs", which builds only the generator,
     instead of "make", which also built the test programs for the
     generator's library: about a third of the files. Run "make" in the

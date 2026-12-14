@@ -2877,7 +2877,7 @@ sub Generate_Grammar_Properties
   }
 
   # Why generate -n can't sample the grammar, if it can't
-  my $unsupported = 'NULL';
+  my $unsupported = 'nullptr';
   if (@cycle)
   {
     $unsupported = '"the grammar is infinitely ambiguous"';
@@ -3294,7 +3294,7 @@ static inline void Add_Range(const string &in_pattern, const int in_code)
   for (unsigned int i = 0; i < 100000; i++)
   {
     const string *value = values.Value(i);
-    if (value == NULL)
+    if (value == nullptr)
       return;
     Add_Literal(*value, in_code);
   }

@@ -14,7 +14,7 @@ Terminal_Rule::Terminal_Rule()
 {
   m_string_count = 0;
   m_is_terminal = true;
-  m_token = NULL;
+  m_token = nullptr;
 
   m_terminals.push_back(this);
 }
@@ -76,7 +76,7 @@ const bool Terminal_Rule::Check_For_String()
 
   list<const Rule*> previous_rules;
 
-  for (const Rule* a_rule = m_previous_rule; a_rule != NULL; a_rule = a_rule->Get_Previous_Rule())
+  for (const Rule* a_rule = m_previous_rule; a_rule != nullptr; a_rule = a_rule->Get_Previous_Rule())
     previous_rules.push_front(a_rule);
 
   cerr << " (Prefix rules: " << previous_rules << ")" << endl;
@@ -137,7 +137,7 @@ const list<string>& Terminal_Rule::Get_String() const
 
   token_list.clear();
 
-  if (m_token != NULL)
+  if (m_token != nullptr)
     token_list.push_back(*m_token);
 
   return token_list;
@@ -148,7 +148,7 @@ const list<string>& Terminal_Rule::Get_String() const
 void Terminal_Rule::Append_Tokens(string& out_string) const
 {
   // A terminal written by hand may only override Get_String
-  if (m_token == NULL)
+  if (m_token == nullptr)
     Rule::Append_Tokens(out_string);
   else
     Append_Token(*m_token, out_string);

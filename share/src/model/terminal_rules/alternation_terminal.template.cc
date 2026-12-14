@@ -89,7 +89,7 @@ if (defined $class)
   $OUT .= <<EOF;
 
   if (!Values().Value(in_index, return_value))
-    return NULL;
+    return nullptr;
 EOF
 }
 
@@ -103,7 +103,7 @@ elsif (defined $range)
   my $is_string = $return_type eq 'string'
     && (!defined $nonpointer_return_type || $nonpointer_return_type eq 'string');
 
-  $OUT .= "  if (in_index >= ${count}u)\n    return NULL;\n\n";
+  $OUT .= "  if (in_index >= ${count}u)\n    return nullptr;\n\n";
 
   if (defined $range->{'values'})
   {
@@ -187,7 +187,7 @@ else
     $OUT .= "    case $i : return_value = $strings[$i]; break;\n";
   }
 
-  $OUT .= "    default : return NULL;\n  }\n";
+  $OUT .= "    default : return nullptr;\n  }\n";
 }
 
 unless (defined $generator_prefix || defined $range)

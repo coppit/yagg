@@ -268,7 +268,7 @@ template <typename Number> void Sampler_Of<Number>::Prepare(const Forest_Symbol 
   {
     const Forest_Symbol &symbol = *symbols[i];
 
-    if (symbol.equivalence_values != NULL)
+    if (symbol.equivalence_values != nullptr)
     {
       s_has_equivalence[&symbol] = true;
 
@@ -637,7 +637,7 @@ void Sampler_Of<Number>::Collect_Occurrences(Sample_Node *in_node, vector<vector
 {
   if (in_node->symbol->is_terminal)
   {
-    if (in_node->symbol->equivalence_values != NULL)
+    if (in_node->symbol->equivalence_values != nullptr)
       io_occurrences[s_classes[in_node->symbol]].push_back(in_node);
     return;
   }

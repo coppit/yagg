@@ -11,7 +11,7 @@ const bool Alternation_Terminal_Rule::Check_For_String()
 
   const string *token = Set_Value(m_string_count - 1);
 
-  if (token == NULL)
+  if (token == nullptr)
     return false;
 
   m_token = token;

@@ -71,7 +71,7 @@ struct Forest_Symbol
   bool is_terminal;
   Token_Getter terminal_tokens;
   // For an equivalence terminal, how many values it has, counting no further than the argument: the sampler counts its
-  // strings by how many values earlier instances use. NULL for any other symbol.
+  // strings by how many values earlier instances use. nullptr for any other symbol.
   typedef unsigned int (*Value_Counter)(const unsigned int in_maximum);
   Value_Counter equivalence_values;
   vector<Production> productions;
@@ -85,7 +85,7 @@ struct Forest_Symbol
   // computed
   mutable vector<signed char> leaf;
   // A leaf's tokens at a length, kept in a map so that they stay where they are, and found by length in leaf_tokens_at:
-  // NULL when not yet known
+  // nullptr when not yet known
   mutable map<unsigned int, vector<string>> leaf_tokens;
   mutable vector<const vector<string> *> leaf_tokens_at;
 
@@ -193,7 +193,7 @@ template <class T> const vector<string> &Terminal_Tokens(const unsigned int in_l
   vector<string> &tokens = tokens_at[in_length];
 
   T terminal;
-  terminal.Initialize(in_length, NULL);
+  terminal.Initialize(in_length, nullptr);
   // Reset it first, as Rule_List does: a terminal's Check_For_String may count its string before Is_Valid resets it
   terminal.Reset_String();
 
@@ -229,7 +229,7 @@ template <class T> unsigned int Equivalence_Values(const unsigned int in_maximum
 // The equivalence terminals get Equivalence_Values, the others nothing
 template <class T, bool is_equivalence> struct Equivalence_Counter
 {
-  static Forest_Symbol::Value_Counter Get() { return NULL; }
+  static Forest_Symbol::Value_Counter Get() { return nullptr; }
 };
 
 template <class T> struct Equivalence_Counter<T, true>

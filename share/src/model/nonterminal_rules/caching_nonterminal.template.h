@@ -23,7 +23,7 @@ public:
   yagg_[[[$nonterminal]]]();
   virtual ~yagg_[[[$nonterminal]]]();
 
-  virtual void Initialize(const unsigned int in_allowed_length, const Rule *in_previous_rule = NULL);
+  virtual void Initialize(const unsigned int in_allowed_length, const Rule *in_previous_rule = nullptr);
 [[[
 if (defined $return_type)
 {

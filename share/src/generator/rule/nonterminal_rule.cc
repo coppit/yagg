@@ -79,7 +79,7 @@ void Nonterminal_Rule::Reset_String()
   while (m_current_rule_list != m_rule_lists.end())
   {
     // When sampling, only the chosen production is tried
-    if (m_sample != NULL)
+    if (m_sample != nullptr)
     {
       if ((*m_current_rule_list)->Production_Number() != m_sample->production)
       {
@@ -147,7 +147,7 @@ const bool Nonterminal_Rule::Check_For_String()
 
   list<const Rule*> previous_rules;
 
-  for (const Rule* a_rule = m_previous_rule; a_rule != NULL; a_rule = a_rule->Get_Previous_Rule())
+  for (const Rule* a_rule = m_previous_rule; a_rule != nullptr; a_rule = a_rule->Get_Previous_Rule())
     previous_rules.push_front(a_rule);
 
   cerr << " (Prefix rules: " << previous_rules << ")" << endl;
@@ -186,7 +186,7 @@ const bool Nonterminal_Rule::Check_For_String()
     Mark_Changed();
 
     // When sampling, the chosen production was the only one
-    if (m_sample != NULL)
+    if (m_sample != nullptr)
       m_current_rule_list = m_rule_lists.end();
 
     if (m_current_rule_list == m_rule_lists.end())

@@ -179,7 +179,7 @@ yagg_[[[$nonterminal]]]::yagg_[[[$nonterminal]]]() : Nonterminal_Rule()
 [[[
   foreach my $i (1 .. $#productions + 1)
   {
-    $OUT .= "  m_$i = NULL;\n";
+    $OUT .= "  m_$i = nullptr;\n";
   }
 ]]]}
 
@@ -192,7 +192,7 @@ yagg_[[[$nonterminal]]]::~yagg_[[[$nonterminal]]]()
   {
     $OUT .= <<EOF;
 
-  if (m_$i != NULL)
+  if (m_$i != nullptr)
     delete m_$i;
 EOF
   }
@@ -215,7 +215,7 @@ void yagg_[[[$nonterminal]]]::Initialize(const unsigned int in_allowed_length, c
   if (in_allowed_length $operator $number)
 #endif // DISABLE_PRODUCTION_LENGTH_OPTIMIZATION
   {
-    if (m_$i == NULL)
+    if (m_$i == nullptr)
       m_$i = new match_$i;
 
     m_rule_lists.push_back(m_$i);

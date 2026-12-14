@@ -23,10 +23,10 @@ Rule_List* Rule_List::CURRENTLY_ACTIVE_RULE_LIST;
 
 //----------------------------------------------------------------------------------------------------------------------
 
-Rule_List::Rule_List() : m_action_live(false), m_skip_disabled(false), m_sample(NULL), m_production_number(0)
+Rule_List::Rule_List() : m_action_live(false), m_skip_disabled(false), m_sample(nullptr), m_production_number(0)
 {
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
-  m_cache_entry = NULL;
+  m_cache_entry = nullptr;
   m_replaying_allocations = false;
 #endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
 }
@@ -83,7 +83,7 @@ void Rule_List::Reset_String()
   }
 
   // When sampling, the only allocation is the chosen one, and each rule gets its own part of the derivation
-  if (m_sample != NULL)
+  if (m_sample != nullptr)
   {
     for (size_type i = 0; i < size(); i++)
       (*this)[i]->Set_Sample(m_sample->children[i]);
@@ -167,7 +167,7 @@ const bool Rule_List::Check_For_String()
 
   list<const Rule*> previous_rules;
 
-  for (const Rule* a_rule = m_previous_rule; a_rule != NULL; a_rule = a_rule->Get_Previous_Rule())
+  for (const Rule* a_rule = m_previous_rule; a_rule != nullptr; a_rule = a_rule->Get_Previous_Rule())
     previous_rules.push_front(a_rule);
 
   cerr << " (Prefix rules: " << previous_rules << ")" << endl;
@@ -377,7 +377,7 @@ const bool Rule_List::Check_For_String_Without_Incrementing(const iterator in_st
 
 const bool Rule_List::Check_Rule(Rule* in_rule)
 {
-  if (in_rule->m_is_terminal && in_rule->Get_Sample() != NULL)
+  if (in_rule->m_is_terminal && in_rule->Get_Sample() != nullptr)
     return in_rule->Check_For_Sampled_Terminal_String();
 
   return in_rule->Check_For_String();
@@ -490,7 +490,7 @@ const bool Rule_List::Check_For_String_In_Incremented_Allocation()
 
 const bool Rule_List::Find_Next_Valid_Allocation()
 {
-  if (m_sample != NULL)
+  if (m_sample != nullptr)
     return false;
 
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION

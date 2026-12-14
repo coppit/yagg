@@ -86,7 +86,7 @@ public:
 
 //----------------------------------------------------------------------------------------------------------------------
 
-void identifier_list::Initialize(const unsigned int in_allowed_length, const Rule* in_previous_rule = NULL)
+void identifier_list::Initialize(const unsigned int in_allowed_length, const Rule* in_previous_rule = nullptr)
 {
   list<Rule_List*>::iterator a_rule_list;
 

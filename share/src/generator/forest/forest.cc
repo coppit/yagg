@@ -14,14 +14,14 @@ static const Symbol_Stack::size_type NO_CUT = (Symbol_Stack::size_type)-1;
 //----------------------------------------------------------------------------------------------------------------------
 
 Forest_Symbol::Forest_Symbol(const type_index &in_type)
-    : type(in_type), is_terminal(false), terminal_tokens(NULL), equivalence_values(NULL), filled(false)
+    : type(in_type), is_terminal(false), terminal_tokens(nullptr), equivalence_values(nullptr), filled(false)
 {
 }
 
 //----------------------------------------------------------------------------------------------------------------------
 
 Forest_Symbol::Forest_Symbol(const type_index &in_type, Token_Getter in_tokens)
-    : type(in_type), is_terminal(true), terminal_tokens(in_tokens), equivalence_values(NULL), filled(true)
+    : type(in_type), is_terminal(true), terminal_tokens(in_tokens), equivalence_values(nullptr), filled(true)
 {
 }
 
@@ -209,11 +209,11 @@ bool Forest::Is_Leaf(const Forest_Symbol &in_symbol, const unsigned int in_lengt
 
 const vector<string> &Forest::Leaf_Tokens(const Forest_Symbol &in_symbol, const unsigned int in_length)
 {
-  if (in_length < in_symbol.leaf_tokens_at.size() && in_symbol.leaf_tokens_at[in_length] != NULL)
+  if (in_length < in_symbol.leaf_tokens_at.size() && in_symbol.leaf_tokens_at[in_length] != nullptr)
     return *in_symbol.leaf_tokens_at[in_length];
 
   if (in_symbol.leaf_tokens_at.size() <= in_length)
-    in_symbol.leaf_tokens_at.resize(in_length + 1, NULL);
+    in_symbol.leaf_tokens_at.resize(in_length + 1, nullptr);
 
   if (in_symbol.is_terminal)
   {
@@ -443,7 +443,7 @@ bool Forest_Cursor::Append_First(const Forest_Symbol *in_symbol, const unsigned 
   entry.choice = 0;
   entry.depth = in_depth;
   entry.first = true;
-  entry.tokens = NULL;
+  entry.tokens = nullptr;
   entry.offset = 0;
 
   if (Forest::Is_Leaf(*in_symbol, in_length))
@@ -673,7 +673,7 @@ bool Forest_Cursor::Next()
   {
     Entry &entry = m_entries[i - 1];
 
-    if (entry.tokens != NULL)
+    if (entry.tokens != nullptr)
     {
       if (entry.choice + 1 < entry.tokens->size())
       {
@@ -712,7 +712,7 @@ void Forest_Cursor::Update_Offsets()
     const Entry &previous = m_entries[m_first_changed - 1];
     offset = previous.offset;
 
-    if (previous.tokens != NULL)
+    if (previous.tokens != nullptr)
       offset += (*previous.tokens)[previous.choice].size() + 1;
   }
 
@@ -721,7 +721,7 @@ void Forest_Cursor::Update_Offsets()
     Entry &entry = m_entries[i];
     entry.offset = offset;
 
-    if (entry.tokens != NULL)
+    if (entry.tokens != nullptr)
       offset += (*entry.tokens)[entry.choice].size() + 1;
   }
 
@@ -733,7 +733,7 @@ void Forest_Cursor::Update_Offsets()
 void Forest_Cursor::Append_Tokens(string &out_string) const
 {
   for (vector<Entry>::const_iterator an_entry = m_entries.begin(); an_entry != m_entries.end(); an_entry++)
-    if (an_entry->tokens != NULL)
+    if (an_entry->tokens != nullptr)
       Rule::Append_Token((*an_entry->tokens)[an_entry->choice], out_string);
 }
 
@@ -743,6 +743,6 @@ void Forest_Cursor::Append_Changed_Tokens(string &out_string) const
 {
   for (vector<Entry>::const_iterator an_entry = m_entries.begin() + m_first_changed; an_entry < m_entries.end();
        an_entry++)
-    if (an_entry->tokens != NULL)
+    if (an_entry->tokens != nullptr)
       Rule::Append_Token((*an_entry->tokens)[an_entry->choice], out_string);
 }

@@ -33,6 +33,7 @@ Revision history for yagg
     search for the grammar where it reached its time limit. CI runs the
     test files in parallel. "make test" took 6 min 15 s on 4 CPUs, now
     2 min 22 s, or 1 min 36 s with HARNESS_OPTIONS=j4.
+  - Removed announce.sample, an old template for release announcements.
 
 2.0000 2026-12-12
   - On macOS, clang warned about Homebrew's gmpxx.h while building the

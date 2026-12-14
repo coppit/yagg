@@ -27,7 +27,6 @@
 ^\.github/
 ^todo$
 ^DEVELOPERNOTES$
-^announce.sample$
 ^old/
 \.tar\.gz$
 ^MYMETA.(json|yml)

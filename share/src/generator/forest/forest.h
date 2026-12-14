@@ -7,6 +7,8 @@
 #include <utility>
 #include <typeindex>
 
+#include "generator/rule/rule_type.h"
+
 using namespace std;
 
 // The strings of nonterminals with no actions and no equivalence terminals below them, as a lazy shared forest. Each
@@ -41,7 +43,8 @@ struct Forest_Entry
 
 struct Forest_Symbol
 {
-  typedef const vector<string> &(*Token_Getter)(const unsigned int in_length);
+  // Makes an instance of a terminal's class
+  typedef Rule *(*Terminal_Maker)();
 
   struct Production
   {
@@ -61,19 +64,23 @@ struct Forest_Symbol
 
   // A nonterminal
   Forest_Symbol(const type_index &in_type);
-  // A terminal, whose tokens at a length come from in_tokens
-  Forest_Symbol(const type_index &in_type, Token_Getter in_tokens);
+  // A terminal, whose tokens at a length come from instances that in_make_terminal makes
+  Forest_Symbol(const type_index &in_type, Terminal_Maker in_make_terminal, const bool in_is_equivalence);
 
   void Add_Production(const bool in_exact, const unsigned int in_length,
                       const vector<const Forest_Symbol *> &in_children);
 
+  // A terminal's tokens at a length: the strings that an instance of it gives there, which don't depend on any other
+  // rule's
+  const vector<string> &Terminal_Tokens(const unsigned int in_length) const;
+  // For an equivalence terminal, how many values it has, counting no further than in_maximum: the sampler counts its
+  // strings by how many values earlier instances use
+  unsigned int Equivalence_Values(const unsigned int in_maximum) const;
+
   type_index type;
   bool is_terminal;
-  Token_Getter terminal_tokens;
-  // For an equivalence terminal, how many values it has, counting no further than the argument: the sampler counts its
-  // strings by how many values earlier instances use. nullptr for any other symbol.
-  typedef unsigned int (*Value_Counter)(const unsigned int in_maximum);
-  Value_Counter equivalence_values;
+  bool is_equivalence;
+  Terminal_Maker make_terminal;
   vector<Production> productions;
   // Whether its productions have been added. A symbol's productions can refer to symbols whose own productions aren't
   // added yet.
@@ -96,6 +103,11 @@ struct Forest_Symbol
   // Whether its first derivation at a length is its only alternative there, when the grammar has no same-length cycle:
   // -1 when not yet known
   mutable vector<signed char> only_first;
+
+private:
+  // What Terminal_Tokens and Equivalence_Values found so far, by length and by maximum
+  mutable map<unsigned int, vector<string>> m_terminal_tokens;
+  mutable map<unsigned int, unsigned int> m_equivalence_values;
 };
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -175,82 +187,6 @@ private:
 };
 
 //----------------------------------------------------------------------------------------------------------------------
-
-#include "generator/rule/rule.h"
-#include "generator/rule/equivalence_terminal_rule.h"
-#include <type_traits>
-
-// The tokens of terminal class T at a length: the strings that an instance of it gives there, which don't depend on any
-// other rule's.
-template <class T> const vector<string> &Terminal_Tokens(const unsigned int in_length)
-{
-  static map<unsigned int, vector<string>> tokens_at;
-
-  map<unsigned int, vector<string>>::iterator found = tokens_at.find(in_length);
-  if (found != tokens_at.end())
-    return found->second;
-
-  vector<string> &tokens = tokens_at[in_length];
-
-  T terminal;
-  terminal.Initialize(in_length, nullptr);
-  // Reset it first, as Rule_List does: a terminal's Check_For_String may count its string before Is_Valid resets it
-  terminal.Reset_String();
-
-  while (terminal.Check_For_String())
-  {
-    string token;
-    terminal.Append_Tokens(token);
-    // Keep it as Rule::Append_Token gets it
-    if (!token.empty())
-      token.resize(token.size() - 1);
-    tokens.push_back(token);
-  }
-
-  return tokens;
-}
-
-// How many values equivalence terminal class T has, counting no further than in_maximum
-template <class T> unsigned int Equivalence_Values(const unsigned int in_maximum)
-{
-  static map<unsigned int, unsigned int> known;
-
-  map<unsigned int, unsigned int>::iterator found = known.find(in_maximum);
-  if (found != known.end())
-    return found->second;
-
-  T terminal;
-  const unsigned int values = terminal.Values_Up_To(in_maximum);
-  known[in_maximum] = values;
-
-  return values;
-}
-
-// The equivalence terminals get Equivalence_Values, the others nothing
-template <class T, bool is_equivalence> struct Equivalence_Counter
-{
-  static Forest_Symbol::Value_Counter Get() { return nullptr; }
-};
-
-template <class T> struct Equivalence_Counter<T, true>
-{
-  static Forest_Symbol::Value_Counter Get() { return &Equivalence_Values<T>; }
-};
-
-template <class T> Forest_Symbol Make_Terminal_Symbol()
-{
-  Forest_Symbol symbol(type_index(typeid(T)), &Terminal_Tokens<T>);
-  symbol.equivalence_values = Equivalence_Counter<T, is_base_of<Equivalence_Terminal_Rule, T>::value>::Get();
-
-  return symbol;
-}
-
-template <class T> const Forest_Symbol &Terminal_Symbol()
-{
-  static Forest_Symbol symbol(Make_Terminal_Symbol<T>());
-
-  return symbol;
-}
 
 //----------------------------------------------------------------------------------------------------------------------
 

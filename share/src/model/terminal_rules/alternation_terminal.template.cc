@@ -11,6 +11,11 @@ using namespace std;
 
 //----------------------------------------------------------------------------------------------------------------------
 
+const Rule_Type yagg_[[[$terminal]]]::type =
+  {&Create_Rule<yagg_[[[$terminal]]]>, &Terminal_Symbol<yagg_[[[$terminal]]]>};
+
+//----------------------------------------------------------------------------------------------------------------------
+
 // The strings of this terminal's values, shared by its instances. A deque, so that adding one doesn't move the others.
 // A local static, so that it exists before any instance does.
 deque<string>& yagg_[[[$terminal]]]::Tokens()
@@ -28,34 +33,6 @@ if ($equivalence)
 //----------------------------------------------------------------------------------------------------------------------
 
 map<unsigned int, unsigned int> yagg_${terminal}::counts;
-EOF
-}
-
-if (defined $range && $range->{'kind'} eq 'float')
-{
-  $OUT .= <<'EOF';
-
-//----------------------------------------------------------------------------------------------------------------------
-
-// A value counted in 10^-decimals, as text, so that it prints as written: 0.3 and not 0.30000000000000004
-static string Decimal_String(const long long in_value,
-  const unsigned int in_decimals)
-{
-  stringstream digits;
-  digits << (in_value < 0 ? -in_value : in_value);
-
-  string text = digits.str();
-
-  if (in_decimals > 0)
-  {
-    if (text.size() <= in_decimals)
-      text.insert(0, in_decimals + 1 - text.size(), '0');
-    text.insert(text.size() - in_decimals, ".");
-  }
-
-  return (in_value < 0 ? "-" : "") + text;
-}
-
 EOF
 }
 

@@ -84,7 +84,7 @@ sub Generate
   my $cached_rules = 0;
   foreach my $file (glob catfile($output_dir, 'src', 'model', 'nonterminal_rules', '*.h'))
   {
-    $cached_rules++ if read_text($file) =~ /Forest_Cursor m_cursor/;
+    $cached_rules++ if read_text($file) =~ /: public Caching_Nonterminal_Rule\b/;
   }
 
   # Leave out yagg's messages before the generator's own output

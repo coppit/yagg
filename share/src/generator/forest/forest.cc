@@ -1,4 +1,6 @@
 #include "generator/forest/forest.h"
+#include "generator/rule/rule.h"
+#include "generator/rule/equivalence_terminal_rule.h"
 #include <cassert>
 #include <algorithm>
 
@@ -14,15 +16,78 @@ static const Symbol_Stack::size_type NO_CUT = (Symbol_Stack::size_type)-1;
 //----------------------------------------------------------------------------------------------------------------------
 
 Forest_Symbol::Forest_Symbol(const type_index &in_type)
-    : type(in_type), is_terminal(false), terminal_tokens(nullptr), equivalence_values(nullptr), filled(false)
+    : type(in_type), is_terminal(false), is_equivalence(false), make_terminal(nullptr), filled(false)
 {
 }
 
 //----------------------------------------------------------------------------------------------------------------------
 
-Forest_Symbol::Forest_Symbol(const type_index &in_type, Token_Getter in_tokens)
-    : type(in_type), is_terminal(true), terminal_tokens(in_tokens), equivalence_values(nullptr), filled(true)
+Forest_Symbol::Forest_Symbol(const type_index &in_type, Terminal_Maker in_make_terminal, const bool in_is_equivalence)
+    : type(in_type), is_terminal(true), is_equivalence(in_is_equivalence), make_terminal(in_make_terminal), filled(true)
 {
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+
+const Forest_Symbol &Find_Terminal_Symbol(const type_info &in_type, Rule *(*in_make_terminal)(),
+                                          const bool in_is_equivalence)
+{
+  // Kept until the program ends, as the generated nonterminals' symbols are
+  static map<type_index, Forest_Symbol *> symbols;
+
+  Forest_Symbol *&symbol = symbols[type_index(in_type)];
+
+  if (symbol == nullptr)
+    symbol = new Forest_Symbol(type_index(in_type), in_make_terminal, in_is_equivalence);
+
+  return *symbol;
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+
+const vector<string> &Forest_Symbol::Terminal_Tokens(const unsigned int in_length) const
+{
+  map<unsigned int, vector<string>>::iterator found = m_terminal_tokens.find(in_length);
+  if (found != m_terminal_tokens.end())
+    return found->second;
+
+  vector<string> &tokens = m_terminal_tokens[in_length];
+
+  Rule *terminal = make_terminal();
+  terminal->Initialize(in_length, nullptr);
+  // Reset it first, as Rule_List does: a terminal's Check_For_String may count its string before Is_Valid resets it
+  terminal->Reset_String();
+
+  while (terminal->Check_For_String())
+  {
+    string token;
+    terminal->Append_Tokens(token);
+    // Keep it as Rule::Append_Token gets it
+    if (!token.empty())
+      token.resize(token.size() - 1);
+    tokens.push_back(token);
+  }
+
+  delete terminal;
+
+  return tokens;
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+
+unsigned int Forest_Symbol::Equivalence_Values(const unsigned int in_maximum) const
+{
+  map<unsigned int, unsigned int>::iterator found = m_equivalence_values.find(in_maximum);
+  if (found != m_equivalence_values.end())
+    return found->second;
+
+  Rule *terminal = make_terminal();
+  const unsigned int values = dynamic_cast<Equivalence_Terminal_Rule *>(terminal)->Values_Up_To(in_maximum);
+  delete terminal;
+
+  m_equivalence_values[in_maximum] = values;
+
+  return values;
 }
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -88,7 +153,7 @@ bool Forest::Compute_Has_Strings(const Forest_Symbol &in_symbol, const unsigned 
   {
     if (in_symbol.has_strings.size() <= in_length)
       in_symbol.has_strings.resize(in_length + 1, -1);
-    in_symbol.has_strings[in_length] = in_symbol.terminal_tokens(in_length).empty() ? 0 : 1;
+    in_symbol.has_strings[in_length] = in_symbol.Terminal_Tokens(in_length).empty() ? 0 : 1;
     return in_symbol.has_strings[in_length] != 0;
   }
 
@@ -217,7 +282,7 @@ const vector<string> &Forest::Leaf_Tokens(const Forest_Symbol &in_symbol, const 
 
   if (in_symbol.is_terminal)
   {
-    in_symbol.leaf_tokens_at[in_length] = &in_symbol.terminal_tokens(in_length);
+    in_symbol.leaf_tokens_at[in_length] = &in_symbol.Terminal_Tokens(in_length);
     return *in_symbol.leaf_tokens_at[in_length];
   }
 

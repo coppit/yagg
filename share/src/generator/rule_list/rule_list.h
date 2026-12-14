@@ -55,6 +55,15 @@ public:
   void Set_Sample(const Sample_Node *in_sample) { m_sample = in_sample; }
   // Which production of its nonterminal it is, counting from 0, as in the nonterminal's Forest_Symbol
   const unsigned int Production_Number() const { return m_production_number; }
+  // Make it production in_number of a generated nonterminal. in_cache_key tells its allocations cache entries from
+  // those of other productions, which have the same type.
+  void Set_Production(const unsigned int in_number, const void *in_cache_key)
+  {
+    m_production_number = in_number;
+    m_cache_key = in_cache_key;
+  }
+  // What the allocations cache keeps its entries under: the cache key, or else the rule list's type
+  const void *Cache_Key() const;
 
   // Undo this rule list's action and those of its rules, latest first
   virtual void Undo_Live_Actions();
@@ -109,6 +118,7 @@ protected:
 
   const Sample_Node *m_sample;
   unsigned int m_production_number;
+  const void *m_cache_key;
 
   // Ask a rule for its next string, or for its sampled one
   static const bool Check_Rule(Rule *in_rule);

@@ -101,7 +101,7 @@ Number Sampler_Of<Number>::Plain_Count(const Forest_Symbol &in_symbol, const uns
 
   if (in_symbol.is_terminal)
   {
-    count = in_symbol.terminal_tokens(in_length).size();
+    count = in_symbol.Terminal_Tokens(in_length).size();
   }
   else
   {
@@ -189,7 +189,7 @@ void Sampler_Of<Number>::Plain_Unrank_Into(Sample_Node &out_node, const Forest_S
 
   if (in_symbol.is_terminal)
   {
-    assert(in_index < in_symbol.terminal_tokens(in_length).size());
+    assert(in_index < in_symbol.Terminal_Tokens(in_length).size());
     out_node.token = To_Unsigned(in_index);
     return;
   }
@@ -268,7 +268,7 @@ template <typename Number> void Sampler_Of<Number>::Prepare(const Forest_Symbol 
   {
     const Forest_Symbol &symbol = *symbols[i];
 
-    if (symbol.equivalence_values != nullptr)
+    if (symbol.is_equivalence)
     {
       s_has_equivalence[&symbol] = true;
 
@@ -417,7 +417,7 @@ const typename Sampler_Of<Number>::Counts_By_Occurrences &Sampler_Of<Number>::Co
   else if (in_symbol.is_terminal)
   {
     // An equivalence terminal, which is one occurrence of its class
-    if (in_length == 1 && in_symbol.equivalence_values(1) > 0)
+    if (in_length == 1 && in_symbol.Equivalence_Values(1) > 0)
     {
       Occurrences one(s_classes[&in_symbol] + 1, 0);
       one.back() = 1;
@@ -518,7 +518,7 @@ Number Sampler_Of<Number>::Completions(const Forest_Symbol &in_terminal, const u
 
   Number count = Multiply(in_used, Completions(in_terminal, in_remaining - 1, in_used));
 
-  if (in_terminal.equivalence_values(in_used + 1) > in_used)
+  if (in_terminal.Equivalence_Values(in_used + 1) > in_used)
     count = Add(count, Completions(in_terminal, in_remaining - 1, in_used + 1));
 
   vector<Number> &memo = s_completions[&in_terminal][in_remaining];
@@ -637,7 +637,7 @@ void Sampler_Of<Number>::Collect_Occurrences(Sample_Node *in_node, vector<vector
 {
   if (in_node->symbol->is_terminal)
   {
-    if (in_node->symbol->equivalence_values != nullptr)
+    if (in_node->symbol->is_equivalence)
       io_occurrences[s_classes[in_node->symbol]].push_back(in_node);
     return;
   }
@@ -745,7 +745,7 @@ void Sampler::Append_Tokens(const Sample_Node *in_node, string &out_string)
 {
   if (in_node->symbol->is_terminal)
   {
-    Rule::Append_Token(in_node->symbol->terminal_tokens(in_node->length)[in_node->token], out_string);
+    Rule::Append_Token(in_node->symbol->Terminal_Tokens(in_node->length)[in_node->token], out_string);
     return;
   }
 

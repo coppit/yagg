@@ -14,6 +14,10 @@ protected:
   // Make the value at in_index the current one, so that Get_Value returns it, and return its string. Return nullptr if
   // there is no value at in_index, and so none after it either. Indexes are asked for in order from 0 after each reset.
   virtual const string* Set_Value(const unsigned int in_index) = 0;
+
+  // A float range's value, counted in 10^-in_decimals, as text, so that it prints as written: 0.3 and not
+  // 0.30000000000000004
+  static string Decimal_String(const long long in_value, const unsigned int in_decimals);
 };
 
 #endif // ALTERNATION_TERMINAL_RULE_H

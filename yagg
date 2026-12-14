@@ -40,6 +40,9 @@ my $next_token_number = 257;
 # The number in the name of the next VIRTUAL_TERMINAL_<n>, made for each literal token in the grammar's rules
 my $next_virtual_terminal = 1;
 
+# How many terminals or nonterminals are implemented in each generated .cc file
+my $RULES_PER_FILE = 50;
+
 #-----------------------------------------------------------------------------------------------------------------------
 
 sub dprint;
@@ -2143,6 +2146,8 @@ sub Generate_Terminals
 
   dprint "Generating terminals";
 
+  my @implementations;
+
   foreach my $terminal (@{$grammar->{'TERMINALS'}})
   {
     my $terminal_type = $terminal_data->{'TERMINALS'}{$terminal}{'type'};
@@ -2183,42 +2188,39 @@ sub Generate_Terminals
     report_and_exit "Unknown terminal type \"$terminal_type\" for template."
       unless $terminal_type =~ /^(simple|alternation|class|range|equivalence (alternation|generator|class))$/;
 
-    foreach my $extension ('h', 'cc')
-    {
-      Write_Terminal_File($tempdir, $terminal, $extension,
-        "$yagg::Config{'template_path'}/src/model/terminal_rules/$template_name.template.$extension",
-        \%parameters);
-    }
+    Write_File("$tempdir/src/model/terminal_rules/$terminal.h",
+      Fill_Terminal_Template("$template_name.template.h", \%parameters));
+
+    push @implementations, Fill_Terminal_Template("$template_name.template.cc", \%parameters);
   }
+
+  Write_Grouped_Files("$tempdir/src/model/terminal_rules", 'terminals', \@implementations);
 
   return;
 }
 
 #-----------------------------------------------------------------------------------------------------------------------
 
-sub Write_Terminal_File
 {
-  my $tempdir = shift @_;
-  my $terminal = shift @_;
-  my $extension = shift @_;
-  my $template_file = shift @_;
-  my $parameters = shift @_;
+  # The templates, compiled once for all terminals
+  my %templates;
 
-  open(my $out_fh, '>', "$tempdir/src/model/terminal_rules/$terminal.$extension")
-    or report_and_exit "Can't write $tempdir/src/model/terminal_rules/$terminal.$extension: $!\n";
+  sub Fill_Terminal_Template
+  {
+    my $template_name = shift @_;
+    my $parameters = shift @_;
 
-  my $template = Text::Template->new(SOURCE => $template_file, DELIMITERS => ['[[[', ']]]'])
-    or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
+    my $template_file = "$yagg::Config{'template_path'}/src/model/terminal_rules/$template_name";
 
-  my $code = $template->fill_in(HASH => $parameters);
+    $templates{$template_name} ||= Text::Template->new(SOURCE => $template_file, DELIMITERS => ['[[[', ']]]'])
+      or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
 
-  report_and_exit "Couldn't fill in template $template_file: $Text::Template::ERROR" unless defined $code;
+    my $code = $templates{$template_name}->fill_in(HASH => $parameters);
 
-  print $out_fh $code;
+    report_and_exit "Couldn't fill in template $template_file: $Text::Template::ERROR" unless defined $code;
 
-  close $out_fh;
-
-  return;
+    return $code;
+  }
 }
 
 #-----------------------------------------------------------------------------------------------------------------------
@@ -2238,6 +2240,8 @@ sub Generate_Nonterminals
 
   # Each production that forks gets a number, so that the generator can count its forks
   my $production_index = 0;
+
+  my @implementations;
 
   foreach my $nonterminal (@{$grammar->{'NONTERMINALS'}})
   {
@@ -2306,7 +2310,6 @@ sub Generate_Nonterminals
 
     my $return_type = ${$grammar->{'RETURN_TYPES'}}{$nonterminal};
 
-    my $nonterminal_type;
     # Equivalence terminals are context-sensitive in that their value depends on the previous rules. Similarly, if any
     # sub-rule of the nonterminal has an action block, that action block may test some context-sensitive condition and
     # call yyerror. Any other nonterminal's strings are the same wherever it is used, so they can be kept as a shared
@@ -2316,22 +2319,45 @@ sub Generate_Nonterminals
     # strings.
     my $has_forest = !$opts{'c'} && $forest_nonterminals->{$nonterminal};
 
-    if (!$has_forest || defined $grammar->{'RETURN_TYPES'}{$nonterminal})
-    {
-      $nonterminal_type = 'noncaching';
-    }
-    else
-    {
-      $nonterminal_type = 'caching';
-    }
+    my $base_class =
+        defined $return_type ? "Valued_Nonterminal_Rule<$return_type>"
+      : $has_forest ? 'Caching_Nonterminal_Rule'
+      : 'Generated_Nonterminal_Rule';
 
-    # Every nonterminal describes its productions as a Forest_Symbol, so that generate -n can count and sample its
-    # derivations
-    my $forest_code = Forest_Code($nonterminal, \@productions, $grammar);
+    Describe_Production_Types($nonterminal, \@productions, $return_type);
 
-    Write_Nonterminal_Header_File($tempdir, $nonterminal, \@productions, $nonterminal_type, $return_type, 1);
-    Write_Nonterminal_Implementation_File($tempdir, $nonterminal, \@productions, $grammar, $nonterminal_type,
-      $return_type, $forest_code);
+    Write_File("$tempdir/src/model/nonterminal_rules/$nonterminal.h",
+      Fill_Nonterminal_Template('h', $nonterminal, \@productions, $grammar, $base_class, $return_type));
+
+    push @implementations,
+      Fill_Nonterminal_Template('cc', $nonterminal, \@productions, $grammar, $base_class, $return_type);
+  }
+
+  Write_Grouped_Files("$tempdir/src/model/nonterminal_rules", 'nonterminals', \@implementations);
+
+  return;
+}
+
+#-----------------------------------------------------------------------------------------------------------------------
+
+# Write the implementations of rules into files of $RULES_PER_FILE rules each: compiling a file costs about as much for
+# the headers it includes as for one rule, so a file per rule made the build several times slower
+sub Write_Grouped_Files
+{
+  my $directory = shift;
+  my $name = shift;
+  my $implementations = shift;
+
+  my $number = 1;
+  for (my $first = 0; $first < @$implementations; $first += $RULES_PER_FILE)
+  {
+    my $last = $first + $RULES_PER_FILE - 1;
+    $last = $#$implementations if $last > $#$implementations;
+
+    # A line of = between rules, where the generated code uses lines of -
+    my $separator = "\n//" . ('=' x 118) . "\n\n";
+    Write_File("$directory/${name}_$number.cc", join($separator, @{$implementations}[$first .. $last]));
+    $number++;
   }
 
   return;
@@ -2692,147 +2718,65 @@ sub Find_Forest_Nonterminals
 
 #-----------------------------------------------------------------------------------------------------------------------
 
-# The Symbol function of a nonterminal that keeps its strings as a lazy shared forest: its productions, in the order
-# Initialize adds their rule lists, with the same length constraints.
-sub Forest_Code
+# The C++ class of each production's rule list: Rule_List, or a class from generator/rule/production.h that keeps its
+# value. A production with an action, an unaction or a fork gets a class of its own, derived from that one.
+sub Describe_Production_Types
 {
   my $nonterminal = shift;
-  my @productions = @{shift @_};
-  my $grammar = shift;
+  my $productions = shift;
+  my $return_type = shift;
 
-  my %terminals = map { $_ => 1 } @{$grammar->{'TERMINALS'}};
+  my $nonpointer_return_type = Get_Nonpointer_Type($return_type);
 
-  my $code = <<"END_CODE";
-const Forest_Symbol& yagg_${nonterminal}::Symbol()
-{
-  static Forest_Symbol symbol((type_index(typeid(yagg_$nonterminal))));
-  // Its rules' symbols may need this one while their productions are added
-  static bool adding = false;
-
-  if (symbol.filled || adding)
-    return symbol;
-
-  adding = true;
-END_CODE
-
-  foreach my $production (@productions)
+  foreach my $production (@$productions)
   {
-    my $exact = $production->{'length constraint'} =~ /^=/ ? 'true' : 'false';
-    my ($number) = $production->{'length constraint'} =~ /(\d+)/;
+    $production->{'type'} =
+        !defined $return_type ? 'Rule_List'
+      : defined $production->{'default value'} ? "Passed_Value<$return_type, yagg_$production->{'rules'}[0]>"
+      : defined $nonpointer_return_type ? "Owned_Value<$nonpointer_return_type>"
+      : "Stored_Value<$return_type>";
 
-    my @symbols =
-      map { $terminals{$_} ? "&Terminal_Symbol<yagg_$_>()" : "&yagg_${_}::Symbol()" } @{$production->{'rules'}};
-
-    local $" = ",\n      ";
-    my ($declaration, $children) = @symbols
-      ? (
-      "    const Forest_Symbol *children[] = {\n      @symbols };\n",
-      'vector<const Forest_Symbol*>(children, children + ' . scalar(@symbols) . ')'
-      )
-      : ('', 'vector<const Forest_Symbol*>()');
-
-    $code .= <<"END_CODE";
-
-  {
-$declaration    symbol.Add_Production(
-#ifndef DISABLE_PRODUCTION_LENGTH_OPTIMIZATION
-      $exact, $number,
-#else
-      false, 0,
-#endif // DISABLE_PRODUCTION_LENGTH_OPTIMIZATION
-      $children);
+    $production->{'has class'} =
+      defined $production->{'action code'} || defined $production->{'unaction code'} || $production->{'needs fork'};
   }
-END_CODE
-  }
-
-  $code .= <<"END_CODE";
-
-  symbol.filled = true;
-
-  return symbol;
-}
-END_CODE
-
-  return $code;
-}
-
-#-----------------------------------------------------------------------------------------------------------------------
-
-sub Write_Nonterminal_Header_File
-{
-  my $tempdir = shift @_;
-  my $nonterminal = shift @_;
-  my @productions = @{shift @_};
-  my $nonterminal_type = shift @_;
-  my $return_type = shift @_;
-  my $has_forest = shift @_;
-
-  my %templates = (
-    'noncaching' => "$yagg::Config{'template_path'}/src/model/nonterminal_rules/noncaching_nonterminal.template.h",
-    'caching' => "$yagg::Config{'template_path'}/src/model/nonterminal_rules/caching_nonterminal.template.h",
-  );
-
-  report_and_exit "Unknown nonterminal type \"$nonterminal_type\" for template."
-    unless exists $templates{$nonterminal_type};
-
-  open(my $out_fh, '>', "$tempdir/src/model/nonterminal_rules/$nonterminal.h")
-    or report_and_exit "Can't write $tempdir/src/model/nonterminal_rules/$nonterminal.h: $!\n";
-
-  my $template = Text::Template->new(SOURCE => $templates{$nonterminal_type}, DELIMITERS => ['[[[', ']]]'])
-    or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
-
-  print $out_fh $template->fill_in(
-    HASH => {
-      nonterminal => $nonterminal,
-      productions => \@productions,
-      return_type => $return_type,
-      has_forest => $has_forest,
-    });
-
-  close $out_fh;
 
   return;
 }
 
 #-----------------------------------------------------------------------------------------------------------------------
 
-sub Write_Nonterminal_Implementation_File
 {
-  my $tempdir = shift @_;
-  my $nonterminal = shift @_;
-  my @productions = @{shift @_};
-  my $grammar = shift @_;
-  my $nonterminal_type = shift @_;
-  my $return_type = shift @_;
-  my $forest_code = shift @_;
+  # The templates, compiled once for all nonterminals
+  my %templates;
 
-  my %templates = (
-    'noncaching' => "$yagg::Config{'template_path'}/src/model/nonterminal_rules/noncaching_nonterminal.template.cc",
-    'caching' => "$yagg::Config{'template_path'}/src/model/nonterminal_rules/caching_nonterminal.template.cc",
-  );
+  sub Fill_Nonterminal_Template
+  {
+    my $extension = shift @_;
+    my $nonterminal = shift @_;
+    my $productions = shift @_;
+    my $grammar = shift @_;
+    my $base_class = shift @_;
+    my $return_type = shift @_;
 
-  report_and_exit "Unknown nonterminal type \"$nonterminal_type\" for template."
-    unless exists $templates{$nonterminal_type};
+    my $template_file = "$yagg::Config{'template_path'}/src/model/nonterminal_rules/nonterminal.template.$extension";
 
-  open(my $out_fh, '>', "$tempdir/src/model/nonterminal_rules/$nonterminal.cc")
-    or report_and_exit "Can't write $tempdir/src/model/nonterminal_rules/$nonterminal.cc: $!\n";
+    $templates{$extension} ||= Text::Template->new(SOURCE => $template_file, DELIMITERS => ['[[[', ']]]'])
+      or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
 
-  my $template = Text::Template->new(SOURCE => $templates{$nonterminal_type}, DELIMITERS => ['[[[', ']]]'])
-    or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
+    my $code = $templates{$extension}->fill_in(
+      HASH => {
+        nonterminal => $nonterminal,
+        productions => $productions,
+        grammar => \$grammar,
+        base_class => $base_class,
+        return_type => $return_type,
+        nonpointer_return_type => Get_Nonpointer_Type($return_type),
+      });
 
-  print $out_fh $template->fill_in(
-    HASH => {
-      nonterminal => $nonterminal,
-      productions => \@productions,
-      grammar => \$grammar,
-      return_type => $return_type,
-      nonpointer_return_type => Get_Nonpointer_Type($return_type),
-      forest_code => $forest_code,
-    });
+    report_and_exit "Couldn't fill in template $template_file: $Text::Template::ERROR" unless defined $code;
 
-  close $out_fh;
-
-  return;
+    return $code;
+  }
 }
 
 #-----------------------------------------------------------------------------------------------------------------------
@@ -4330,9 +4274,11 @@ F<src/progs/generate.cc> file for the main program.
 The class for each rule and token is its name with a C<yagg_> prefix, so a
 rule named C<expr> is the class C<yagg_expr> in
 F<src/model/nonterminal_rules/expr.h>. That way no grammar symbol can clash
-with a C++ keyword, a library name or one of yagg's own classes. The
-classes are internal to the generator and may change; to test a rule, run
-C<generate> with the rule's name, as the fault_trees example's tests do.
+with a C++ keyword, a library name or one of yagg's own classes. Their code
+is in files of 50 rules each, such as
+F<src/model/nonterminal_rules/nonterminals_1.cc>. The classes are internal to
+the generator and may change; to test a rule, run C<generate> with the rule's
+name, as the fault_trees example's tests do.
 
 =item B<-X>
 

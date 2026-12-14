@@ -37,6 +37,8 @@ Revision history for yagg
   - Removed yagg::Grammar's ShowRules, Warnings, Summary, RulesTable, Head
     and Tail methods, which Parse::Yapp's grammar class had and yagg never
     used.
+  - yagg's documentation has an ALTERNATIVES section comparing it with
+    other grammar-based test generators.
 
 2.0000 2026-12-12
   - On macOS, clang warned about Homebrew's gmpxx.h while building the

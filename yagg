@@ -4949,6 +4949,45 @@ unavailable.
 
 RSYNC_RSH sets the remote shell used with a remote B<-o> output location.
 
+=head1 ALTERNATIVES
+
+Grammar-based test generators have multiplied since yagg was written, but as of 2026 none does what yagg does: generate
+every string of a grammar up to a length, exactly once, while running the grammar's actions and undoing them as it
+backtracks, so that only the strings that the actions accept come out.
+
+=over 4
+
+=item Grammarinator (L<https://github.com/renatahodovan/grammarinator>)
+
+Generates random tests from ANTLR v4 grammars, limited by derivation depth, in Python or C++. It supports semantic
+predicates and actions, but it samples, so it can't show that every string up to a length was produced.
+
+=item Hypothesis C<from_lark> (L<https://hypothesis.readthedocs.io/>)
+
+Draws random strings from a Lark grammar inside property-based tests, and shrinks failing ones. It has no actions, and
+it can't use a grammar that needs custom lexing.
+
+=item The Fuzzing Book's grammar fuzzers (L<https://www.fuzzingbook.org/html/GrammarCoverageFuzzer.html>)
+
+Python fuzzers that produce random strings from a grammar, steering towards expansions that haven't been covered. They
+aim at coverage of the grammar, not at all of its strings.
+
+=item EnumerateCFG (L<https://github.com/eplusx/EnumerateCFG>)
+
+A Python program that enumerates the strings of a context-free grammar up to a number of words, as yagg does for a
+grammar without actions or precedence.
+
+=item Feat and LeanCheck (L<https://hackage.haskell.org/package/testing-feat>)
+
+Haskell libraries that enumerate every value of a data type up to a size. They work on types, not on grammars, so the
+language has to be written as an algebraic data type first, and there are no actions.
+
+=back
+
+Use one of the random generators above when the language is too large to enumerate at useful lengths. Use yagg when a
+bound on length is meaningful and you want every case up to it, or when the grammar's actions decide which strings are
+valid.
+
 =head1 LICENSE
 
 This code is distributed under the GNU General Public License (GPL) Version 3.

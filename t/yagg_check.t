@@ -48,6 +48,8 @@ system('cp', '-R', 'blib', $copy) == 0 or die "Can't copy blib: $!\n";
 my $copied_check = "$^X -I'$copy/blib/lib' '$copy/blib/script/yagg_check' -j" . Make_Jobs();
 my $copy_dir = Output_Dir('ranges_copy');
 `$copied_check -o $copy_dir t/grammars/ranges.yg t/grammars/ranges.lg 1 2>&1`;
+# make installs blib's files read-only
+chmod 0644, "$copy/blib/lib/yagg/Grammar.pm";
 open my $module_fh, '>>', "$copy/blib/lib/yagg/Grammar.pm" or die "Can't write $copy/blib/lib/yagg/Grammar.pm: $!\n";
 print $module_fh "\n";
 close $module_fh;

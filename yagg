@@ -1930,7 +1930,7 @@ sub Remove_Extra_Files
 
     my $path = $relative eq '' ? $entry : "$relative/$entry";
 
-    if (!exists $copied->{$path})
+    if (!exists $copied->{$path} && !Is_Copied_File_By_Another_Name($out_dir, $path, $copied))
     {
       dprint "Removing $out_dir/$path";
       rmtree("$out_dir/$path");
@@ -1942,6 +1942,32 @@ sub Remove_Extra_Files
   }
 
   return;
+}
+
+#-----------------------------------------------------------------------------------------------------------------------
+
+# Whether $out_dir/$path is one of the copied files under a name that differs only in case. On a case-insensitive file
+# system, such as macOS's, "A.h" from an earlier grammar and "a.h" from this one are the same file, so removing "A.h"
+# would remove the file just copied.
+sub Is_Copied_File_By_Another_Name
+{
+  my $out_dir = shift;
+  my $path = shift;
+  my $copied = shift;
+
+  my @matches = grep { lc $_ eq lc $path } keys %$copied;
+  return 0 unless @matches;
+
+  my ($device, $inode) = stat "$out_dir/$path";
+  return 0 unless defined $inode;
+
+  foreach my $match (@matches)
+  {
+    my ($match_device, $match_inode) = stat "$out_dir/$match";
+    return 1 if defined $match_inode && $match_device == $device && $match_inode == $inode;
+  }
+
+  return 0;
 }
 
 #-----------------------------------------------------------------------------------------------------------------------

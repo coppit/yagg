@@ -2,6 +2,7 @@
 #define yagg_[[[$terminal]]]_h
 
 #include "generator/rule/[[[ $equivalence ? 'equivalence' : 'alternation' ]]]_terminal_rule.h"
+#include "generator/rule/rule_type.h"
 #include <deque>
 #include <string>
 #include "model/utility/terminal_utility.h"
@@ -17,6 +18,9 @@ chomp $OUT;
 class yagg_[[[$terminal]]] : public [[[ $equivalence ? 'Equivalence' : 'Alternation' ]]]_Terminal_Rule
 {
 public:
+  // How the nonterminals that use this terminal make it
+  static const Rule_Type type;
+
 [[[
 $OUT .= "  yagg_${terminal}() : Equivalence_Terminal_Rule(counts) {}\n\n" if $equivalence;
 

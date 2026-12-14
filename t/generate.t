@@ -19,7 +19,7 @@ local $ENV{'YAGG_RSYNC'} = '';
 
 # Generate code for another grammar first, so that the next run has to remove the generated files left over from it
 Run_Yagg("-f -o $output_dir t/grammars/pure.yg")
-  and ok(-e catfile($output_dir, 'src', 'model', 'nonterminal_rules', 'letters.cc'),
+  and ok(-e catfile($output_dir, 'src', 'model', 'nonterminal_rules', 'letters.h'),
          'Generated code for t/grammars/pure.yg');
 
 is(read_text(catfile($TEMPDIR, 'generate.stderr')), '', 'No warnings for t/grammars/pure.yg');

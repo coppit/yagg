@@ -13,6 +13,11 @@ using namespace std;
 
 //----------------------------------------------------------------------------------------------------------------------
 
+const Rule_Type yagg_[[[$terminal]]]::type =
+  {&Create_Rule<yagg_[[[$terminal]]]>, &Terminal_Symbol<yagg_[[[$terminal]]]>};
+
+//----------------------------------------------------------------------------------------------------------------------
+
 // The strings of this terminal's values, shared by its instances. A deque, so that adding one doesn't move the others.
 // A local static, so that it exists before any instance does.
 deque<string>& yagg_[[[$terminal]]]::Tokens()

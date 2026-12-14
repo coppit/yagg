@@ -11,13 +11,13 @@
 #include "generator/utility/utility.h"
 #endif // CACHING_TRACE
 
-map<const char *, map<unsigned int, Allocations_Cache::Entry>> Allocations_Cache::m_entries;
+map<const void *, map<unsigned int, Allocations_Cache::Entry>> Allocations_Cache::m_entries;
 
 //----------------------------------------------------------------------------------------------------------------------
 
 Allocations_Cache::Entry &Allocations_Cache::Get_Entry(const Rule_List &in_rule_list)
 {
-  return m_entries[typeid(in_rule_list).name()][in_rule_list.Get_Allowed_Length()];
+  return m_entries[in_rule_list.Cache_Key()][in_rule_list.Get_Allowed_Length()];
 }
 
 //----------------------------------------------------------------------------------------------------------------------

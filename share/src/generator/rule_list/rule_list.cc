@@ -23,7 +23,18 @@ Rule_List* Rule_List::CURRENTLY_ACTIVE_RULE_LIST;
 
 //----------------------------------------------------------------------------------------------------------------------
 
-Rule_List::Rule_List() : m_action_live(false), m_skip_disabled(false), m_sample(nullptr), m_production_number(0)
+const void *Rule_List::Cache_Key() const
+{
+  if (m_cache_key != nullptr)
+    return m_cache_key;
+
+  return typeid(*this).name();
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+
+Rule_List::Rule_List() : m_action_live(false), m_skip_disabled(false), m_sample(nullptr), m_production_number(0),
+                         m_cache_key(nullptr)
 {
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
   m_cache_entry = nullptr;

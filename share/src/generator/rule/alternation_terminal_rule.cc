@@ -1,4 +1,7 @@
 #include "generator/rule/alternation_terminal_rule.h"
+#include <sstream>
+
+using namespace std;
 
 //----------------------------------------------------------------------------------------------------------------------
 
@@ -17,4 +20,23 @@ const bool Alternation_Terminal_Rule::Check_For_String()
   m_token = token;
 
   return true;
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+
+string Alternation_Terminal_Rule::Decimal_String(const long long in_value, const unsigned int in_decimals)
+{
+  stringstream digits;
+  digits << (in_value < 0 ? -in_value : in_value);
+
+  string text = digits.str();
+
+  if (in_decimals > 0)
+  {
+    if (text.size() <= in_decimals)
+      text.insert(0, in_decimals + 1 - text.size(), '0');
+    text.insert(text.size() - in_decimals, ".");
+  }
+
+  return (in_value < 0 ? "-" : "") + text;
 }

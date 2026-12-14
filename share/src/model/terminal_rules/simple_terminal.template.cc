@@ -1,7 +1,7 @@
 #include "model/terminal_rules/[[[$terminal]]].h"
 [[[
-if ($return_type ne 'string' ||
-    defined $nonpointer_return_type && $nonpointer_return_type ne 'string')
+if ($return_type ne 'string'
+  || defined $nonpointer_return_type && $nonpointer_return_type ne 'string')
 {
   $OUT .= "#include <sstream>";
 }
@@ -11,11 +11,10 @@ if ($return_type ne 'string' ||
 
 using namespace std;
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-// The strings of this terminal's values, shared by its instances. A deque,
-// so that adding one doesn't move the others. A local static, so that it
-// exists before any instance does.
+// The strings of this terminal's values, shared by its instances. A deque, so that adding one doesn't move the others.
+// A local static, so that it exists before any instance does.
 deque<string>& yagg_[[[$terminal]]]::Tokens()
 {
   static deque<string> tokens;
@@ -23,17 +22,18 @@ deque<string>& yagg_[[[$terminal]]]::Tokens()
   return tokens;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 yagg_[[[$terminal]]]::yagg_[[[$terminal]]]()
 {
   return_value = [[[ $strings[0] ]]];
 
 [[[
-if ($return_type ne 'string' ||
-    defined $nonpointer_return_type && $nonpointer_return_type ne 'string')
+if ($return_type ne 'string'
+  || defined $nonpointer_return_type && $nonpointer_return_type ne 'string')
 {
   $OUT .= <<EOF;
+
   if (Tokens().empty())
   {
     stringstream temp_stream;
@@ -47,6 +47,7 @@ EOF
 else
 {
   $OUT .= <<EOF;
+
   if (Tokens().empty())
     Tokens().push_back(return_value);
 
@@ -58,7 +59,7 @@ chomp $OUT;
 ]]]
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 [[[
 if (defined $nonpointer_return_type)
@@ -70,6 +71,7 @@ const $return_type yagg_${terminal}::Get_Value()
 
   return &return_value;
 }
+
 EOF
 }
 else
@@ -81,6 +83,7 @@ const $return_type& yagg_${terminal}::Get_Value()
 
   return return_value;
 }
+
 EOF
 }
 

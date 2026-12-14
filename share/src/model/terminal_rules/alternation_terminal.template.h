@@ -13,8 +13,7 @@ chomp $OUT;
 '';
 ]]]
 
-// Its values are numbered from 0. Set_Value says what each one is; the
-// base class does the rest.
+// Its values are numbered from 0. Set_Value says what each one is; the base class does the rest.
 class yagg_[[[$terminal]]] : public [[[ $equivalence ? 'Equivalence' : 'Alternation' ]]]_Terminal_Rule
 {
 public:

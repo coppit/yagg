@@ -280,6 +280,21 @@ void Produce(const string &in_name, unsigned int in_length, unsigned long in_cou
 
 //----------------------------------------------------------------------------------------------------------------------
 
+// Parse a whole decimal number, with no sign: false for anything else, or one too big for out_value
+bool Parse_Number(const char *in_text, unsigned long long &out_value)
+{
+  if (*in_text < '0' || *in_text > '9')
+    return false;
+
+  char *end;
+  errno = 0;
+  out_value = strtoull(in_text, &end, 10);
+
+  return *end == '\0' && errno == 0;
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+
 int main(int argc, char *argv[])
 {
   // -n <count> prints that many strings chosen uniformly at random, instead of all of them, -R prints all of them in a
@@ -301,11 +316,9 @@ int main(int argc, char *argv[])
       continue;
     }
 
-    istringstream value_string(argv[2]);
-
     if (option == "-S")
     {
-      if (!(value_string >> seed))
+      if (!Parse_Number(argv[2], seed))
       {
         cerr << "The -S option needs a number\n";
         return 1;
@@ -313,17 +326,24 @@ int main(int argc, char *argv[])
 
       seed_given = true;
     }
-    else if (!(value_string >> maximum_strings) || maximum_strings == 0)
+    else
     {
-      cerr << "The -n option needs a positive number of strings\n";
-      return 1;
+      unsigned long long count;
+
+      if (!Parse_Number(argv[2], count) || count == 0 || count > ULONG_MAX)
+      {
+        cerr << "The -n option needs a positive number of strings\n";
+        return 1;
+      }
+
+      maximum_strings = count;
     }
 
     argc -= 2;
     argv += 2;
   }
 
-  if (argc != 2 && argc != 3)
+  if ((argc != 2 && argc != 3) || (shuffle && maximum_strings != 0))
   {
     cerr << "Usage: generate [-n count | -R] [-S seed] [rule name] <length>\n";
     return 1;
@@ -378,23 +398,28 @@ foreach my $rule ($starting_rule, @{$grammar->{'OTHER_STARTS'} || []})
   $OUT .= qq{  start_rules.push_back("$rule");\n};
 }
 ]]]
-  unsigned int allowed_length;
   bool all_starts = false;
+  const char *length_argument;
 
   if (argc == 2)
   {
     chosen_rule = start_rules[0];
     all_starts = start_rules.size() > 1;
-    istringstream number_string(argv[1]);
-    number_string >> allowed_length;
+    length_argument = argv[1];
   }
   else
   {
-    istringstream name_string(argv[1]);
-    name_string >> chosen_rule;
-    istringstream number_string(argv[2]);
-    number_string >> allowed_length;
+    chosen_rule = argv[1];
+    length_argument = argv[2];
   }
+
+  // A length that isn't a number is reported as too small, below
+  unsigned long long length = 0;
+
+  if (!Parse_Number(length_argument, length) || length > UINT_MAX)
+    length = 0;
+
+  unsigned int allowed_length = length;
 
   if (name_to_rule.find(chosen_rule) == name_to_rule.end())
   {

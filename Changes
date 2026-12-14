@@ -9,6 +9,9 @@ Revision history for yagg
     build: yagg escaped the name as in a URL, and then ran make in the
     current directory when it couldn't change to it. A local -o path is
     now used as given, and yagg stops if it can't change to it.
+  - generate read a negative length, count or seed as a huge number, so
+    "generate -5" printed nothing and exited successfully, and it took
+    "7x" as 7. It now rejects them, and rejects -n with -R, as yagg does.
   - yagg -m and -r run "make progs", which builds only the generator,
     instead of "make", which also built the test programs for the
     generator's library: about a third of the files. Run "make" in the

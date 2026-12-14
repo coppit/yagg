@@ -1,6 +1,10 @@
 Revision history for yagg
 
 2.0100 Not Released
+  - The code follows one style: 120 columns, 2-space indents, separator
+    lines between subs and functions, a bare return at the end of subs
+    that return nothing, and no commented-out code. The generated code
+    is the same apart from comments and spacing.
   - yagg -m and -r run "make progs", which builds only the generator,
     instead of "make", which also built the test programs for the
     generator's library: about a third of the files. Run "make" in the

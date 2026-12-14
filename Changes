@@ -1,11 +1,5 @@
 Revision history for yagg
 
-2.0101 Not Released
-  - On a case-insensitive file system, such as macOS's, reusing an output
-    directory (-o) for a grammar whose symbol names differ from the last
-    one's only in case, like "A" and then "a", deleted the new code for
-    that symbol, and the build failed with "a.h: file not found".
-
 2.0100 2026-12-14
   - The code follows one style: 120 columns, 2-space indents, separator
     lines between subs and functions, a bare return at the end of subs
@@ -58,6 +52,10 @@ Revision history for yagg
     made a function that took the compiler minutes. The generated strings
     are the same. PostgreSQL's generated code went from 3,568 files and
     1.05 million lines to 1,844 files and 170,000 lines.
+  - On a case-insensitive file system, such as macOS's, reusing an output
+    directory (-o) for a grammar whose symbol names differ from the last
+    one's only in case, like "A" and then "a", deleted the new code for
+    that symbol, and the build failed with "a.h: file not found".
 
 2.0000 2026-12-12
   - On macOS, clang warned about Homebrew's gmpxx.h while building the

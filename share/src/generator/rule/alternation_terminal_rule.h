@@ -11,7 +11,7 @@ public:
   virtual const bool Check_For_String();
 
 protected:
-  // Make the value at in_index the current one, so that Get_Value returns it, and return its string. Return NULL if
+  // Make the value at in_index the current one, so that Get_Value returns it, and return its string. Return nullptr if
   // there is no value at in_index, and so none after it either. Indexes are asked for in order from 0 after each reset.
   virtual const string* Set_Value(const unsigned int in_index) = 0;
 };

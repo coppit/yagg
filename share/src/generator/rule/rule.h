@@ -18,7 +18,7 @@ class Rule
 public:
   virtual ~Rule();
 
-  virtual void Initialize(const unsigned int in_allowed_length, const Rule* in_previous_rule = NULL);
+  virtual void Initialize(const unsigned int in_allowed_length, const Rule* in_previous_rule = nullptr);
   virtual const unsigned int Get_Allowed_Length() const;
   virtual void Reset_String();
 
@@ -83,7 +83,7 @@ public:
   virtual void Set_Accessed(const bool accessed);
 
   // Force the rule to one derivation when sampling (generate -n): its next Initialize and Reset_String offer only that
-  // one. NULL when not sampling.
+  // one. nullptr when not sampling.
   void Set_Sample(const Sample_Node* in_sample) { m_sample = in_sample; }
   const Sample_Node* Get_Sample() const { return m_sample; }
 
@@ -107,7 +107,7 @@ protected:
   // class implements it
   bool m_is_terminal;
 
-  // The derivation chosen when sampling, or NULL. See Set_Sample.
+  // The derivation chosen when sampling, or nullptr. See Set_Sample.
   const Sample_Node* m_sample;
   // Whether a sampled terminal has given its string since its reset
   bool m_sample_given;

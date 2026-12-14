@@ -24,7 +24,7 @@ Rule::Rule()
   m_needs_reset = true;
   m_accessed = false;
   m_is_terminal = false;
-  m_sample = NULL;
+  m_sample = nullptr;
   m_sample_given = false;
 }
 

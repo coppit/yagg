@@ -162,7 +162,7 @@ yagg_[[[$nonterminal]]]::yagg_[[[$nonterminal]]]() : Nonterminal_Rule()
 [[[
   foreach my $i (1 .. $#productions + 1)
   {
-    $OUT .= "  m_$i = NULL;\n";
+    $OUT .= "  m_$i = nullptr;\n";
   }
 ]]]
   m_sample_first = true;
@@ -181,7 +181,7 @@ yagg_[[[$nonterminal]]]::~yagg_[[[$nonterminal]]]()
   {
     $OUT .= <<EOF;
 
-  if (m_$i != NULL)
+  if (m_$i != nullptr)
     delete m_$i;
 EOF
   }
@@ -210,7 +210,7 @@ void yagg_[[[$nonterminal]]]::Initialize(const unsigned int in_allowed_length, c
   if (in_allowed_length $operator $number)
 #endif // DISABLE_PRODUCTION_LENGTH_OPTIMIZATION
   {
-    if (m_$i == NULL)
+    if (m_$i == nullptr)
       m_$i = new match_$i;
 
     m_rule_lists.push_back(m_$i);
@@ -270,7 +270,7 @@ EOF
   void yagg_[[[$nonterminal]]]::Reset_String()
   {
     // When sampling, the string is the chosen derivation, written out from it
-    if (m_sample != NULL)
+    if (m_sample != nullptr)
     {
       Rule::Reset_String();
       m_sample_first = true;
@@ -302,7 +302,7 @@ EOF
 
   const bool yagg_[[[$nonterminal]]]::Check_For_String()
   {
-    if (m_sample != NULL)
+    if (m_sample != nullptr)
     {
       if (!Rule::Check_For_String())
         return false;
@@ -346,7 +346,7 @@ EOF
 
   void yagg_[[[$nonterminal]]]::Append_Tokens(string & out_string) const
   {
-    if (m_sample != NULL)
+    if (m_sample != nullptr)
     {
       Sampler::Append_Tokens(m_sample, out_string);
       return;

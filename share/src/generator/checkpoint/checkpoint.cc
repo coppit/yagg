@@ -74,7 +74,7 @@ struct Shared_Data
   Production_Stats productions[MAX_PRODUCTIONS];
 };
 
-Shared_Data *shared = NULL;
+Shared_Data *shared = nullptr;
 // Strings counted before the shared memory was set up
 unsigned long strings_before_forking = 0;
 pid_t original_pid = 0;
@@ -85,7 +85,7 @@ volatile sig_atomic_t interrupted = 0;
 double Now()
 {
   struct timeval tv;
-  gettimeofday(&tv, NULL);
+  gettimeofday(&tv, nullptr);
   return tv.tv_sec + tv.tv_usec / 1e6;
 }
 
@@ -106,7 +106,7 @@ bool Larger_Overhead(const Production_Stats *a, const Production_Stats *b)
 
 void Report()
 {
-  if (shared == NULL || suppress_report)
+  if (shared == nullptr || suppress_report)
     return;
 
   // Only the original process reaches the end of the program. Any other process here means that an action was left in
@@ -125,10 +125,10 @@ void Report()
 
   const char *setting = getenv("YAGG_FORK_REPORT");
 
-  if (setting != NULL && strcmp(setting, "0") == 0)
+  if (setting != nullptr && strcmp(setting, "0") == 0)
     return;
 
-  bool always = setting != NULL && strcmp(setting, "1") == 0;
+  bool always = setting != nullptr && strcmp(setting, "1") == 0;
 
   if (!always && (share < CHECKPOINT_REPORT_THRESHOLD || shared->overhead < CHECKPOINT_REPORT_MINIMUM_SECONDS))
     return;
@@ -169,7 +169,7 @@ void Report()
 
 void Initialize()
 {
-  void *memory = mmap(NULL, sizeof(Shared_Data), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
+  void *memory = mmap(nullptr, sizeof(Shared_Data), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
 
   if (memory == MAP_FAILED)
   {
@@ -191,7 +191,7 @@ void Initialize()
   memset(&action, 0, sizeof(action));
   action.sa_handler = Handle_Interrupt;
   sigemptyset(&action.sa_mask);
-  sigaction(SIGINT, &action, NULL);
+  sigaction(SIGINT, &action, nullptr);
 }
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -200,7 +200,7 @@ void Flush_Output()
 {
   cout.flush();
   cerr.flush();
-  fflush(NULL);
+  fflush(nullptr);
 }
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -208,7 +208,7 @@ void Flush_Output()
 // Something went wrong. Report it here unless a child already did, then end this process so that the whole chain ends.
 void Fail(const char *in_message, int in_status = EXIT_ERROR_REPORTED)
 {
-  if (in_message != NULL)
+  if (in_message != nullptr)
     cerr << "yagg generator: " << in_message << endl;
 
   if (getpid() == original_pid)
@@ -228,7 +228,7 @@ void Fail(const char *in_message, int in_status = EXIT_ERROR_REPORTED)
 
 bool Checkpoint::Fork(unsigned int in_production, const char *in_description, Outcome &out_outcome)
 {
-  if (shared == NULL)
+  if (shared == nullptr)
     Initialize();
 
   if (depth >= MAX_CHECKPOINT_DEPTH)
@@ -251,7 +251,7 @@ bool Checkpoint::Fork(unsigned int in_production, const char *in_description, Ou
   if (pid < 0)
   {
     perror("yagg generator: fork failed");
-    Fail(NULL);
+    Fail(nullptr);
   }
 
   if (pid == 0)
@@ -286,7 +286,7 @@ bool Checkpoint::Fork(unsigned int in_production, const char *in_description, Ou
     if (errno != EINTR)
     {
       perror("yagg generator: waitpid failed");
-      Fail(NULL);
+      Fail(nullptr);
     }
 
     if (interrupted && getpid() == original_pid)
@@ -340,7 +340,7 @@ bool Checkpoint::Fork(unsigned int in_production, const char *in_description, Ou
   }
 
   if (code == EXIT_ERROR_REPORTED)
-    Fail(NULL);
+    Fail(nullptr);
 
   if (code == EXIT_FINISHED_EARLY)
   {
@@ -401,7 +401,7 @@ unsigned int Checkpoint::Get_Child_Accessed(bool *out_accessed, unsigned int in_
 
 unsigned long Checkpoint::Count_String()
 {
-  if (shared == NULL)
+  if (shared == nullptr)
     return ++strings_before_forking;
 
   return ++shared->strings;
@@ -411,7 +411,7 @@ unsigned long Checkpoint::Count_String()
 
 unsigned long Checkpoint::Strings_Printed()
 {
-  if (shared == NULL)
+  if (shared == nullptr)
     return strings_before_forking;
 
   return shared->strings;
@@ -421,7 +421,7 @@ unsigned long Checkpoint::Strings_Printed()
 
 void Checkpoint::Finish_Early()
 {
-  if (shared == NULL || getpid() == original_pid)
+  if (shared == nullptr || getpid() == original_pid)
     return;
 
   Flush_Output();

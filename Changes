@@ -17,6 +17,7 @@ Revision history for yagg
   - yagg_check reused a generator and parser built by an older yagg after
     only yagg's modules changed, such as after an upgrade. Its record of
     what a build came from now covers yagg's modules too.
+  - The C++ uses nullptr instead of NULL.
   - yagg -m and -r run "make progs", which builds only the generator,
     instead of "make", which also built the test programs for the
     generator's library: about a third of the files. Run "make" in the
@@ -32,6 +33,12 @@ Revision history for yagg
     search for the grammar where it reached its time limit. CI runs the
     test files in parallel. "make test" took 6 min 15 s on 4 CPUs, now
     2 min 22 s, or 1 min 36 s with HARNESS_OPTIONS=j4.
+  - Removed announce.sample, an old template for release announcements.
+  - Removed yagg::Grammar's ShowRules, Warnings, Summary, RulesTable, Head
+    and Tail methods, which Parse::Yapp's grammar class had and yagg never
+    used.
+  - yagg's documentation has an ALTERNATIVES section comparing it with
+    other grammar-based test generators.
 
 2.0000 2026-12-12
   - On macOS, clang warned about Homebrew's gmpxx.h while building the

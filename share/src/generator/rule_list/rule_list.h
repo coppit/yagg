@@ -32,7 +32,7 @@ public:
 
   virtual ~Rule_List();
 
-  virtual void Initialize(const unsigned int in_allowed_length, const Rule *in_previous_rule = NULL);
+  virtual void Initialize(const unsigned int in_allowed_length, const Rule *in_previous_rule = nullptr);
   virtual void Reset_String();
 
   virtual void Invalidate();
@@ -51,7 +51,7 @@ public:
   virtual void Set_Allocations(const vector<unsigned int> &in_allocations);
 
   // Force the rule list to the derivation chosen when sampling: its production must be this rule list's, and its rules
-  // get its lengths and their own derivations. NULL when not sampling.
+  // get its lengths and their own derivations. nullptr when not sampling.
   void Set_Sample(const Sample_Node *in_sample) { m_sample = in_sample; }
   // Which production of its nonterminal it is, counting from 0, as in the nonterminal's Forest_Symbol
   const unsigned int Production_Number() const { return m_production_number; }

@@ -86,7 +86,7 @@ public:
   identifier_list();
   virtual ~identifier_list();
 
-  virtual void Initialize(const unsigned int in_allowed_length, const Rule *in_previous_rule = NULL);
+  virtual void Initialize(const unsigned int in_allowed_length, const Rule *in_previous_rule = nullptr);
 
 protected:
   match_1 *m_1;
@@ -119,18 +119,18 @@ class identifier_list::match_2 : public Rule_List
 
 identifier_list::identifier_list() : Nonterminal_Rule()
 {
-  m_1 = NULL;
-  m_2 = NULL;
+  m_1 = nullptr;
+  m_2 = nullptr;
 }
 
 //----------------------------------------------------------------------------------------------------------------------
 
 identifier_list::~identifier_list()
 {
-  if (m_1 != NULL)
+  if (m_1 != nullptr)
     delete m_1;
 
-  if (m_2 != NULL)
+  if (m_2 != nullptr)
     delete m_2;
 }
 
@@ -144,7 +144,7 @@ void identifier_list::Initialize(const unsigned int in_allowed_length, const Rul
   if (in_allowed_length == 1)
 #endif // DISABLE_PRODUCTION_LENGTH_OPTIMIZATION
   {
-    if (m_1 == NULL)
+    if (m_1 == nullptr)
       m_1 = new match_1;
 
     m_rule_lists.push_back(m_1);
@@ -154,7 +154,7 @@ void identifier_list::Initialize(const unsigned int in_allowed_length, const Rul
   if (in_allowed_length >= 1)
 #endif // DISABLE_PRODUCTION_LENGTH_OPTIMIZATION
   {
-    if (m_2 == NULL)
+    if (m_2 == nullptr)
       m_2 = new match_2;
 
     m_rule_lists.push_back(m_2);

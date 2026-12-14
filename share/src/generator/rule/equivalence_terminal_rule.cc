@@ -12,7 +12,7 @@ Equivalence_Terminal_Rule::Equivalence_Terminal_Rule(map<unsigned int, unsigned 
 unsigned int Equivalence_Terminal_Rule::Values_Up_To(const unsigned int in_maximum)
 {
   unsigned int values = 0;
-  while (values < in_maximum && Set_Value(values) != NULL)
+  while (values < in_maximum && Set_Value(values) != nullptr)
     values++;
 
   return values;
@@ -70,7 +70,7 @@ const bool Equivalence_Terminal_Rule::Check_For_String()
 
   const string *token = Set_Value(m_string_count - 1);
 
-  if (token == NULL)
+  if (token == nullptr)
     return false;
 
   m_counts[m_string_count]++;

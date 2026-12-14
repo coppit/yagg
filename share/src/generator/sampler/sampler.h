@@ -92,7 +92,7 @@ struct Sample_Node
   // A terminal's token, as an index into the strings it gives at its length
   unsigned int token;
 
-  Sample_Node() : symbol(NULL), length(0), production(0), token(0) {}
+  Sample_Node() : symbol(nullptr), length(0), production(0), token(0) {}
   ~Sample_Node();
 
 private:
@@ -107,7 +107,7 @@ public:
   // A derivation's tokens, as Forest_Cursor writes them
   static void Append_Tokens(const Sample_Node *in_node, string &out_string);
 
-  // Why the grammar can't be sampled, or NULL. Written by yagg in model/utility/grammar_properties.cc.
+  // Why the grammar can't be sampled, or nullptr. Written by yagg in model/utility/grammar_properties.cc.
   static const char *const s_unsupported;
 };
 

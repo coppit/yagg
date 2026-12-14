@@ -13,7 +13,7 @@ use yagg::TerminalParser;
 use yagg::Config;
 use Text::Template;
 use IPC::Open3;
-use FileHandle;
+use Symbol ();
 use URI;
 use URI::Escape ();
 use Cwd;
@@ -23,6 +23,7 @@ use File::Path;
 use File::Basename;
 use File::Copy ();
 use File::Find ();
+use File::Spec;
 
 our $VERSION = '2.0000';
 
@@ -2393,7 +2394,7 @@ sub Generate_Action_Code
 
   unless ($opts{'X'})
   {
-    $grammar_filename = getcwd . "/$grammar_filename" unless $grammar_filename =~ m!^/!;
+    $grammar_filename = File::Spec->rel2abs($grammar_filename);
 
     $code = <<"EOF";
 #line $line_number "$grammar_filename"
@@ -2504,9 +2505,9 @@ sub Escape_Macros
     report_and_exit "Could not execute $yagg::Config{'programs'}{'cpp'}\n";
   };
 
-  my $input = FileHandle->new;
-  my $output = FileHandle->new;
-  my $error = FileHandle->new;
+  # open3 sends standard error to standard output unless its handle is already a glob
+  my ($input, $output);
+  my $error = Symbol::gensym;
 
   my $pid = eval { open3($input, $output, $error, "$yagg::Config{'programs'}{'cpp'} -P -C -CC -w -undef$flags") };
 
@@ -2877,7 +2878,7 @@ sub Generate_Grammar_Properties
   }
 
   # Why generate -n can't sample the grammar, if it can't
-  my $unsupported = 'NULL';
+  my $unsupported = 'nullptr';
   if (@cycle)
   {
     $unsupported = '"the grammar is infinitely ambiguous"';
@@ -3294,7 +3295,7 @@ static inline void Add_Range(const string &in_pattern, const int in_code)
   for (unsigned int i = 0; i < 100000; i++)
   {
     const string *value = values.Value(i);
-    if (value == NULL)
+    if (value == nullptr)
       return;
     Add_Literal(*value, in_code);
   }
@@ -3671,7 +3672,7 @@ sub Generate_Utility_Files
 
     unless ($opts{'X'})
     {
-      $filename = getcwd . "/$filename" unless $filename =~ m!^/!;
+      $filename = File::Spec->rel2abs($filename);
 
       $code = <<"EOF";
 #line $line_number "$filename"
@@ -3692,7 +3693,7 @@ EOF
 
       unless ($opts{'X'})
       {
-        $filename = getcwd . "/$filename" unless $filename =~ m!^/!;
+        $filename = File::Spec->rel2abs($filename);
         $tail_line_number = $grammar->{'TAIL'}[1];
 
         $tail = <<"EOF";
@@ -3714,7 +3715,7 @@ EOF
 
       unless ($opts{'X'})
       {
-        $filename = getcwd . "/$filename" unless $filename =~ m!^/!;
+        $filename = File::Spec->rel2abs($filename);
         $tail_line_number = $terminal_data->{'TAIL'}[1];
 
         $tail = <<"EOF";
@@ -4947,6 +4948,45 @@ YAGG_CPP, YAGG_FIND or YAGG_RSYNC. An empty value marks the program as
 unavailable.
 
 RSYNC_RSH sets the remote shell used with a remote B<-o> output location.
+
+=head1 ALTERNATIVES
+
+Grammar-based test generators have multiplied since yagg was written, but as of 2026 none does what yagg does: generate
+every string of a grammar up to a length, exactly once, while running the grammar's actions and undoing them as it
+backtracks, so that only the strings that the actions accept come out.
+
+=over 4
+
+=item Grammarinator (L<https://github.com/renatahodovan/grammarinator>)
+
+Generates random tests from ANTLR v4 grammars, limited by derivation depth, in Python or C++. It supports semantic
+predicates and actions, but it samples, so it can't show that every string up to a length was produced.
+
+=item Hypothesis C<from_lark> (L<https://hypothesis.readthedocs.io/>)
+
+Draws random strings from a Lark grammar inside property-based tests, and shrinks failing ones. It has no actions, and
+it can't use a grammar that needs custom lexing.
+
+=item The Fuzzing Book's grammar fuzzers (L<https://www.fuzzingbook.org/html/GrammarCoverageFuzzer.html>)
+
+Python fuzzers that produce random strings from a grammar, steering towards expansions that haven't been covered. They
+aim at coverage of the grammar, not at all of its strings.
+
+=item EnumerateCFG (L<https://github.com/eplusx/EnumerateCFG>)
+
+A Python program that enumerates the strings of a context-free grammar up to a number of words, as yagg does for a
+grammar without actions or precedence.
+
+=item Feat and LeanCheck (L<https://hackage.haskell.org/package/testing-feat>)
+
+Haskell libraries that enumerate every value of a data type up to a size. They work on types, not on grammars, so the
+language has to be written as an algebraic data type first, and there are no actions.
+
+=back
+
+Use one of the random generators above when the language is too large to enumerate at useful lengths. Use yagg when a
+bound on length is meaningful and you want every case up to it, or when the grammar's actions decide which strings are
+valid.
 
 =head1 LICENSE
 

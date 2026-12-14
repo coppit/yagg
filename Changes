@@ -34,6 +34,9 @@ Revision history for yagg
     test files in parallel. "make test" took 6 min 15 s on 4 CPUs, now
     2 min 22 s, or 1 min 36 s with HARNESS_OPTIONS=j4.
   - Removed announce.sample, an old template for release announcements.
+  - Removed yagg::Grammar's ShowRules, Warnings, Summary, RulesTable, Head
+    and Tail methods, which Parse::Yapp's grammar class had and yagg never
+    used.
 
 2.0000 2026-12-12
   - On macOS, clang warned about Homebrew's gmpxx.h while building the

@@ -1930,7 +1930,15 @@ sub Remove_Extra_Files
 
     my $path = $relative eq '' ? $entry : "$relative/$entry";
 
-    if (!exists $copied->{$path} && !Is_Copied_File_By_Another_Name($out_dir, $path, $copied))
+    my $copied_name = Copied_Name_Of_Same_File($out_dir, $path, $copied);
+
+    if (defined $copied_name)
+    {
+      # Give the file the copied name's case, so that compilers don't warn that an #include's case differs from it
+      rename "$out_dir/$path", "$out_dir/$copied_name"
+        or report_and_exit "Couldn't rename $out_dir/$path to $out_dir/$copied_name: $!\n";
+    }
+    elsif (!exists $copied->{$path})
     {
       dprint "Removing $out_dir/$path";
       rmtree("$out_dir/$path");
@@ -1946,28 +1954,27 @@ sub Remove_Extra_Files
 
 #-----------------------------------------------------------------------------------------------------------------------
 
-# Whether $out_dir/$path is one of the copied files under a name that differs only in case. On a case-insensitive file
+# The copied file that $out_dir/$path is, under a name that differs only in case, or undef. On a case-insensitive file
 # system, such as macOS's, "A.h" from an earlier grammar and "a.h" from this one are the same file, so removing "A.h"
 # would remove the file just copied.
-sub Is_Copied_File_By_Another_Name
+sub Copied_Name_Of_Same_File
 {
   my $out_dir = shift;
   my $path = shift;
   my $copied = shift;
 
-  my @matches = grep { lc $_ eq lc $path } keys %$copied;
-  return 0 unless @matches;
+  return undef if exists $copied->{$path};    ## no critic (ProhibitExplicitReturnUndef)
 
   my ($device, $inode) = stat "$out_dir/$path";
-  return 0 unless defined $inode;
+  return undef unless defined $inode;    ## no critic (ProhibitExplicitReturnUndef)
 
-  foreach my $match (@matches)
+  foreach my $match (grep { lc $_ eq lc $path } keys %$copied)
   {
     my ($match_device, $match_inode) = stat "$out_dir/$match";
-    return 1 if defined $match_inode && $match_device == $device && $match_inode == $inode;
+    return $match if defined $match_inode && $match_device == $device && $match_inode == $inode;
   }
 
-  return 0;
+  return undef;    ## no critic (ProhibitExplicitReturnUndef)
 }
 
 #-----------------------------------------------------------------------------------------------------------------------

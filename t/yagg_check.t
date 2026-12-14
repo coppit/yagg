@@ -7,12 +7,13 @@ use lib 't';
 use Test::Utils;
 use Test::More;
 use File::Spec::Functions qw( :ALL );
+use File::Temp ();
 use yagg::Config;
 
 my @missing = yagg::Config::Missing_Programs(@yagg::Config::BUILD_PROGRAMS, 'bison');
 plan skip_all => "Missing programs: @missing" if @missing;
 
-plan tests => 9;
+plan tests => 10;
 
 # yagg needs rsync only for a remote output directory
 local $ENV{'YAGG_RSYNC'} = '';
@@ -40,6 +41,18 @@ like($output, qr/^Length 1: 125 strings, 0 rejected, 0 duplicates/m, 'Every valu
 # A second run with nothing changed doesn't build again
 ($status, $output) = Run_Check("-o $ranges_dir t/grammars/ranges.yg t/grammars/ranges.lg 1");
 like($output, qr/^Generator and parser are up to date/m, 'A second run skips the build');
+
+# A change to one of yagg's modules builds again. A copy of blib keeps the change away from the other tests.
+my $copy = File::Temp::tempdir(CLEANUP => 1);
+system('cp', '-R', 'blib', $copy) == 0 or die "Can't copy blib: $!\n";
+my $copied_check = "$^X -I'$copy/blib/lib' '$copy/blib/script/yagg_check' -j" . Make_Jobs();
+my $copy_dir = Output_Dir('ranges_copy');
+`$copied_check -o $copy_dir t/grammars/ranges.yg t/grammars/ranges.lg 1 2>&1`;
+open my $module_fh, '>>', "$copy/blib/lib/yagg/Grammar.pm" or die "Can't write $copy/blib/lib/yagg/Grammar.pm: $!\n";
+print $module_fh "\n";
+close $module_fh;
+$output = `$copied_check -o $copy_dir t/grammars/ranges.yg t/grammars/ranges.lg 1 2>&1`;
+like($output, qr/^Building: /m, "A change to yagg's modules builds again");
 
 # The checker rejects a string that isn't in the language
 my $check = catfile($ranges_dir, 'progs', 'check');

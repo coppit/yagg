@@ -35,7 +35,7 @@ my @tests = (
 my $cases = 0;
 $cases += @{$_->[1]} foreach @tests;
 
-plan tests => 3 * $cases + 16;
+plan tests => 3 * $cases + 17;
 
 diag "Generating, compiling, and running test generators. Please be patient...";
 
@@ -75,7 +75,7 @@ foreach my $test (@tests)
 # The last generator built is caching.yg's
 SKIP:
 {
-  skip("Couldn't build the generator", 4) unless -x $generate;
+  skip("Couldn't build the generator", 5) unless -x $generate;
 
   my @first = Strings(Run("$generate -n 5 -S 42 7"));
   my @again = Strings(Run("$generate -n 5 -S 42 7"));
@@ -87,6 +87,10 @@ SKIP:
 
   my %seen = map { $_ => 1 } @first;
   is(scalar(keys %seen), 5, "No string is printed twice");
+
+  # A negative number must not wrap around to a huge one, which made "generate -5" print nothing and succeed
+  my @rejected = grep { system("$generate $_ >/dev/null 2>&1") == 0 } ('-5', '7x', '-n -2 7', '-n 5 -R 7', '-S x 7');
+  is("@rejected", '', 'Bad lengths, counts and seeds, and -n with -R, are rejected');
 }
 
 # A length with more than 2^128 derivations needs GMP's counts. Without GMP, -n says so and exits with an error.

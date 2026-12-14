@@ -420,7 +420,7 @@ sub Build_Nonterminal_Grammar
 
   {
     local $/ = undef;
-    open my $grammar_fh, '<', $filename or report_and_exit $!;
+    open my $grammar_fh, '<', $filename or report_and_exit "Can't read $filename: $!\n";
     $grammar_text = <$grammar_fh>;
     close $grammar_fh;
   }
@@ -1451,7 +1451,7 @@ sub Build_Terminal_Grammar
 
     {
       local $/ = undef;
-      open my $grammar_fh, '<', $terminal_filename or report_and_exit $!;
+      open my $grammar_fh, '<', $terminal_filename or report_and_exit "Can't read $terminal_filename: $!\n";
       $file_text = <$grammar_fh>;
       close $grammar_fh;
     }
@@ -2203,7 +2203,8 @@ sub Write_Terminal_File
   my $template_file = shift @_;
   my $parameters = shift @_;
 
-  open(my $out_fh, '>', "$tempdir/src/model/terminal_rules/$terminal.$extension") or report_and_exit $!;
+  open(my $out_fh, '>', "$tempdir/src/model/terminal_rules/$terminal.$extension")
+    or report_and_exit "Can't write $tempdir/src/model/terminal_rules/$terminal.$extension: $!\n";
 
   my $template = Text::Template->new(SOURCE => $template_file, DELIMITERS => ['[[[', ']]]'])
     or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
@@ -2773,7 +2774,8 @@ sub Write_Nonterminal_Header_File
   report_and_exit "Unknown nonterminal type \"$nonterminal_type\" for template."
     unless exists $templates{$nonterminal_type};
 
-  open(my $out_fh, '>', "$tempdir/src/model/nonterminal_rules/$nonterminal.h") or report_and_exit $!;
+  open(my $out_fh, '>', "$tempdir/src/model/nonterminal_rules/$nonterminal.h")
+    or report_and_exit "Can't write $tempdir/src/model/nonterminal_rules/$nonterminal.h: $!\n";
 
   my $template = Text::Template->new(SOURCE => $templates{$nonterminal_type}, DELIMITERS => ['[[[', ']]]'])
     or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
@@ -2811,7 +2813,8 @@ sub Write_Nonterminal_Implementation_File
   report_and_exit "Unknown nonterminal type \"$nonterminal_type\" for template."
     unless exists $templates{$nonterminal_type};
 
-  open(my $out_fh, '>', "$tempdir/src/model/nonterminal_rules/$nonterminal.cc") or report_and_exit $!;
+  open(my $out_fh, '>', "$tempdir/src/model/nonterminal_rules/$nonterminal.cc")
+    or report_and_exit "Can't write $tempdir/src/model/nonterminal_rules/$nonterminal.cc: $!\n";
 
   my $template = Text::Template->new(SOURCE => $templates{$nonterminal_type}, DELIMITERS => ['[[[', ']]]'])
     or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
@@ -3935,7 +3938,8 @@ sub Write_Utility_Files
     unless exists $header_templates{$file_type} && exists $implementation_templates{$file_type};
 
   {
-    open(my $out_fh, '>', "$tempdir/src/model/utility/${file_type}_utility.h") or report_and_exit $!;
+    open(my $out_fh, '>', "$tempdir/src/model/utility/${file_type}_utility.h")
+      or report_and_exit "Can't write $tempdir/src/model/utility/${file_type}_utility.h: $!\n";
 
     my $template = Text::Template->new(SOURCE => $header_templates{$file_type}, DELIMITERS => ['[[[', ']]]'])
       or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
@@ -3946,7 +3950,8 @@ sub Write_Utility_Files
   }
 
   {
-    open(my $out_fh, '>', "$tempdir/src/model/utility/${file_type}_utility.cc") or report_and_exit $!;
+    open(my $out_fh, '>', "$tempdir/src/model/utility/${file_type}_utility.cc")
+      or report_and_exit "Can't write $tempdir/src/model/utility/${file_type}_utility.cc: $!\n";
 
     my $template = Text::Template->new(SOURCE => $implementation_templates{$file_type}, DELIMITERS => ['[[[', ']]]'])
       or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
@@ -3991,7 +3996,8 @@ sub Generate_Main_Program
     $minimum_lengths{$rule} = $minimum_length;
   }
 
-  open(my $out_fh, '>', "$tempdir/src/progs/generate.cc") or report_and_exit $!;
+  open(my $out_fh, '>', "$tempdir/src/progs/generate.cc")
+    or report_and_exit "Can't write $tempdir/src/progs/generate.cc: $!\n";
 
   my $template = Text::Template->new(
     SOURCE => "$yagg::Config{'template_path'}/src/progs/generate.template.cc",

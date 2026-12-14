@@ -12,6 +12,8 @@ Revision history for yagg
   - generate read a negative length, count or seed as a huge number, so
     "generate -5" printed nothing and exited successfully, and it took
     "7x" as 7. It now rejects them, and rejects -n with -R, as yagg does.
+  - yagg said only "No such file or directory" for a missing .yg or .lg
+    file. Its messages now name the file.
   - yagg -m and -r run "make progs", which builds only the generator,
     instead of "make", which also built the test programs for the
     generator's library: about a third of the files. Run "make" in the

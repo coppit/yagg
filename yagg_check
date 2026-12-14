@@ -74,8 +74,8 @@ sub Yagg_Command
 
 #-----------------------------------------------------------------------------------------------------------------------
 
-# A digest of everything that the generator and the parser are built from: the input files, yagg itself and the files it
-# copies into its output
+# A digest of everything that the generator and the parser are built from: the input files, yagg itself, its modules and
+# the files it copies into its output
 sub Build_Digest
 {
   my ($files, @yagg) = @_;
@@ -83,7 +83,10 @@ sub Build_Digest
   my $md5 = Digest::MD5->new;
   $md5->add(join "\0", @yagg);
 
-  my @queue = (@$files, $yagg[-1], $yagg::Config{'template_path'});
+  # yagg's modules are where this script found yagg::Config
+  my $modules = File::Basename::dirname($INC{'yagg/Config.pm'});
+
+  my @queue = (@$files, $yagg[-1], $modules, $yagg::Config{'template_path'});
   while (@queue)
   {
     my $file = shift @queue;

@@ -357,39 +357,39 @@ int main(int argc, char *argv[])
     seed = ((unsigned long long)device() << 32) ^ device() ^ (unsigned long long)time(nullptr);
   }
 
+  // Each rule's name, how to make it and find its forest symbol, and its shortest length. A table and a loop, rather
+  // than a statement for each rule: the compiler took minutes to optimize one function with thousands of statements.
+  struct Rule_Entry
+  {
+    const char *name;
+    const Rule_Type *type;
+    unsigned int minimum_length;
+  };
+
+  static const Rule_Entry rule_entries[] = {
 [[[
 foreach my $rule (@{$grammar->{'NONTERMINALS'}})
 {
-  $OUT .= qq{  name_to_rule["$rule"] = new yagg_${rule}();\n};
+  $OUT .= qq{    {"$rule", &yagg_${rule}::type, $minimum_lengths{$rule}},\n};
 }
 
 foreach my $rule (@{$grammar->{'TERMINALS'}})
 {
-  $OUT .= qq{  name_to_rule["$rule"] = new yagg_${rule}();\n};
+  $OUT .= qq{    {"$rule", &yagg_${rule}::type, 1},\n};
 }
+]]]  };
 
-foreach my $rule (@{$grammar->{'NONTERMINALS'}})
-{
-  $OUT .= qq{  name_to_symbol["$rule"] = &yagg_${rule}::Symbol();\n};
-}
-
-foreach my $rule (@{$grammar->{'TERMINALS'}})
-{
-  $OUT .= qq{  name_to_symbol["$rule"] = &Terminal_Symbol<yagg_${rule}>();\n};
-}
-]]]
   map<string, unsigned int> name_to_minimum_length;
-[[[
-foreach my $rule (@{$grammar->{'NONTERMINALS'}})
-{
-  $OUT .= qq{  name_to_minimum_length["$rule"] = $minimum_lengths{$rule};\n};
-}
 
-foreach my $rule (@{$grammar->{'TERMINALS'}})
-{
-  $OUT .= qq{  name_to_minimum_length["$rule"] = 1;\n};
-}
-]]]
+  for (const Rule_Entry &entry : rule_entries)
+    name_to_rule[entry.name] = entry.type->create();
+
+  for (const Rule_Entry &entry : rule_entries)
+  {
+    name_to_symbol[entry.name] = &entry.type->symbol();
+    name_to_minimum_length[entry.name] = entry.minimum_length;
+  }
+
   // The %start symbols. With no rule name, generate prints the strings of each in turn.
   vector<string> start_rules;
 [[[

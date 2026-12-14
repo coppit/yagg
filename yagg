@@ -15,6 +15,7 @@ use Text::Template;
 use IPC::Open3;
 use FileHandle;
 use URI;
+use URI::Escape ();
 use Cwd;
 use Getopt::Std;
 use File::Temp;
@@ -388,13 +389,17 @@ sub Parse_Output_Flag
   }
   else
   {
-    $unparsed_path_with_protocol = "file:$unparsed_path_with_protocol";
+    # A local path is used as it is: as a URI, its spaces and % characters would be escaped
+    $parsed{'scheme'} = 'file';
+    $parsed{'path'} = $unparsed_path;
+
+    return \%parsed;
   }
 
   my $uri = URI->new($unparsed_path_with_protocol);
 
   $parsed{'scheme'} = $uri->scheme;
-  $parsed{'path'} = $uri->path;
+  $parsed{'path'} = URI::Escape::uri_unescape($uri->path);
   $parsed{'user'} = $uri->user if $uri->can('user');
   $parsed{'host'} = $uri->host if $uri->can('host') && defined $uri->host && $uri->host ne '';
   $parsed{'port'} = $uri->port if $uri->can('port');
@@ -4026,7 +4031,7 @@ sub Build_Code
   else
   {
     my $cwd = getcwd;
-    chdir $opts{'o'}{'path'};
+    chdir $opts{'o'}{'path'} or report_and_exit "Can't change to directory $opts{'o'}{'path'}: $!\n";
 
     # When yagg runs under another make, such as a Perl module's "make disttest", that make passes its variables (LD=cc,
     # for example) to child makes through the environment. Keep them out of this build.
@@ -4077,10 +4082,23 @@ sub Run_Generator
   }
   else
   {
-    system("$opts{'o'}{'path'}/progs/generate $arguments") == 0 or report_and_exit "Generation failed\n";
+    system(Shell_Quote("$opts{'o'}{'path'}/progs/generate") . " $arguments") == 0
+      or report_and_exit "Generation failed\n";
   }
 
   return;
+}
+
+#-----------------------------------------------------------------------------------------------------------------------
+
+# Quote a word for the shell
+sub Shell_Quote
+{
+  my $word = shift;
+
+  $word =~ s/'/'\\''/g;
+
+  return "'$word'";
 }
 
 #-----------------------------------------------------------------------------------------------------------------------

@@ -5,6 +5,10 @@ Revision history for yagg
     lines between subs and functions, a bare return at the end of subs
     that return nothing, and no commented-out code. The generated code
     is the same apart from comments and spacing.
+  - An output directory (-o) with a space or a % in its name failed to
+    build: yagg escaped the name as in a URL, and then ran make in the
+    current directory when it couldn't change to it. A local -o path is
+    now used as given, and yagg stops if it can't change to it.
   - yagg -m and -r run "make progs", which builds only the generator,
     instead of "make", which also built the test programs for the
     generator's library: about a third of the files. Run "make" in the

@@ -320,10 +320,11 @@ sub _Next_Token
     return ('EPILOGUE', [substr($$input, $pos), $old_lineno]);
   };
 
-  #Skip blanks
+  # Skip blanks. In a list, a "#" before the next | ) or ] is a generator, as in ( 0 | # ), not a comment.
+  my $comment = $lexlevel eq 'rules' && $in_list ? qr/\#(?![ \t]*[|)\]])[^\n]*\n/ : qr/\#[^\n]*\n/;
   $$input =~ m{\G((?:
                             \s+           # any white space char
-                        |   \#[^\n]*\n    # Perl like comments
+                        |   $comment      # Perl like comments
                         |   /\*.*?\*/     # C like comments
                         |   //[^\n]*\n    # C++ like comments
                         )+)}xsgc

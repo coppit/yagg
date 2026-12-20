@@ -24,7 +24,7 @@ public:
 %token ONE [one]
 %token TWO ( two )
 %token NUM ( "n#" )
-%token DIGIT ( 0 | "#" )
+%token DIGIT ( 0 | # )
 %token NAME2 [ x | "x#" ]
 
 %%

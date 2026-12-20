@@ -25,7 +25,7 @@
 
 %union { double value; }
 
-%token <value> NUMBER ( 0 | "#" )
+%token <value> NUMBER ( 0 | # )
 %type <value> expression
 
 // Lowest precedence first

@@ -12,6 +12,10 @@ Revision history for yagg
     literals: ( 0 | "#" ) is 0, then 1 to n, and [ x | y | z | "x#" ] is x,
     y, z, x1, x2 and so on, up to renaming. Only the last value can be a
     generator: a "#" in an earlier one is just a "#".
+  - A "#" alone just before |, ) or ], as in ( 0 | # ), is a generator
+    without quotes, in .lg files and in %token declarations. Elsewhere a
+    "#" still starts a comment.
+  - The SYNOPSIS in yagg's documentation shows a short arithmetic grammar.
   - New example, examples/arithmetic: arithmetic expressions over the
     numbers 0 to (length + 1) / 2 whose operators have the usual
     precedence and associativity, with actions that compute each value and

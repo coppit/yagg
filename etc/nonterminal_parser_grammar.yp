@@ -711,10 +711,11 @@ sub _Lexer
     return ('EPILOGUE', [substr($$input, $pos), $lineno[0]]);
   };
 
-  #Skip blanks
+  # Skip blanks. A "#" before the next | ) or ] is a generator in a token's values, as in %token NUM ( 0 | # ), not a
+  # comment.
   $$input =~ m{\G((?:
                             \s+           # any white space char
-                        |   \#[^\n]*\n    # Perl like comments
+                        |   \#(?![ \t]*[|)\]])[^\n]*\n    # Perl like comments
                         |   /\*.*?\*/     # C like comments
                         |   //[^\n]*\n    # C++ like comments
                         )+)}xsgc
@@ -730,6 +731,9 @@ sub _Lexer
   };
 
   $lineno[0] = $lineno[1];
+
+  $$input =~ /\G\#(?=[ \t]*[|)\]])/gc
+    and return ('STRING', ['"#"', $lineno[0]]);
 
   # Tags. Any characters but <>, with nested pairs for C++ templates such as <std::vector<std::pair<int,int>>>
   $$input =~ /\G<\*>/gc

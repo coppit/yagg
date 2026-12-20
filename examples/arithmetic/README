@@ -5,13 +5,14 @@ each expression is generated once, in the shape that bison's parser would give
 it: "2 - 1 - 1" is (2 - 1) - 1, and "1 + 2 * 2" is 1 + (2 * 2).
 
 The actions compute each expression's value and reject division by zero, so
-"1 / 2 - 2" is generated but "1 / ( 2 - 2 )" is not.
+"1 / 0" isn't generated, and "1 / 1 - 1" is generated but "1 / ( 1 - 1 )" is
+not.
 
-The numbers are 1, 2, 3 and so on up to the most numbers a string of the
-length can hold, which the generator works out from the grammar: 2 at length 3,
-so "generate 3" prints "2 + 1", and 5 at length 9, so "generate 9" prints
-"1 + 2 + 3 + 4 + 5". They are given in the %token declaration, so there is no
-terminal (.lg) file.
+The numbers are 0, then 1, 2, 3 and so on up to the most numbers a string of
+the length can hold, which the generator works out from the grammar: 2 at
+length 3, so "generate 3" prints "2 + 1", and 5 at length 9, so "generate 9"
+prints "1 + 2 + 3 + 4 + 5". They are given in the %token declaration, so there
+is no terminal (.lg) file.
 
 Run it with:
 

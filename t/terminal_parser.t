@@ -17,8 +17,12 @@ my @tests = (
   ['numbers stay numbers', '( 3 | -0.5 | 1e3 | 0x1F )', 'alternation', ['3', '-0.5', '1e3', '0x1F']],
   ['characters stay characters', q{( 'x' | y )}, 'alternation', [q{'x'}, '"y"']],
   ['class and return as words', '[ class | return ]', 'equivalence alternation', ['"class"', '"return"']],
-  ['a # in a list is just a #', '( a#b | "c#" )', 'alternation', ['"a#b"', '"c#"']],
+  ['a # before the last value is just a #', '( a#b | "c" )', 'alternation', ['"a#b"', '"c"']],
   ['a # in an equivalence class is just a #', '[ v_# | w ]', 'equivalence alternation', ['"v_#"', '"w"']],
+  ['literals before a generator', '( 0 | "#" )', 'alternation generator', ['0', '"#"']],
+  ['literals before an equivalence generator', '[ x | y | x# ]', 'equivalence generator', ['"x"', '"y"', '"x#"']],
+  ['a bare # generator', '( 0 | # )', 'alternation generator', ['0', '"#"']],
+  ['a bare # equivalence generator', '[ x | #]', 'equivalence generator', ['"x"', '"#"']],
   ['a bare generator', '[ id_# ]', 'equivalence generator', '"id_#"'],
   ['a quoted generator', '[ "id_#" ]', 'equivalence generator', '"id_#"'],
   ['a bare alternation generator', '( id_# )', 'alternation generator', '"id_#"'],
@@ -49,7 +53,7 @@ foreach my $test (@tests)
 # Several rules, so that each pattern starts after the last rule's end
 {
   my $parsed = yagg::TerminalParser->new->Parse(
-    "%%\na return A;\n( b | c ) { return BC; }\n<<EOF>> return END;\n// a comment\n-> return ARROW;\n");
+    "%%\na return A;\n( b | c ) { return BC; } # a comment\n<<EOF>> return END;\n// a comment\n-> return ARROW;\n");
 
   is_deeply(
     {map { $_ => $parsed->{TERMINALS}{$_}{data} } keys %{$parsed->{TERMINALS}}},

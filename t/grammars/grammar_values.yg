@@ -24,6 +24,8 @@ public:
 %token ONE [one]
 %token TWO ( two )
 %token NUM ( "n#" )
+%token DIGIT ( 0 | "#" )
+%token NAME2 [ x | "x#" ]
 
 %%
-s : VAR OP VAR | ID ID ONE | LETTER NAME NAME | TWO | NUM TWO NUM ;
+s : VAR OP VAR | ID ID ONE | LETTER NAME NAME | TWO | NUM TWO NUM | DIGIT NAME2 NAME2 ;

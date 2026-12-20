@@ -1566,6 +1566,14 @@ sub Infer_Terminal_Return_Types
       next;
     }
 
+    # A generator's values are strings, except that with literals that are all whole numbers, as in ( 0 | "#" ), a
+    # generator of just "#" makes numbers too
+    if ($terminal_data->{'TERMINALS'}{$terminal}{'type'} =~ /generator$/)
+    {
+      my $generator = pop @strings;
+      push @strings, $generator eq '"#"' && @strings && !grep({ !/^[+-]?\d+$/ } @strings) ? '1' : '""';
+    }
+
     # Try to infer the return type from the strings given by the user. See the Perl FAQ
     if (scalar(grep { /^'([^'\\]|\\.)'$/ } @strings) == scalar(@strings))
     {
@@ -2316,7 +2324,8 @@ sub Generate_Terminals
 
     if ($terminal_type =~ /generator$/)
     {
-      @parameters{'generator_prefix', 'generator_suffix'} = $strings[0] =~ /^['"](.*(?<!\\))#(.*)["']$/;
+      # The generator is the last value, after any literals
+      @parameters{'generator_prefix', 'generator_suffix'} = $strings[-1] =~ /^['"](.*(?<!\\))#(.*)["']$/;
     }
 
     report_and_exit "Unknown terminal type \"$terminal_type\" for template."
@@ -3261,7 +3270,10 @@ sub Generate_Bison_Checker
     }
     elsif ($type =~ /generator$/)
     {
-      my ($prefix, $suffix) = $strings[0] =~ /^['"](.*(?<!\\))#(.*)["']$/;
+      # Any literals, then the generator
+      my $generator = pop @strings;
+      $table .= "  { ostringstream value; value << $_; Add_Literal(value.str(), $code); }\n" foreach @strings;
+      my ($prefix, $suffix) = $generator =~ /^['"](.*(?<!\\))#(.*)["']$/;
       $table .= "  Add_Pattern(Quote(\"$prefix\") + \"[0-9]+\" + Quote(\"$suffix\"), $code);\n";
     }
     elsif ($type =~ /class$/)
@@ -4820,12 +4832,12 @@ Similarly, x+y is the same as y+x.
 
 =head3 Equivalence Generators
 
-If the terminal specification is an equivalence containing one literal string
-containing one "#" character, then the generator will create strings as
-needed, replacing the "#" character with 1, 2, 3, etc. Use "\#" if you want a
-literal "#" character in the produced string. A string alone in parentheses
-is an alternation generator, described below. Anywhere else, such as among
-other values, a "#" is just a "#".
+If the last value of an equivalence class is a double-quoted string with a "#"
+character, then the generator will create values as needed, replacing the "#"
+character with 1, 2, 3, etc. Use "\#" if you want a literal "#" character in
+the produced string. The same in parentheses is an alternation generator,
+described below. Anywhere else, such as in an earlier value, a "#" is just a
+"#".
 
 This is useful when generating an unlimited number of terminals such as
 variable names:
@@ -4869,6 +4881,21 @@ or C<double>, for actions to compute with:
 
 The strings grow quickly: a string with I<k> such terminals has I<n>^I<k>
 versions.
+
+=head3 Literals Before a Generator
+
+Either kind of generator can come last in a list of values, after literal
+ones, which come first:
+
+  ( 0 | "#" ) return NUMBER;
+  [ x | y | z | "x#" ] return VARIABLE;
+
+NUMBER is 0, then 1 to I<n>, so at length 3 a sum gives 0+0 through 2+2.
+VARIABLE is x, y, z, x1, x2 and so on, up to renaming: the first variable in a
+string is x, the next new one y, and the fourth new one x1. When the literals
+are all whole numbers and the generator is just C<"#">, as for NUMBER, the
+values are whole numbers; otherwise they are strings, unless the terminal has a
+C<%token> type.
 
 =head3 Numeric Ranges
 

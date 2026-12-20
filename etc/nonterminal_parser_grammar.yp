@@ -318,16 +318,17 @@ token_decl:
 terminal_values:
   '(' terminal_value_list ')'
     {
-      @{$_[2]} == 1 && $_[2][0] =~ /^"(?:.*[^\\])?#/
-        ? { data => $_[2][0], type => 'alternation generator' }
+      # A generator can be the last value, after literals: ( 0 | "#" )
+      $_[2][-1] =~ /^"(?:.*[^\\])?#/
+        ? { data => $_[2], type => 'alternation generator' }
         : @{$_[2]} == 1
         ? { data => $_[2][0], type => 'simple' }
         : { data => $_[2], type => 'alternation' };
     }
 | '[' terminal_value_list ']'
     {
-      @{$_[2]} == 1 && $_[2][0] =~ /^"(?:.*[^\\])?#/
-        ? { data => $_[2][0], type => 'equivalence generator' }
+      $_[2][-1] =~ /^"(?:.*[^\\])?#/
+        ? { data => $_[2], type => 'equivalence generator' }
         : { data => $_[2], type => 'equivalence alternation' };
     }
 | BRACKETED_ID

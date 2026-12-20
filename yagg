@@ -5009,13 +5009,14 @@ file at all:
 
   %token OPERATOR ( "+" | "-" )
   %token VARIABLE [ x | y | z ]
-  %token IDENTIFIER [ "id_#" ]
-  %token NUMBER ( "#" )
+  %token IDENTIFIER [ id_# ]
+  %token NUMBER ( # )
   %token NOUN ( class Nouns )
   %token NAME [ class Names ]
 
 These are an alternation, an equivalence class, an equivalence generator,
-an alternation generator, and classes of values, as described above. Plain words need no quotes. A
+an alternation generator, and classes of values, as described above. Plain
+words, and words with a C<#> such as C<id_#>, need no quotes. A
 class named in C<%token> is defined in the grammar file's C<%{ %}> code. A
 terminal can't get values from both files. As in bison, a single string after
 a token name, as in C<%token PLUS "+">, is the token's alias, not its value

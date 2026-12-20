@@ -732,8 +732,9 @@ sub _Lexer
 
   $lineno[0] = $lineno[1];
 
-  $$input =~ /\G\#(?=[ \t]*[|)\]])/gc
-    and return ('STRING', ['"#"', $lineno[0]]);
+  # A generator in a token's values: a "#" alone or after a word, before the next | ) or ], as in ( 0 | # ) or [ id_# ]
+  $$input =~ /\G((?:$id_re)?\#[-A-Za-z0-9_.]*)(?=\s*[|)\]])/gc
+    and return ('STRING', ["\"$1\"", $lineno[0]]);
 
   # Tags. Any characters but <>, with nested pairs for C++ templates such as <std::vector<std::pair<int,int>>>
   $$input =~ /\G<\*>/gc

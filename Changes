@@ -14,7 +14,8 @@ Revision history for yagg
     generator: a "#" in an earlier one is just a "#".
   - A "#" alone just before |, ) or ], as in ( 0 | # ), is a generator
     without quotes, in .lg files and in %token declarations. Elsewhere a
-    "#" still starts a comment.
+    "#" still starts a comment. In %token declarations, a word with a "#",
+    as in [ id_# ], needs no quotes either, as in .lg files.
   - The SYNOPSIS in yagg's documentation shows a short arithmetic grammar.
   - New example, examples/arithmetic: arithmetic expressions over the
     numbers 0 to (length + 1) / 2 whose operators have the usual

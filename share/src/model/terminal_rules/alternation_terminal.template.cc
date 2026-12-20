@@ -149,7 +149,21 @@ EOF
     Tokens().push_back(temp_stream.str());
   }
 
-  return_value = Tokens()[in_index];
+EOF
+
+  # A bare "#" makes the numbers 1, 2, 3..., which can have a numeric %token type
+  my $type = defined $nonpointer_return_type ? $nonpointer_return_type : $return_type;
+
+  if ($generator_prefix eq '' && $generator_suffix eq '' && $type ne 'string')
+  {
+    $OUT .= "  return_value = static_cast<$type>(in_index + 1);\n";
+  }
+  else
+  {
+    $OUT .= "  return_value = Tokens()[in_index];\n";
+  }
+
+  $OUT .= <<EOF;
 
   return &Tokens()[in_index];
 }

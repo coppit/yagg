@@ -323,7 +323,7 @@ terminal_values:
     }
 | '[' terminal_value_list ']'
     {
-      @{$_[2]} == 1 && $_[2][0] =~ /^".*[^\\]#/
+      @{$_[2]} == 1 && $_[2][0] =~ /^"(?:.*[^\\])?#/
         ? { data => $_[2][0], type => 'equivalence generator' }
         : { data => $_[2], type => 'equivalence alternation' };
     }

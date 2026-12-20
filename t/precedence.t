@@ -33,14 +33,14 @@ my %choices_counts = (3 => 10, 4 => 45, 5 => 191, 6 => 824, 7 => 3576);
 my %strings_counts = (3 => 2, 5 => 4, 7 => 8);
 
 # examples/arithmetic: the strings of the same language written as levels by hand (expression, term, factor), less those
-# that divide by zero, which its actions reject: none at length 5, and N / ( 1 - 1 ) and N / ( 2 - 2 ) at length 7
-my %arithmetic_counts = (5 => 330, 7 => 5002);
+# that divide by zero, which its actions reject
+my %arithmetic_counts = (5 => 190, 7 => 3676);
 
 plan tests => 4 * scalar(keys %bison_counts) + 1 +
   2 * scalar(keys %low_counts) +
   2 * scalar(keys %choices_counts) + 2 + 1 +
   2 * scalar(keys %strings_counts) +
-  1 + 2 * scalar(keys %arithmetic_counts) + 2;
+  1 + 2 * scalar(keys %arithmetic_counts) + 3;
 
 diag "Generating, compiling, and running test generators. Please be patient...";
 
@@ -183,7 +183,7 @@ SKIP:
 
 SKIP:
 {
-  skip("Couldn't build the generator", 2) unless defined $arithmetic;
+  skip("Couldn't build the generator", 3) unless defined $arithmetic;
 
   # Read without precedence, as bison's default shifts would, 1 / 2 - 2 is 1 / (2 - 2) and is rejected
   my %strings = map { $_ => 1 } Strings($arithmetic, 5);
@@ -191,6 +191,10 @@ SKIP:
 
   %strings = map { $_ => 1 } Strings($arithmetic, 7);
   ok(!$strings{'1 / ( 2 - 2 )'}, '1 / ( 2 - 2 ) is not generated: it divides by zero');
+
+  # NUMBER [ "#" ] in %token makes natural numbers, with a numeric type
+  %strings = map { $_ => 1 } Strings($arithmetic, 9);
+  ok($strings{'1 + 2 + 3 + 4 + 5'}, '1 + 2 + 3 + 4 + 5 is generated');
 }
 
 #-----------------------------------------------------------------------------------------------------------------------

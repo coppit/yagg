@@ -2,13 +2,13 @@ Revision history for yagg
 
 2.0200 Not Released
   - A new kind of terminal, the alternation generator: ( "id_#" ) is
-    id_1, id_2 and so on up to id_n, where n is the length being
-    generated, the most different values a string of that length can hold.
-    Unlike the equivalence generator [ "id_#" ], every instance takes every
+    id_1, id_2 and so on up to id_n, where n is the most times it can
+    appear in a string of the length being generated, which the generator
+    works out from the grammar. Unlike the equivalence generator [ "id_#" ], every instance takes every
     value, so id_2 id_1 is generated as well as id_1 id_2. ( "#" ) is the
     numbers 1 to n. It works in .lg files and in %token declarations.
   - New example, examples/arithmetic: arithmetic expressions over the
-    numbers 1 to n whose operators have the usual precedence and
+    numbers 1 to (length + 1) / 2 whose operators have the usual precedence and
     associativity, with actions that compute each value and reject
     division by zero. It needs no terminal file.
   - An equivalence generator of just "#" in a %token declaration, as in

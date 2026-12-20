@@ -134,9 +134,16 @@ elsif (defined $range)
 elsif (defined $generator_prefix)
 {
   # Values are made as needed: the prefix, the value's number from 1, and the suffix. The value is the string itself.
-  # An equivalence generator has as many as the string needs. An alternation generator has one for each token of the
-  # length being generated, the most that a string of that length could tell apart.
-  $OUT .= "  if (in_index >= Requested_Length())\n    return nullptr;\n\n" unless $equivalence;
+  # An equivalence generator has as many as the string needs. An alternation generator has as many as the most times
+  # it can appear in a string of the length being generated, found when a reset asks for the first value again.
+  $OUT .= <<EOF unless $equivalence;
+  static unsigned int value_count = 0;
+  if (in_index == 0)
+    value_count = Generator_Value_Count(Terminal_Symbol<yagg_$terminal>());
+  if (in_index >= value_count)
+    return nullptr;
+
+EOF
   $OUT .= <<EOF;
 
   if (Tokens().size() <= in_index)

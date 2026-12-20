@@ -16,9 +16,10 @@
 // save and restore the generator's state around it.
 //
 // NUMBER is an alternation generator: its values are 1, 2, 3 and so on up to
-// the length being generated, so "generate 9" prints "1 + 2 + 3 + 4 + 5" and
-// "5 + 4 + 3 + 2 + 1". The values are given in the %token declaration, so
-// this grammar needs no terminal (.lg) file.
+// the most numbers a string of the length can hold, which yagg works out from
+// the grammar. At length 9 that's 5, so "generate 9" prints
+// "1 + 2 + 3 + 4 + 5" and "5 + 4 + 3 + 2 + 1". The values are given in the
+// %token declaration, so this grammar needs no terminal (.lg) file.
 #include <cmath>
 %}
 

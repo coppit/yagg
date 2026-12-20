@@ -4850,13 +4850,16 @@ an equivalence class:
 
   ( "var_#" ) return VARIABLE;
 
-Its values are var_1, var_2 and so on up to var_I<n>, where I<n> is the
-length being generated, and each instance takes every one of them. A string
-of length I<n> can't hold more than I<n> different values, so I<n> is as many
-as it could ever tell apart. For C<SUM : VARIABLE "+" VARIABLE ;> at length
-3, this generates all nine of var_1+var_1 through var_3+var_3, including
-var_2+var_1, which the equivalence generator leaves out as a renaming of
-var_1+var_2.
+Its values are var_1, var_2 and so on up to var_I<n>, and each instance takes
+every one of them. I<n> is the most times that the terminal can appear in a
+string of the length being generated, which the generator works out from the
+grammar when it starts, since a string can't tell more values apart. For
+C<SUM : VARIABLE "+" VARIABLE ;> at length 3, I<n> is 2, and this generates
+var_1+var_1, var_1+var_2, var_2+var_1 and var_2+var_2. The equivalence
+generator leaves out var_2+var_1, as a renaming of var_1+var_2.
+
+I<n> counts strings that an action would reject, so it can be more than the
+strings need, but never less.
 
 A generator of just C<"#">, in either kind of brackets, makes the numbers 1,
 2, 3 and so on. Its values can have a numeric C<%token> type, such as C<int>
@@ -4864,8 +4867,8 @@ or C<double>, for actions to compute with:
 
   %token <number> NUMBER ( "#" )
 
-The strings grow quickly: a string with I<k> such terminals at length I<n>
-has I<n>^I<k> versions.
+The strings grow quickly: a string with I<k> such terminals has I<n>^I<k>
+versions.
 
 =head3 Numeric Ranges
 

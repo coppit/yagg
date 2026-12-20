@@ -7,10 +7,10 @@ it: "2 - 1 - 1" is (2 - 1) - 1, and "1 + 2 * 2" is 1 + (2 * 2).
 The actions compute each expression's value and reject division by zero, so
 "1 / 2 - 2" is generated but "1 / ( 2 - 2 )" is not.
 
-The numbers are the natural numbers, numbered in each string in the order they
-first appear: "1 + 2 + 3 + 4 + 5" and "1 + 2 + 1" are generated, but not
-"2 + 1", which is "1 + 2" with the numbers renamed. They are given in the
-%token declaration, so there is no terminal (.lg) file.
+The numbers are 1, 2, 3 and so on up to the length being generated, which is
+as many different numbers as a string of that length could hold: "generate 9"
+prints "1 + 2 + 3 + 4 + 5" and "9 + 1". They are given in the %token
+declaration, so there is no terminal (.lg) file.
 
 Run it with:
 

@@ -301,7 +301,8 @@ token_decl:
     }
 /* yagg's own: a token's values, as in the .lg file, so that the grammar
    needs no .lg file for it. ( "a" | "b" ) is an alternation, [ "x" | "y" ]
-   an equivalence class, [ "id_#" ] an equivalence generator, and
+   an equivalence class, [ "id_#" ] an equivalence generator, ( "id_#" ) an
+   alternation generator, and
    ( class Name ) and [ class Name ] take their values from a C++ class.
    Plain words need no quotes. */
 | id int_opt terminal_values
@@ -317,7 +318,9 @@ token_decl:
 terminal_values:
   '(' terminal_value_list ')'
     {
-      @{$_[2]} == 1
+      @{$_[2]} == 1 && $_[2][0] =~ /^"(?:.*[^\\])?#/
+        ? { data => $_[2][0], type => 'alternation generator' }
+        : @{$_[2]} == 1
         ? { data => $_[2][0], type => 'simple' }
         : { data => $_[2], type => 'alternation' };
     }

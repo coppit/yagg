@@ -138,6 +138,9 @@ template <typename Number>
 bool Sample_With(const vector<string> &in_names, unsigned int in_length, unsigned long in_count,
                  unsigned long long in_seed, bool &out_too_many)
 {
+  // Set first: an alternation generator's values, which the counts depend on, go up to the requested length
+  Rule::Set_Requested_Length(in_length);
+
   // Each rule's derivations are numbered after those of the rules before it
   vector<Number> counts;
   Number total = 0;
@@ -157,8 +160,6 @@ bool Sample_With(const vector<string> &in_names, unsigned int in_length, unsigne
     return false;
 
   cout << "Initializing grammar..." << endl;
-
-  Rule::Set_Requested_Length(in_length);
 
   const Sample_Permutation<Number> permutation(total, in_seed);
 

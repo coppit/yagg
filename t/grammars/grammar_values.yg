@@ -23,6 +23,7 @@ public:
 %token NAME [ class Letters ]
 %token ONE [one]
 %token TWO ( two )
+%token NUM ( "n#" )
 
 %%
-s : VAR OP VAR | ID ID ONE | LETTER NAME NAME | TWO ;
+s : VAR OP VAR | ID ID ONE | LETTER NAME NAME | TWO | NUM TWO NUM ;

@@ -134,6 +134,9 @@ elsif (defined $range)
 elsif (defined $generator_prefix)
 {
   # Values are made as needed: the prefix, the value's number from 1, and the suffix. The value is the string itself.
+  # An equivalence generator has as many as the string needs. An alternation generator has one for each token of the
+  # length being generated, the most that a string of that length could tell apart.
+  $OUT .= "  if (in_index >= Requested_Length())\n    return nullptr;\n\n" unless $equivalence;
   $OUT .= <<EOF;
 
   if (Tokens().size() <= in_index)
@@ -151,7 +154,7 @@ EOF
 
 EOF
 
-  # A bare "#" makes the numbers 1, 2, 3..., which can have a numeric %token type
+  # A bare "#" makes the numbers 1, 2, 3 and so on, which can have a numeric %token type
   my $type = defined $nonpointer_return_type ? $nonpointer_return_type : $return_type;
 
   if ($generator_prefix eq '' && $generator_suffix eq '' && $type ne 'string')

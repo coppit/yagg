@@ -32,9 +32,9 @@ my %choices_counts = (3 => 10, 4 => 45, 5 => 191, 6 => 824, 7 => 3576);
 # precedence_strings.yg: each sequence of operators once
 my %strings_counts = (3 => 2, 5 => 4, 7 => 8);
 
-# examples/arithmetic: the strings of the same language written as levels by hand (expression, term, factor), less those
-# that divide by zero, which its actions reject
-my %arithmetic_counts = (5 => 190, 7 => 3676);
+# examples/arithmetic, whose numbers go up to the length: every string is one that bison's parser accepts (yagg -b), and
+# yagg -c gives the same ones
+my %arithmetic_counts = (3 => 51, 5 => 3900);
 
 plan tests => 4 * scalar(keys %bison_counts) + 1 +
   2 * scalar(keys %low_counts) +
@@ -192,9 +192,9 @@ SKIP:
   %strings = map { $_ => 1 } Strings($arithmetic, 7);
   ok(!$strings{'1 / ( 2 - 2 )'}, '1 / ( 2 - 2 ) is not generated: it divides by zero');
 
-  # NUMBER [ "#" ] in %token makes natural numbers, with a numeric type
-  %strings = map { $_ => 1 } Strings($arithmetic, 9);
-  ok($strings{'1 + 2 + 3 + 4 + 5'}, '1 + 2 + 3 + 4 + 5 is generated');
+  # NUMBER ( "#" ) in %token is 1 to 5 at length 5, in any order, with a numeric type
+  %strings = map { $_ => 1 } Strings($arithmetic, 5);
+  ok($strings{'3 + 2 + 1'}, '3 + 2 + 1 is generated');
 }
 
 #-----------------------------------------------------------------------------------------------------------------------

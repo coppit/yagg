@@ -15,17 +15,16 @@
 // YAGG_PURE says that an action changes nothing but $$, so yagg needn't
 // save and restore the generator's state around it.
 //
-// NUMBER is an equivalence generator: each string numbers its values in the
-// order they first appear, 1, 2, 3 and so on, so "1 + 2 + 3 + 4 + 5" and
-// "1 + 2 + 1" are generated, but not "2 + 1", which is "1 + 2" renamed. The
-// values are given in the %token declaration, so this grammar needs no
-// terminal (.lg) file.
+// NUMBER is an alternation generator: its values are 1, 2, 3 and so on up to
+// the length being generated, so "generate 9" prints "1 + 2 + 3 + 4 + 5" and
+// "5 + 4 + 3 + 2 + 1". The values are given in the %token declaration, so
+// this grammar needs no terminal (.lg) file.
 #include <cmath>
 %}
 
 %union { double value; }
 
-%token <value> NUMBER [ "#" ]
+%token <value> NUMBER ( "#" )
 %type <value> expression
 
 // Lowest precedence first

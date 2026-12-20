@@ -130,6 +130,11 @@ pattern		:
                           $_[1];
 			}
 
+		|  alternation_generator
+                        {
+                          $_[1];
+			}
+
 		|  RANGE
 			{
                           $_[1][0];
@@ -180,12 +185,20 @@ equivalence_generator	:
 			}
 		;
 
+# ( "#" ) is 1, 2, 3 and so on up to the length being generated, and ( "id_#" ) is id_1, id_2 and so on
+alternation_generator	:
+                   '(' GENERATOR_STRING ')'
+			{
+                          {data => $_[2][0],type => 'alternation generator'};
+			}
+		;
+
 # The lexer turns a bare value in a list into a STRING (see _Bare_Value)
 alternation_value	:
                    value
 		;
 
-# A "#" makes a generator only alone in square brackets, [ "id_#" ]. Anywhere else it's just a "#".
+# A "#" makes a generator only alone in brackets, [ "id_#" ] or ( "id_#" ). Anywhere else it's just a "#".
 value	:
                    STRING
 		|  GENERATOR_STRING

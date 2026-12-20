@@ -21,6 +21,8 @@ my @tests = (
   ['a # in an equivalence class is just a #', '[ v_# | w ]', 'equivalence alternation', ['"v_#"', '"w"']],
   ['a bare generator', '[ id_# ]', 'equivalence generator', '"id_#"'],
   ['a quoted generator', '[ "id_#" ]', 'equivalence generator', '"id_#"'],
+  ['a bare alternation generator', '( id_# )', 'alternation generator', '"id_#"'],
+  ['a quoted alternation generator', '( "#" )', 'alternation generator', '"#"'],
   ['a bare word alone', 'plus', 'simple', '"plus"'],
   ['other characters alone', '+=', 'simple', '"+="'],
   ['a number alone', '3', 'simple', '3'],

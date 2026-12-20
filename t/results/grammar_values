@@ -30,3 +30,11 @@ a a b
 b a a
 --
 b a b
+--
+n1 two n1
+--
+n1 two n2
+--
+n2 two n1
+--
+n2 two n2

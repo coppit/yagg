@@ -134,6 +134,16 @@ elsif (defined $range)
 elsif (defined $generator_prefix)
 {
   # Values are made as needed: the prefix, the value's number from 1, and the suffix. The value is the string itself.
+  # An equivalence generator has as many as the string needs. An alternation generator has as many as the most times
+  # it can appear in a string of the length being generated, found when a reset asks for the first value again.
+  $OUT .= <<EOF unless $equivalence;
+  static unsigned int value_count = 0;
+  if (in_index == 0)
+    value_count = Generator_Value_Count(Terminal_Symbol<yagg_$terminal>());
+  if (in_index >= value_count)
+    return nullptr;
+
+EOF
   $OUT .= <<EOF;
 
   if (Tokens().size() <= in_index)
@@ -149,7 +159,21 @@ EOF
     Tokens().push_back(temp_stream.str());
   }
 
-  return_value = Tokens()[in_index];
+EOF
+
+  # A bare "#" makes the numbers 1, 2, 3 and so on, which can have a numeric %token type
+  my $type = defined $nonpointer_return_type ? $nonpointer_return_type : $return_type;
+
+  if ($generator_prefix eq '' && $generator_suffix eq '' && $type ne 'string')
+  {
+    $OUT .= "  return_value = static_cast<$type>(in_index + 1);\n";
+  }
+  else
+  {
+    $OUT .= "  return_value = Tokens()[in_index];\n";
+  }
+
+  $OUT .= <<EOF;
 
   return &Tokens()[in_index];
 }

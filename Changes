@@ -1,5 +1,11 @@
 Revision history for yagg
 
+2.0200 Not Released
+  - New example, examples/arithmetic: arithmetic expressions whose
+    operators have the usual precedence and associativity, with actions
+    that compute each value and reject division by zero. It needs no
+    terminal file.
+
 2.0100 2026-12-14
   - The code follows one style: 120 columns, 2-space indents, separator
     lines between subs and functions, a bare return at the end of subs

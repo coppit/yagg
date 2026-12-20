@@ -1,0 +1,14 @@
+This example generates arithmetic expressions with +, -, *, /, ^ (power),
+unary minus and parentheses. Its operators have the usual precedence and
+associativity, declared with %left, %right and %precedence as for bison, so
+each expression is generated once, in the shape that bison's parser would give
+it: "2 - 1 - 1" is (2 - 1) - 1, and "1 + 2 * 2" is 1 + (2 * 2).
+
+The actions compute each expression's value and reject division by zero, so
+"1 / 2 - 2" is generated but "1 / ( 2 - 2 )" is not. The numbers are given in
+the %token declaration, so there is no terminal (.lg) file.
+
+Run it with:
+
+$ yagg -m arithmetic.yg
+$ ./output/progs/generate 5

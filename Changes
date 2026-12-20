@@ -1,6 +1,6 @@
 Revision history for yagg
 
-2.0200 Not Released
+2.0200 2026-12-20
   - A new kind of terminal, the alternation generator: ( "id_#" ) is
     id_1, id_2 and so on up to id_n, where n is the most times it can
     appear in a string of the length being generated, which the generator

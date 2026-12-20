@@ -16,8 +16,8 @@ public:
 };
 %}
 
-%token OP ( "+" | minus )
-%token VAR [ x | "y" ]
+%token OP ( + | minus )
+%token VAR [ x | y ]
 %token ID [ id_# ]
 %token LETTER ( class Letters )
 %token NAME [ class Letters ]
